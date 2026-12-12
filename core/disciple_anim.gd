@@ -51,6 +51,7 @@ static var _char_lib: AnimationLibrary = null
 static var _chars_tried := false
 var use_chars := false
 var chars: Dictionary = {}   # seed -> Node3D（带 AnimationPlayer）
+var combat: Node = null      # R4：守山进行中（SectDefense），弟子持剑戒备、出剑时转向灵兽
 
 
 static func char_assets() -> bool:
@@ -97,6 +98,10 @@ func clip_of(br: Dictionary) -> String:
 	var mode := str(br["mode"])
 	var act := str(br["act"])
 	var k := int(absf(float(br.get("yaw0", 0.0))) * 7.0)
+	if br.has("shoot_t"):
+		return "Spell_Simple_Shoot"
+	if combat != null and mode == "arrive":
+		return "Sword_Idle"
 	if mode == "walk":
 		return "Walk_Formal_Loop" if int(br["rank"]) >= 2 else "Walk_Loop"
 	if mode == "fly":
@@ -119,6 +124,9 @@ func clip_of(br: Dictionary) -> String:
 func char_xf(br: Dictionary) -> Transform3D:
 	var p: Vector3 = br["pos"]
 	var yaw := float(br["yaw"])
+	if combat != null and br.has("aim"):
+		var aim: Vector3 = br["aim"]
+		yaw = atan2(aim.x - p.x, aim.z - p.z)
 	var pitch := 0.0
 	var y := 0.0
 	if str(br["mode"]) == "fly":

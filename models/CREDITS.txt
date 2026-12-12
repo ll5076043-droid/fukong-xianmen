@@ -16,3 +16,6 @@
   https://quaternius.com
 · 道袍布纹：ambientCG Fabric062
   道袍、布鞋、盘腿打坐姿态为本作自制。
+
+· 守山灵兽、妖王赤焰狼（models/beasts/wolf.glb）：Quaternius《Ultimate Animated Animal Pack》Wolf，CC0 1.0
+  灵兽着色器（毛发、灵纹、受击泛白）为本作自制。

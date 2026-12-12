@@ -168,6 +168,11 @@ func _process(delta: float) -> void:
 
 # ------------------------------------------------------------------ 动作 ----
 func tap(pos: Vector2) -> void:
+	# R4：守山时点屏就是出剑
+	var df: Variant = sect.get("defense")
+	if df != null and (df as SectDefense).active:
+		(df as SectDefense).tap(pos)
+		return
 	if mode != "":
 		# 摆放中：点地面直接把虚影移过去
 		var g: Vector3 = sect.screen_to_ground(pos)

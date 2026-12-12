@@ -24,6 +24,7 @@ var _prev_owned: Array = []
 var fx: SectFx
 var vfx: SectVfx
 var raid: BeastRaid
+var defense: SectDefense  # R4 守山实战
 var props: SectProps
 var _rims: Array = []
 var _cens: Array = []
@@ -51,6 +52,14 @@ func _ready() -> void:
 	raid.ground_of=ground
 	add_child(raid)
 	raid.resolved.connect(func(t,g): raid_resolved.emit(t,g))
+	defense=SectDefense.new()
+	defense.name="Defense"
+	defense.sect=self
+	defense.runtime=runtime
+	defense.ui=ui
+	defense.vfx=vfx
+	if ui!=null:defense.commands=ui.commands
+	add_child(defense)
 	props=SectProps.new()
 	props.name="Props"
 	props.runtime=runtime
@@ -266,6 +275,9 @@ func disciple_instances() -> int:
 func _process(delta:float)->void:
 	_timer+=delta
 	_rise_tick(delta)
+	if runtime!=null and runtime.has_meta("defend_req") and defense!=null:
+		runtime.remove_meta("defend_req")
+		defense.start()
 	if _waterfall!=null and is_instance_valid(_waterfall):(_waterfall.material_override as ShaderMaterial).set_shader_parameter("t",Time.get_ticks_msec()/1000.0)
 	if _timer>=0.5:
 		_timer=0

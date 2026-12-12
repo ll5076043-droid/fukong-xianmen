@@ -32,6 +32,7 @@ func run(id: String, p: Dictionary = {}) -> Dictionary:
 			if deal_out.has("err"): return result(false, str(deal_out["err"]))
 			return result(true, str(deal_out.get("txt","交易完成")))
 		"sect_event": return resolve_sect_event(int(p["uid"]),p["mode"])
+		"defend": return defend_request(str(p.get("from", "menu")))
 		"orb":
 			var found:Dictionary={}
 			for orb in runtime.sim.orb_payloads:
@@ -165,6 +166,9 @@ func sect_event_choices(event: Dictionary) -> Array:
 			if a.count_building("lingguan")>0:choices.push_front({"label":"请灵官显圣（无损，声望 +12）","mode":"guardian"})
 			if a.count_building("pillar")>0:choices.push_front({"label":"启动护山大阵（无损，声望 +10）","mode":"array"})
 			if runtime.state["res"]["pill"]>=3:choices.append({"label":"投喂灵丹（-3 灵丹，声望 +5）","mode":"feed"})
+			# R4：亲自坐镇守山（实战），放在倒数第二项
+			if runtime.state["disciples"].size() > 0:
+				choices.append({"label":"⚔ 亲自坐镇守山（实战：点屏出剑、施放天雷，奖励丰厚）","mode":"defend"})
 			# v30：御剑迎战放最后一项（对照测试取第 1 项，不受影响）
 			choices.append({"label":"⚔ 御剑迎战（胜率约 %d%%）" % int(raid_chance()*100),"mode":"duel"})
 			return choices
@@ -200,6 +204,9 @@ func resolve_sect_event(uid:int,mode:String)->Dictionary:
 			s["res"]["stone"]-=50;s["rep"]+=25
 		"beast:duel":
 			return raid_duel(event)
+		"beast:defend":
+			events.erase(event)
+			return defend_request("event")
 		"wander:recruit":
 			if s["disciples"].size()>=runtime.actions.capacity():return result(false,"弟子已满，请建弟子舍或升级宗门")
 			var w:=wanderer_of(event)
@@ -388,3 +395,74 @@ func raid_arrive(event: Dictionary) -> Dictionary:
 		s["res"][k] -= lost[k]
 	runtime.sim.event_payloads.erase(event)
 	return result(false, "黑蛟抢走灵石 %d、灵药 %d、灵木 %d" % [lost["stone"], lost["herb"], lost["wood"]])
+
+
+# ---------------------------------------------------------------- R4 守山实战 ----
+## 规则对照 three.js v6.9.6 的 DF：灵兽分波次自云海跃上主峰，扑向大殿；山门有血量，失守则受损。
+## 开战只是在运行时上挂一个请求（runtime.defend_req），宗门场景看到后开打；结算走 defend_result。
+const DEFEND_COOLDOWN := 120.0
+var defend_last := -1e9   # 上次从菜单开「守山试炼」的时间（Time 秒）
+
+
+func defend_gate_max() -> int:
+	var s := runtime.state
+	var pil := runtime.actions.count_building("pillar")
+	var sh := runtime.actions.count_building("shield") > 0
+	var mul := 1.0
+	if runtime.actions.count_building("shanmen") > 0:
+		mul += 0.15
+	if runtime.actions.count_building("lingguan") > 0:
+		mul += 0.35
+	return int(round((100.0 + 10.0 * float(s["level"]) + 40.0 * pil + (120.0 if sh else 0.0)) * mul))
+
+
+func defend_waves() -> int:
+	return 3 if int(runtime.state["level"]) >= 3 else 2
+
+
+func defend_request(from: String) -> Dictionary:
+	if runtime.state["disciples"].size() < 1:
+		return result(false, "宗门尚无弟子，先招募几名再来守山")
+	if runtime.get_meta("defend_active", false):
+		return result(false, "守山之战正在进行")
+	if from == "menu":
+		var now := Time.get_ticks_msec() / 1000.0
+		if now - defend_last < DEFEND_COOLDOWN:
+			return result(false, "弟子尚在调息，%d 秒后可再开试炼" % int(ceil(DEFEND_COOLDOWN - (now - defend_last))))
+		defend_last = now
+	runtime.set_meta("defend_req", from)
+	return result(true, "灵兽自云海杀来，坐镇守山！")
+
+
+## 结算：赢了按等级、斩杀数、妖王、灵兽园加成给声望灵石灵丹；输了（失守或撤阵）按弟子数和剩余灵兽扣灵石灵木。
+func defend_result(win: bool, fled: bool, kills: int, boss: bool, left: int, gate_frac: float) -> Dictionary:
+	var s := runtime.state
+	var L := float(s["level"])
+	var gard := runtime.actions.count_building("beast")
+	var mul := 1.0 + 0.25 * gard
+	if not s.has("stats"):
+		s["stats"] = {}
+	var st: Dictionary = s["stats"]
+	st["kill"] = int(st.get("kill", 0)) + kills
+	var out := {"win": win, "fled": fled, "kills": kills, "boss": boss}
+	if win:
+		var rep := int(round((25.0 + 12.0 * L) * mul * (1.4 if boss else 1.0)))
+		var stone := int(round((120.0 + 70.0 * L + kills * 8.0) * mul))
+		var pill := 1 + int(L) + (2 if boss else 0)
+		s["rep"] += rep
+		s["res"]["stone"] += stone
+		s["res"]["pill"] += pill
+		st["def"] = int(st.get("def", 0)) + 1
+		out.merge({"rep": rep, "stone": stone, "pill": pill, "title": "守山大捷",
+			"text": "斩杀灵兽 %d 头%s，山门剩余 %d%%。\n声望 +%d · 灵石 +%d · 灵丹 +%d%s" % [kills, "，妖王伏诛" if boss else "", int(round(gate_frac * 100.0)), rep, stone, pill,
+				("\n（灵兽园驯兽加成 +%d%%）" % (gard * 25)) if gard > 0 else ""]})
+	else:
+		var n := int(s["disciples"].size())
+		var ls := n * 14 + left * 10
+		var lw := n * 7 + left * 5
+		s["res"]["stone"] = maxf(0.0, float(s["res"]["stone"]) - ls)
+		s["res"]["wood"] = maxf(0.0, float(s["res"]["wood"]) - lw)
+		out.merge({"stone": -ls, "wood": -lw, "title": "撤阵避战" if fled else "山门失守",
+			"text": "%s宗门损失灵石 %d、灵木 %d。斩杀灵兽 %d 头。\n提示：多建护山阵柱、提升弟子境界，下次更易守住。" % ["弟子退守内殿，" if fled else "灵兽冲破山门，", ls, lw, kills]})
+	runtime.state_changed.emit()
+	return out

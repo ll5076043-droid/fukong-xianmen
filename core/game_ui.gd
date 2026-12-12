@@ -387,6 +387,7 @@ func overview_page() -> void:
 	var next: Variant = runtime.sim._nx()
 	if next != null: action("宗门升阶 · 需声望 %d / %s" % [next["rep"], cost_text(next["cost"])], "level", {}, runtime.state["rep"] >= next["rep"] and runtime.sim.can_pay(next["cost"]))
 	else: label("宗门已至最高阶")
+	action("⚔ 守山试炼（灵兽来袭，亲自坐镇）", "defend", {"from": "menu"}, runtime.state["disciples"].size() > 0)
 	action("暂停 / 继续", "pause")
 	for value in [1, 2, 4]: action("时间速度 ×" + str(value), "speed", {"value": value})
 	for orb in runtime.sim.orb_payloads:action("拾取灵光 · 灵气 +%d" % [12+4*int(runtime.state["level"])],"orb",{"uid":orb["uid"]})

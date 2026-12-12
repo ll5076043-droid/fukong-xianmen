@@ -72,6 +72,8 @@ func _run_stats() -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_GO_BACK_REQUEST and ui != null:
 		if ui.sheet.visible: ui.close()
+		elif runtime.get_meta("defend_active", false):
+			if ui.hud != null: ui.hud.show_toast("守山进行中：点底部「撤阵」可放弃")
 		else: ui.open_page("overview")
 	if what in [NOTIFICATION_WM_CLOSE_REQUEST, NOTIFICATION_APPLICATION_PAUSED] and runtime != null:
 		runtime.save_game()
