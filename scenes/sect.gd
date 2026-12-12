@@ -379,7 +379,7 @@ func _build_islands(data: Dictionary) -> void:
 			SectDeco.bridge(bs, e[0], e[1])
 			n += 1
 		var bm := bs.commit()
-		bm.surface_set_material(0, IslandGen.material())
+		bm.surface_set_material(0, ArchGen.material())
 		var bi := MeshInstance3D.new()
 		bi.name = "Bridges"
 		bi.mesh = bm

@@ -271,6 +271,7 @@ func apply_quality(q: String) -> void:
 	sun.shadow_enabled = q != "low"
 	sun.shadow_blur = 1.0 if q == "medium" else 1.6
 	env.glow_enabled = q == "high"
+	DetailMat.set_quality(q)
 	_sea_mat.set_shader_parameter("octaves", 1 if q == "low" else (2 if q == "medium" else 3))
 	RenderingServer.directional_soft_shadow_filter_set_quality(
 		RenderingServer.SHADOW_QUALITY_HARD if q == "low" else (RenderingServer.SHADOW_QUALITY_SOFT_LOW if q == "medium" else RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM))

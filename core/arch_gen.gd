@@ -46,7 +46,13 @@ static func tier_of(lvl: int) -> int:
 	return 0 if lvl <= 2 else (1 if lvl <= 4 else 2)
 
 
-static func material() -> StandardMaterial3D:
+## v35：建筑用共享细节材质（CC0 瓦、木、石、粉墙），见 DetailMat
+static func material() -> Material:
+	return DetailMat.arch()
+
+
+## 不叠细节的纯顶点色材质（弟子、飞剑等小物件）
+static func plain_material() -> StandardMaterial3D:
 	if _mat == null:
 		_mat = StandardMaterial3D.new()
 		_mat.vertex_color_use_as_albedo = true
@@ -62,6 +68,11 @@ static func glow_material() -> StandardMaterial3D:
 		_glow_mat.vertex_color_is_srgb = true
 		_glow_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	return _glow_mat
+
+
+## v35：高画质开泛光时把发光部分（灯笼、阵纹、炉火）提亮到泛光阈值以上
+static func set_glow_boost(k: float) -> void:
+	glow_material().albedo_color = Color(k, k, k)
 
 
 static func mesh(kind: String, tier := 0) -> ArrayMesh:
@@ -89,7 +100,7 @@ static var _gl_n := 0
 
 
 ## v34：用同一套基本形体拼任意模型（弟子、飞剑等），fn 里直接调用 box / cyl / sphere。结果按 key 缓存。
-static func build(key: String, fn: Callable) -> ArrayMesh:
+static func build(key: String, fn: Callable, plain := false) -> ArrayMesh:
 	if _cache.has(key):
 		return _cache[key]
 	_st = SurfaceTool.new()
@@ -101,7 +112,7 @@ static func build(key: String, fn: Callable) -> ArrayMesh:
 	fn.call()
 	_xf = Transform3D.IDENTITY
 	var am := _st.commit()
-	am.surface_set_material(0, material())
+	am.surface_set_material(0, plain_material() if plain else material())
 	if _gl_n > 0:
 		_gl.commit(am)
 		am.surface_set_material(1, glow_material())

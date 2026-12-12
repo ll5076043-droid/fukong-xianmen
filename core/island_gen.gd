@@ -78,12 +78,9 @@ static func quad4(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector
 			st.add_vertex(v[0])
 
 
-static func material() -> StandardMaterial3D:
-	var m := StandardMaterial3D.new()
-	m.vertex_color_use_as_albedo = true
-	m.vertex_color_is_srgb = true
-	m.roughness = 0.95
-	return m
+## v35：浮岛共享细节材质（朝上草地、侧面岩石，CC0），见 DetailMat
+static func material() -> Material:
+	return DetailMat.island()
 
 
 ## 一座岛：tiles 是地块坐标列表。返回 top_tris（岛面三角形，用于求地面高度）、rim（外沿点）、centroid

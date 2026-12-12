@@ -37,11 +37,11 @@ var _acc := 0.0
 
 
 static func robe_mesh(rank: int) -> ArrayMesh:
-	return ArchGen.build("disciple#%d" % rank, func(): _build_disciple(rank))
+	return ArchGen.build("disciple#%d" % rank, func(): _build_disciple(rank), true)
 
 
 static func sword_mesh() -> ArrayMesh:
-	return ArchGen.build("flying_sword", func(): _build_sword())
+	return ArchGen.build("flying_sword", func(): _build_sword(), true)
 
 
 static func _build_sword() -> void:
