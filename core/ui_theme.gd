@@ -150,3 +150,29 @@ static func build(font_scale: float, colorblind: bool) -> Theme:
 	sep.thickness = 1
 	t.set_stylebox("separator", "HSeparator", sep)
 	return t
+
+
+## v39：卡片底板（左侧一条彩色竖边表示类别）
+static func card_box(accent: Color) -> StyleBoxFlat:
+	var s := box(Color(0.11, 0.09, 0.07, 0.92), Color(accent, 0.8), 1, 10, 14, 10)
+	s.border_width_left = 4
+	s.content_margin_left = 16
+	return s
+
+
+## 小标签（品阶、境界、状态）
+static func chip_box(col: Color) -> StyleBoxFlat:
+	return box(Color(col, 0.16), Color(col, 0.85), 1, 9, 8, 2)
+
+
+## 危险操作（拆除、解除等）
+static func danger(b: Button) -> void:
+	b.add_theme_stylebox_override("normal", box(Color("3a1a14"), Color("a8503a")))
+	b.add_theme_stylebox_override("hover", box(Color("552419"), Color("d9704f")))
+	b.add_theme_stylebox_override("pressed", box(Color("6b2a1c"), Color("d9704f")))
+	b.add_theme_color_override("font_color", Color("f3c7b5"))
+
+
+const RANK_COL := [Color("a39a88"), Color("d8ccb0"), Color("7fae92"), Color("d9b56a")]
+const ACCENT_EVENT := Color("d9824f")
+const ACCENT_WORLD := Color("8fa8c8")

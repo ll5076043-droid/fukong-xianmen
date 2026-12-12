@@ -405,11 +405,14 @@ func build_page() -> void:
 	var s := runtime.state
 	var focused:=runtime.actions.find_building(focused_building)
 	if not focused.is_empty():
-		heading("选中：#%d %s · %d级" % [focused["id"],runtime.sim.B[focused["type"]]["name"],focused["lvl"]])
-		action("升级所选建筑 · "+cost_text(runtime.sim.up_cost(focused["type"],focused["lvl"])),"upgrade",{"id":focused["id"]},focused["lvl"]<5)
-		if focused["type"]!="hall":action("拆除所选建筑","demolish",{"id":focused["id"]},true,"确认拆除选中的建筑？仅返还基础材料的一半。")
-		if focused["type"]=="alchemy":button(content,"调整丹方",open_page.bind("operations"))
-		if focused["type"]=="resonance":button(content,"调整律令",open_page.bind("operations"))
+		var fc := card(content, UiTheme.GOLD, "FocusedCard")
+		var fh := card_head(fc, "选中：#%d %s" % [focused["id"],runtime.sim.B[focused["type"]]["name"]])
+		fh.get_child(0).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		pips(fh, int(focused["lvl"]))
+		action("升级所选建筑 · "+cost_text(runtime.sim.up_cost(focused["type"],focused["lvl"])),"upgrade",{"id":focused["id"]},focused["lvl"]<5,"",fc)
+		if focused["type"]!="hall":UiTheme.danger(action("拆除所选建筑","demolish",{"id":focused["id"]},true,"确认拆除选中的建筑？仅返还基础材料的一半。",fc))
+		if focused["type"]=="alchemy":button(fc,"调整丹方",open_page.bind("operations"))
+		if focused["type"]=="resonance":button(fc,"调整律令",open_page.bind("operations"))
 	heading("营造 · 选建筑与落点")
 	var keys: Array = runtime.sim.B.keys()
 	var names := []
@@ -446,26 +449,53 @@ func build_page() -> void:
 				var size: int = runtime.sim.B[building["type"]]["s"]
 				if x >= building["x"] and x < building["x"] + size and z >= building["z"] and z < building["z"] + size: b.text = str(int(building["id"]))
 			if pos == selected_tile: b.modulate = Color("d9c788")
-	heading("已建建筑")
+	heading("已建建筑 · %d 座" % s["buildings"].size())
+	var bg := choice_grid(content, 2)
 	for b in s["buildings"]:
-		label("#%d %s · %d级 · (%d,%d)" % [b["id"],runtime.sim.B[b["type"]]["name"],b["lvl"],b["x"],b["z"]])
-		action("升级 · " + cost_text(runtime.sim.up_cost(b["type"], b["lvl"])), "upgrade", {"id": b["id"]}, b["lvl"] < 5)
-		if b["type"] != "hall": action("拆除 · 返还基础材料一半", "demolish", {"id": b["id"]}, true, "确认拆除此建筑？升级消耗不会返还。")
+		var c := card(bg, UiTheme.GOLD if int(b["id"]) == focused_building else UiTheme.GOLD_DIM, "Building_" + str(int(b["id"])))
+		var h := card_head(c, str(runtime.sim.B[b["type"]]["name"]), 21)
+		h.get_child(0).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		pips(h, int(b["lvl"]))
+		lab(c, "#%d · 坐标 (%d,%d)" % [b["id"], b["x"], b["z"]], 16, UiTheme.DIM)
+		action("升级 · " + cost_text(runtime.sim.up_cost(b["type"], b["lvl"])) if b["lvl"] < 5 else "已满级", "upgrade", {"id": b["id"]}, b["lvl"] < 5, "", c)
+		if b["type"] != "hall": UiTheme.danger(action("拆除", "demolish", {"id": b["id"]}, true, "确认拆除此建筑？只返还基础材料的一半，升级消耗不会返还。", c))
 func disciples_page() -> void:
 	heading("门人录")
 	action("招募弟子 · 灵石 %d · 人数 %d/%d" % [runtime.actions.recruit_cost(),runtime.state["disciples"].size(),runtime.actions.capacity()], "recruit")
 	for i in runtime.state["disciples"].size():
 		var d: Dictionary = runtime.state["disciples"][i]
 		var p := runtime.world.profile_view(d)
-		heading(d["name"] + " · " + p["realm"] + " · " + ["杂役","外门","内门","真传"][clampi(int(d["rank"]),0,3)])
-		label("修为 %.1f/%d · %s · 悟性 %d / 根骨 %d\n%s · %s · 志向：%s\n师承：%s" % [d["xp"],SectSim.XP_NEED[int(d["realm"])],"外出" if d.get("away",false) else ("闭关 %.0f 秒" % d["secl"] if d["secl"] > 0 else str(Codex.JOBS.get(str(d["job"]), str(d["job"])))),d["comp"],d["bone"],p["pers"],p["orig"],p["asp"],p["mentor"] if str(p["mentor"]) != "" else "无"])
-		for b in p["bonds"]: label("与" + b["name"] + "：" + b["k"] + " · 情谊 " + str(int(b["v"])) + (" · 怨气 " + str(b["g"]) if b["g"] != null else ""))
-		for h in p["hist"]: label("  " + h)
+		var rk := clampi(int(d["rank"]),0,3)
+		var c := card(content, UiTheme.RANK_COL[rk], "Disciple_" + str(i))
+		var h := card_head(c, str(d["name"]))
+		h.get_child(0).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		chip(h, ["杂役","外门","内门","真传"][rk], UiTheme.RANK_COL[rk])
+		chip(h, str(p["realm"]), UiTheme.JADE)
+		var need: int = SectSim.XP_NEED[int(d["realm"])]
+		var xr := HBoxContainer.new()
+		c.add_child(xr)
+		var bar := ProgressBar.new()
+		bar.name = "XpBar"
+		bar.max_value = maxf(1.0, float(need))
+		bar.value = float(d["xp"])
+		bar.show_percentage = false
+		bar.custom_minimum_size = Vector2(0, 12)
+		bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		xr.add_child(bar)
+		var xl := lab(xr, "修为 %.1f/%d" % [d["xp"], need], 17, UiTheme.DIM)
+		xl.size_flags_horizontal = Control.SIZE_SHRINK_END
+		xl.autowrap_mode = TextServer.AUTOWRAP_OFF
+		var st: String = "外出" if d.get("away",false) else ("闭关 %.0f 秒" % d["secl"] if d["secl"] > 0 else str(Codex.JOBS.get(str(d["job"]), str(d["job"]))))
+		lab(c, "%s · 悟性 %d · 根骨 %d" % [st, d["comp"], d["bone"]], 20)
+		lab(c, "%s · %s · 志向：%s · 师承：%s" % [p["pers"],p["orig"],p["asp"],p["mentor"] if str(p["mentor"]) != "" else "无"], 17, UiTheme.DIM)
+		for b in p["bonds"]: lab(c, "与" + b["name"] + "：" + b["k"] + " · 情谊 " + str(int(b["v"])) + (" · 怨气 " + str(b["g"]) if b["g"] != null else ""), 17, UiTheme.DIM)
+		for hh in p["hist"]: lab(c, "· " + str(hh), 17, UiTheme.DIM)
 		var promotion := runtime.actions.promotion(i)
-		if not promotion.is_empty(): action("晋升 · " + cost_text(promotion["cost"]) + " " + promotion["why"], "promote", {"index":i}, promotion["ok"] and runtime.sim.can_pay(promotion["cost"]))
+		if not promotion.is_empty(): action("晋升 · " + cost_text(promotion["cost"]) + " " + promotion["why"], "promote", {"index":i}, promotion["ok"] and runtime.sim.can_pay(promotion["cost"]), "", c)
 		if d["rank"] >= 2:
 			var islands: Array = SectSim.load_data()["islands"]
-			choose(content, ["不任峰主"] + islands.map(func(isl):return isl["name"]), int(d["peak"])+1, func(j): execute("lord", {"index":i,"island":j-1}), "lord_"+str(i))
+			choose(c, ["不任峰主"] + islands.map(func(isl):return isl["name"]), int(d["peak"])+1, func(j): execute("lord", {"index":i,"island":j-1}), "lord_"+str(i))
 func operations_page() -> void:
 	heading("宗门事务")
 	choose(content,["基础炼丹","聚灵炼丹","凝元炼丹"],int(runtime.state["recipe"]),func(i):execute("recipe",{"index":i}),"recipe")
@@ -590,27 +620,38 @@ func market_page() -> void:
 func events_page() -> void:
 	var w:=runtime.world
 	heading("宗门随机事件")
+	if runtime.sim.event_payloads.is_empty(): lab(content, "眼下宗门无事。", 18, UiTheme.DIM)
 	for event in runtime.sim.event_payloads.duplicate():
-		heading({"ausp":"天降祥瑞","beast":"灵兽潮","wander":"游方散修","realm":"秘境现世","merchant":"云游商人"}.get(event["id"],event["id"]))
-		var g1:=choice_grid()
-		for c in commands.sect_event_choices(event):action(c["label"],"sect_event",{"uid":event["uid"],"mode":c["mode"]},true,"",g1)
+		var c := card(content, UiTheme.ACCENT_EVENT, "SectEvent")
+		var h := card_head(c, {"ausp":"天降祥瑞","beast":"灵兽潮","wander":"游方散修","realm":"秘境现世","merchant":"云游商人"}.get(event["id"],event["id"]))
+		h.get_child(0).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		chip(h, "宗门", UiTheme.ACCENT_EVENT)
+		var g1:=choice_grid(c)
+		for ch in commands.sect_event_choices(event):action(ch["label"],"sect_event",{"uid":event["uid"],"mode":ch["mode"]},true,"",g1)
 	heading("天机待办")
-	if w.W["evq"].is_empty(): label("暂无待处理事件。时间推进时，九州局势会带来新的因果。")
+	if w.W["evq"].is_empty(): lab(content, "暂无待处理事件。时间推进时，九州局势会带来新的因果。", 18, UiTheme.DIM)
 	for ev in w.W["evq"].duplicate():
-		heading(ev["t"]+" · 第 %d 日" % ev["d"])
-		label(ev["txt"])
+		var c := card(content, UiTheme.ACCENT_WORLD, "WorldEvent")
+		var h := card_head(c, str(ev["t"]))
+		h.get_child(0).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		h.get_child(0).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		chip(h, "第 %d 日" % ev["d"], UiTheme.ACCENT_WORLD)
+		lab(c, str(ev["txt"]), 19)
 		if not w.bodies.has(int(ev["uid"])):
 			w.bodies[int(ev["uid"])]=w.build_body(ev["id"],ev["data"])
 			w.bodies[int(ev["uid"])]["txt"]=ev["txt"]
 		var body:Dictionary=w.bodies[int(ev["uid"])]
-		var g2:=choice_grid()
+		var g2:=choice_grid(c)
 		for i in body["ch"].size():
-			var c:Dictionary=body["ch"][i]
+			var cc:Dictionary=body["ch"][i]
 			var enabled:=true
-			if c.get("need") is Dictionary:
-				for k in c["need"]:
-					if runtime.state["res"].get(k,0)<c["need"][k]:enabled=false
-			action(c["l"],"event",{"uid":ev["uid"],"choice":i},enabled,"",g2)
+			var short := ""
+			if cc.get("need") is Dictionary:
+				for k in cc["need"]:
+					if runtime.state["res"].get(k,0)<cc["need"][k]:
+						enabled=false
+						short = "（%s不足）" % RES.get(k, k)
+			action(str(cc["l"]) + short,"event",{"uid":ev["uid"],"choice":i},enabled,"",g2)
 	button(content,"刷新待办",render)
 func war_page() -> void:
 	var report:=runtime.world.war_report()
@@ -952,14 +993,76 @@ func _popup(dlg: Window, want: Vector2i) -> void:
 	dlg.popup_centered(sz)
 
 
-func choice_grid() -> GridContainer:
+func choice_grid(parent: Node = null, cols := 0) -> GridContainer:
 	var g := GridContainer.new()
-	g.columns = 2 if design_size().x > design_size().y else 1
+	g.columns = cols if cols > 0 else (2 if design_size().x > design_size().y else 1)
 	g.add_theme_constant_override("h_separation", 8)
 	g.add_theme_constant_override("v_separation", 8)
 	g.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	content.add_child(g)
+	(parent if parent != null else content).add_child(g)
 	return g
+
+
+# ---------------------------------------------------------------- v39 卡片 ----
+func card(parent: Node = null, accent := UiTheme.GOLD_DIM, key := "") -> VBoxContainer:
+	var pc := PanelContainer.new()
+	pc.name = key if key != "" else "Card"
+	pc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	pc.add_theme_stylebox_override("panel", UiTheme.card_box(accent))
+	(parent if parent != null else content).add_child(pc)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", UiTheme.GAP_S)
+	pc.add_child(v)
+	return v
+
+
+func lab(parent: Node, text: String, size := 0, col := Color(0, 0, 0, 0)) -> Label:
+	var l := Label.new()
+	l.text = text
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	if size > 0:
+		l.add_theme_font_size_override("font_size", int(round(size * AppSettings.get_f("font_scale"))))
+	if col.a > 0.0:
+		l.add_theme_color_override("font_color", col)
+	parent.add_child(l)
+	return l
+
+
+func chip(parent: Node, text: String, col: Color) -> Label:
+	var l := Label.new()
+	l.text = text
+	l.name = "Chip" + str(parent.get_child_count())
+	l.add_theme_stylebox_override("normal", UiTheme.chip_box(col))
+	l.add_theme_color_override("font_color", col.lightened(0.15))
+	l.add_theme_font_size_override("font_size", int(round(17.0 * AppSettings.get_f("font_scale"))))
+	l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	parent.add_child(l)
+	return l
+
+
+## 等级星位：实心金块 = 已达等级
+func pips(parent: Node, lvl: int, mx := 5) -> HBoxContainer:
+	var h := HBoxContainer.new()
+	h.name = "Pips"
+	h.add_theme_constant_override("separation", 4)
+	h.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	for i in mx:
+		var p := Panel.new()
+		p.custom_minimum_size = Vector2(14, 14)
+		p.add_theme_stylebox_override("panel", UiTheme.box(UiTheme.GOLD if i < lvl else Color(0, 0, 0, 0.3), UiTheme.GOLD_DIM, 1, 3, 0, 0))
+		p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		h.add_child(p)
+	parent.add_child(h)
+	return h
+
+
+func card_head(parent: Node, text: String, size := 23) -> HBoxContainer:
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", UiTheme.GAP_S)
+	parent.add_child(h)
+	lab(h, text, size, UiTheme.GOLD).autowrap_mode = TextServer.AUTOWRAP_OFF
+	return h
 
 
 func responsive()->void:

@@ -258,19 +258,42 @@ func _progress(id: String, S: Dictionary, rt: GameRuntime) -> Vector2:
 
 
 # -------------------------------------------------------------- 事件横幅 ----
+## v39：事件改为顶栏下方一条窄警报（印章 + 标题 + 一行摘要 + 处理按钮）
 func _build_banner() -> void:
 	banner = PanelContainer.new()
 	banner.name = "EventBanner"
-	banner.add_theme_stylebox_override("panel", _style(Color(0.20, 0.10, 0.07, 0.9), 12, Color("e0a070")))
+	var st := _style(Color(0.22, 0.10, 0.06, 0.92), 10, Color("d9824f"))
+	st.content_margin_top = 4
+	st.content_margin_bottom = 4
+	st.border_width_left = 4
+	banner.add_theme_stylebox_override("panel", st)
 	banner.visible = false
 	add_child(banner)
+	var h := HBoxContainer.new()
+	h.name = "StripRow"
+	h.add_theme_constant_override("separation", 10)
+	banner.add_child(h)
+	var seal := _lbl(h, "急", 20, Color("fbe6b0"))
+	seal.name = "Seal"
+	seal.add_theme_stylebox_override("normal", _style(UiTheme.SEAL, 6))
+	seal.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 4)
-	banner.add_child(v)
-	banner_title = _lbl(v, "", 19, Color("ffd9a8"))
-	banner_desc = _lbl(v, "", 15, C_TEXT)
-	banner_desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	banner_btn = _btn(v, "前往处理", _banner_pressed, "banner_open", 18, Vector2(0, 46))
+	v.add_theme_constant_override("separation", 0)
+	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	v.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	h.add_child(v)
+	banner_title = _lbl(v, "", 18, Color("ffd9a8"))
+	banner_title.clip_text = true
+	banner_title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	banner_desc = _lbl(v, "", 14, C_TEXT)
+	banner_desc.clip_text = true
+	banner_desc.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	banner_btn = _btn(h, "处理", _banner_pressed, "banner_open", 18, Vector2(96, 48))
+	banner_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+
+
+func strip_height() -> float:
+	return 64.0
 
 
 ## 待办事件：宗门随机事件 + 九州天机待办
@@ -451,7 +474,10 @@ func refresh() -> void:
 		goal_bar.max_value = float(g[4])
 		goal_bar.value = minf(float(g[3]), float(g[4]))
 	var ev := pending_events()
+	var was_vis := banner.visible
 	banner.visible = not ev.is_empty() and not _sheet_open()
+	if was_vis != banner.visible:
+		_place_goal()
 	if not ev.is_empty():
 		var raid_e := _raid_event()
 		if not raid_e.is_empty():
@@ -461,18 +487,18 @@ func refresh() -> void:
 			banner_btn.text = "⚔ 迎战"
 			banner.set_meta("raid", int(raid_e["uid"]))
 		else:
-			banner_btn.text = "前往处理"
+			banner_btn.text = "处理"
 			banner.set_meta("raid", -1)
 	if not ev.is_empty() and int(banner.get_meta("raid", -1)) < 0:
 		banner_title.text = ev[0][0] + ("  等 %d 件" % ev.size() if ev.size() > 1 else "")
 		var txt: String = ev[0][1]
-		banner_desc.text = txt.substr(0, 42) + ("…" if txt.length() > 42 else "")
+		banner_desc.text = txt.replace("\n", " ")
 	# v31：横幅文字变了就把高度收回到内容高度（自动换行的标签量过一次窄宽度后，面板会一直保持被撑高的高度）
 	if banner.visible:
 		var bsig := banner_title.text + banner_desc.text
-		if bsig != _banner_sig or banner.size.y > banner.get_combined_minimum_size().y + 4.0:
+		if bsig != _banner_sig:
 			_banner_sig = bsig
-			banner.size = Vector2(banner.size.x, 0)
+			banner.size = Vector2(banner.custom_minimum_size.x, strip_height())
 	badge.visible = not ev.is_empty()
 	badge.text = str(ev.size())
 	(side_btns["scene_switch"] as Button).text = ("宗\n宗门" if ui.is_map else "州\n九州")
@@ -533,11 +559,15 @@ func layout(is_land: bool, si: Vector4) -> void:
 	var top_h := top_height()
 	topbar.add_theme_stylebox_override("panel", _top_style())
 	var pad := 12.0
-	goal.position = Vector2(pad + si.x, top_h + si.y + 10)
 	goal.size = Vector2(300 if is_land else 330, 0)
-	banner.position = Vector2(pad + si.x, top_h + si.y + 118)
-	banner.size = Vector2(320 if is_land else 360, 0)
-	banner.custom_minimum_size = Vector2(320 if is_land else 360, 0)
+	# 警报条：顶栏正下方，宽到右侧按钮列之前
+	var strip_w := W - pad * 2 - si.x - si.z - 72 - pad
+	if is_land:
+		strip_w = minf(strip_w, 640.0)
+	banner.position = Vector2(pad + si.x, top_h + si.y + 6)
+	banner.custom_minimum_size = Vector2(strip_w, strip_height())
+	banner.size = Vector2(strip_w, strip_height())
+	_place_goal()
 	side.position = Vector2(W - 72 - pad - si.z, top_h + si.y + 10)
 	var bb_h := 134.0 if is_land else 170.0
 	cards_scroll.custom_minimum_size = Vector2(0, 70 if is_land else 104)
@@ -551,6 +581,14 @@ func layout(is_land: bool, si: Vector4) -> void:
 	toast.position = Vector2(W * 0.5 - 260, H - bb_h - pad - si.w - 70)
 	toast.size = Vector2(520, 0)
 	toast.custom_minimum_size = Vector2(520, 0)
+
+
+func _place_goal() -> void:
+	var si: Vector4 = ui.safe_insets() if ui != null and ui.has_method("safe_insets") else Vector4.ZERO
+	var y := top_height() + si.y + 10
+	if banner.visible:
+		y += strip_height() + 4
+	goal.position = Vector2(12.0 + si.x, y)
 
 
 func top_height() -> float:

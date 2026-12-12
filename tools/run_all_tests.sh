@@ -51,7 +51,7 @@ gtest settings       tests/settings_test.gd       SETTINGS_TEST_ALL_PASS
 gtest audio          tests/audio_test.gd          AUDIO_TEST_ALL_PASS
 gtest ai_controller  tests/ai_controller_test.gd  AI_CONTROLLER_ALL_PASS
 # v23 新增测试（任务9/8）
-for t in tests/v23_*_test.gd tests/v25_*_test.gd tests/v26_*_test.gd tests/v27_*_test.gd tests/v29_*_test.gd tests/v30_*_test.gd tests/v31_*_test.gd tests/v32_*_test.gd tests/v33_*_test.gd tests/v34_*_test.gd tests/v35_*_test.gd tests/v36_*_test.gd tests/v37_*_test.gd tests/v38_*_test.gd; do
+for t in tests/v23_*_test.gd tests/v25_*_test.gd tests/v26_*_test.gd tests/v27_*_test.gd tests/v29_*_test.gd tests/v30_*_test.gd tests/v31_*_test.gd tests/v32_*_test.gd tests/v33_*_test.gd tests/v34_*_test.gd tests/v35_*_test.gd tests/v36_*_test.gd tests/v37_*_test.gd tests/v38_*_test.gd tests/v39_*_test.gd; do
   [ -f "$t" ] || continue
   n=$(basename "$t" .gd); m=$(echo "$n" | tr a-z A-Z | sed 's/_TEST$//')_ALL_PASS
   gtest "$n" "$t" "$m"
