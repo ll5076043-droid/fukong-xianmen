@@ -1,0 +1,213 @@
+class_name IslandGen
+extends RefCounted
+## v26 程序生成浮岛：按 sect_data 的地块拼出岛面（与建造格子完全对齐），外沿平滑并抖动成不规则轮廓，
+## 草顶 + 岩石崖壁 + 倒锥岛底，全部顶点色、单一材质（一座岛一次绘制，所有岛合成一个网格）。
+## 只用坐标哈希做噪声，不消耗任何随机数。
+
+const TILE := 2.0
+
+
+static func h2(x: float, z: float, s: float) -> float:
+	var v := sin(x * 12.9898 + z * 78.233 + s * 37.719) * 43758.5453
+	return v - floor(v)
+
+
+static func vnoise(x: float, z: float, s: float) -> float:
+	var ix: float = floor(x)
+	var iz: float = floor(z)
+	var fx := x - ix
+	var fz := z - iz
+	fx = fx * fx * (3.0 - 2.0 * fx)
+	fz = fz * fz * (3.0 - 2.0 * fz)
+	var a := lerpf(h2(ix, iz, s), h2(ix + 1.0, iz, s), fx)
+	var b := lerpf(h2(ix, iz + 1.0, s), h2(ix + 1.0, iz + 1.0, s), fx)
+	return lerpf(a, b, fz)
+
+
+## 按 Godot 的正面约定写三角形：法线 = (c-a)×(b-a)；与期望方向相反就交换 b、c
+static func tri(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, want: Vector3, col: Color) -> void:
+	var n := (c - a).cross(b - a)
+	if n.dot(want) < 0.0:
+		var t := b
+		b = c
+		c = t
+		n = -n
+	if n.length_squared() < 1e-12:
+		return
+	n = n.normalized()
+	st.set_color(col)
+	st.set_normal(n)
+	st.add_vertex(a)
+	st.set_color(col)
+	st.set_normal(n)
+	st.add_vertex(b)
+	st.set_color(col)
+	st.set_normal(n)
+	st.add_vertex(c)
+
+
+static func quad(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3, want: Vector3, col: Color) -> void:
+	tri(st, a, b, c, want, col)
+	tri(st, a, c, d, want, col)
+
+
+static func material() -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.vertex_color_use_as_albedo = true
+	m.vertex_color_is_srgb = true
+	m.roughness = 0.95
+	return m
+
+
+## 一座岛：tiles 是地块坐标列表。返回 top_tris（岛面三角形，用于求地面高度）、rim（外沿点）、centroid
+static func build_into(st: SurfaceTool, tiles: Array, seed: float, depth_scale := 1.0) -> Dictionary:
+	var tset := {}
+	for t in tiles:
+		tset[t] = true
+	var verts := {}
+	for t in tiles:
+		for k in [Vector2i(t.x, t.y), Vector2i(t.x + 1, t.y), Vector2i(t.x, t.y + 1), Vector2i(t.x + 1, t.y + 1)]:
+			verts[k] = true
+	var boundary := {}
+	for k in verts:
+		var full := true
+		for o in [Vector2i(-1, -1), Vector2i(0, -1), Vector2i(-1, 0), Vector2i(0, 0)]:
+			if not tset.has(k + o):
+				full = false
+		if not full:
+			boundary[k] = true
+	# 外沿边与相邻关系
+	var nb := {}
+	for t in tiles:
+		var edges := [[Vector2i(0, -1), Vector2i(t.x, t.y), Vector2i(t.x + 1, t.y)], [Vector2i(0, 1), Vector2i(t.x, t.y + 1), Vector2i(t.x + 1, t.y + 1)],
+			[Vector2i(-1, 0), Vector2i(t.x, t.y), Vector2i(t.x, t.y + 1)], [Vector2i(1, 0), Vector2i(t.x + 1, t.y), Vector2i(t.x + 1, t.y + 1)]]
+		for e in edges:
+			if not tset.has(Vector2i(t.x, t.y) + e[0]):
+				if not nb.has(e[1]):
+					nb[e[1]] = []
+				if not nb.has(e[2]):
+					nb[e[2]] = []
+				nb[e[1]].append(e[2])
+				nb[e[2]].append(e[1])
+	# 到外沿的距离（顶点网格 BFS）
+	var dist := {}
+	var q: Array = []
+	for k in boundary:
+		dist[k] = 0
+		q.append(k)
+	var qi := 0
+	while qi < q.size():
+		var k: Vector2i = q[qi]
+		qi += 1
+		for o in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+			var m: Vector2i = k + o
+			if verts.has(m) and not dist.has(m):
+				dist[m] = int(dist[k]) + 1
+				q.append(m)
+	var maxd := 1
+	for k in dist:
+		maxd = maxi(maxd, int(dist[k]))
+	# 顶点平面位置：外沿两轮平滑 + 抖动
+	var pos := {}
+	var cen := Vector2.ZERO
+	for k in verts:
+		var p := Vector2(k.x * TILE - TILE * 0.5, k.y * TILE - TILE * 0.5)
+		pos[k] = p
+		cen += p
+	cen /= float(verts.size())
+	for it in 2:
+		var np := {}
+		for k in boundary:
+			var a: Array = nb.get(k, [])
+			if a.is_empty():
+				continue
+			var s := Vector2.ZERO
+			for m in a:
+				s += pos[m]
+			np[k] = (pos[k] as Vector2) * 0.5 + s / float(a.size()) * 0.5
+		for k in np:
+			pos[k] = np[k]
+	for k in boundary:
+		var p: Vector2 = pos[k]
+		var out := (p - cen).normalized()
+		pos[k] = p + out * (vnoise(p.x * 0.35, p.y * 0.35, seed) - 0.45) * 1.1
+	# 高度：岛面接近 0（建筑放在这里），外沿略低；岛底按离外沿距离加深成倒锥
+	var top := {}
+	var bot := {}
+	for k in verts:
+		var p: Vector2 = pos[k]
+		var d := float(dist.get(k, 0))
+		var n1 := vnoise(p.x * 0.18, p.y * 0.18, seed + 3.0)
+		if boundary.has(k):
+			top[k] = -0.22 - n1 * 0.25
+			bot[k] = -(0.9 + n1 * 1.1) * depth_scale
+		else:
+			top[k] = (n1 - 0.5) * 0.18 * minf(1.0, d / 2.0)
+			var r := d / float(maxd)
+			bot[k] = -(1.2 + 2.0 * pow(d, 0.9) + 6.0 * r * r + vnoise(p.x * 0.4, p.y * 0.4, seed + 9.0) * 2.2) * depth_scale
+	var top_tris := PackedVector3Array()
+	var grass_a := Color(0.30, 0.48, 0.22)
+	var grass_b := Color(0.42, 0.59, 0.27)
+	var earth := Color(0.55, 0.47, 0.32)
+	var rock_hi := Color(0.52, 0.45, 0.38)
+	var rock_lo := Color(0.24, 0.23, 0.25)
+	var P := func(k: Vector2i, y: float) -> Vector3: return Vector3((pos[k] as Vector2).x, y, (pos[k] as Vector2).y)
+	var rockc := func(y: float, x: float, z: float) -> Color:
+		var c := rock_hi.lerp(rock_lo, clampf(-y / (12.0 * depth_scale), 0.0, 1.0))
+		return c.darkened((vnoise(x * 0.6, z * 0.6 + y * 0.4, seed + 5.0) - 0.5) * 0.25)
+	for t in tiles:
+		var k00 := Vector2i(t.x, t.y)
+		var k10 := Vector2i(t.x + 1, t.y)
+		var k11 := Vector2i(t.x + 1, t.y + 1)
+		var k01 := Vector2i(t.x, t.y + 1)
+		var a: Vector3 = P.call(k00, top[k00])
+		var b: Vector3 = P.call(k10, top[k10])
+		var c: Vector3 = P.call(k11, top[k11])
+		var d: Vector3 = P.call(k01, top[k01])
+		var cx := (a.x + c.x) * 0.5
+		var cz := (a.z + c.z) * 0.5
+		var gcol := grass_a.lerp(grass_b, vnoise(cx * 0.25, cz * 0.25, seed + 1.0))
+		var rim_n := 0
+		for k in [k00, k10, k11, k01]:
+			if boundary.has(k):
+				rim_n += 1
+		if rim_n >= 2:
+			gcol = gcol.lerp(earth, 0.18)
+		quad(st, a, b, c, d, Vector3.UP, gcol)
+		for v in [a, b, c, a, c, d]:
+			top_tris.append(v)
+		var ua: Vector3 = P.call(k00, bot[k00])
+		var ub: Vector3 = P.call(k10, bot[k10])
+		var uc: Vector3 = P.call(k11, bot[k11])
+		var ud: Vector3 = P.call(k01, bot[k01])
+		quad(st, ua, ub, uc, ud, Vector3.DOWN, rockc.call((ua.y + uc.y) * 0.5, cx, cz))
+	# 崖壁：每条外沿边从岛面拉到岛底，分两段让颜色有过渡
+	var done := {}
+	var rim := PackedVector3Array()
+	for k in nb:
+		for m in nb[k]:
+			var key := [k, m] if (k.x < m.x or (k.x == m.x and k.y < m.y)) else [m, k]
+			if done.has(key):
+				continue
+			done[key] = true
+			var a1: Vector3 = P.call(k, top[k])
+			var b1: Vector3 = P.call(m, top[m])
+			var a3: Vector3 = P.call(k, bot[k])
+			var b3: Vector3 = P.call(m, bot[m])
+			var a2 := a1.lerp(a3, 0.35) + Vector3(((a1 - Vector3(cen.x, 0, cen.y)) * Vector3(1, 0, 1)).normalized().x * 0.25, 0, ((a1 - Vector3(cen.x, 0, cen.y)) * Vector3(1, 0, 1)).normalized().z * 0.25)
+			var b2 := b1.lerp(b3, 0.35) + Vector3(((b1 - Vector3(cen.x, 0, cen.y)) * Vector3(1, 0, 1)).normalized().x * 0.25, 0, ((b1 - Vector3(cen.x, 0, cen.y)) * Vector3(1, 0, 1)).normalized().z * 0.25)
+			var mid := (a1 + b1) * 0.5
+			var out := Vector3(mid.x - cen.x, 0, mid.z - cen.y).normalized()
+			quad(st, a1, b1, b2, a2, out, earth.lerp(rock_hi, 0.4))
+			quad(st, a2, b2, b3, a3, out + Vector3.DOWN * 0.3, rockc.call((a2.y + a3.y) * 0.5, mid.x, mid.z))
+			rim.append(a1)
+	return {"top_tris": top_tris, "rim": rim, "centroid": Vector3(cen.x, 0, cen.y)}
+
+
+static func blob(r: int) -> Array:
+	var out: Array = []
+	for x in range(-r, r + 1):
+		for z in range(-r, r + 1):
+			if x * x + z * z <= r * r + r:
+				out.append(Vector2i(x, z))
+	return out

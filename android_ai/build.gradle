@@ -1,0 +1,10 @@
+plugins { id 'com.android.library' version '8.6.1' }
+android {
+ namespace 'com.fukong.xianmen.ai'
+ compileSdk 35
+ buildToolsVersion '35.0.0'
+ defaultConfig { minSdk 24; targetSdk 35 }
+ compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+ buildTypes { release { minifyEnabled false } }
+}
+dependencies { compileOnly files('libs/godot-api.jar') }

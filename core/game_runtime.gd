@@ -1,0 +1,93 @@
+class_name GameRuntime
+extends Node
+## Shared live simulation, independent of visual scene switching. UI binds to these APIs.
+signal state_changed
+var state: Dictionary
+var sim: SectSim
+var actions: SectActions
+var world: WorldSystem
+var note := ""
+var seconds := 0.0
+var autosave := 0.0
+var running := true
+var ai: AiController
+var ai_transport: AiTransport
+var ai_gen := 0
+var offline_summary := {}
+func ensure_ai() -> void:
+	if ai_transport == null:
+		ai_transport = AiTransport.new()
+		ai_transport.name = "AiTransport"
+		add_child(ai_transport)
+	if ai == null:
+		ai = AiController.new()
+		ai.setup(self, ai_transport)
+		ai.load_stats()
+func start(seed := 2024, supplied: Dictionary = {}) -> void:
+	var saved_at := 0
+	if supplied.is_empty():
+		var loaded := SaveData.load_game()
+		note = loaded["note"]
+		saved_at = int(loaded.get("savedAt", 0))
+		state = loaded["state"] if loaded["state"] != null else SaveData.new_state()
+	else: state = supplied
+	if state["disciples"].is_empty() and state["buildings"].is_empty():
+		state["buildings"].append({"id": state["nextId"], "type": "hall", "x": 0, "z": 0, "lvl": 1, "rot": 0})
+		state["nextId"] += 1
+		for value in [0.125, 0.375, 0.625]: state["disciples"].append(SaveData.make_disciple(value))
+	state["_tide"] = {"on": 0, "t": 0, "next": 150}
+	state["_tideMul"] = 1.0
+	state["_orbs"] = 0
+	sim = SectSim.new(state, seed, SectSim.load_data())
+	actions = SectActions.new(state, sim.rnd)
+	actions.bind_simulator(sim)
+	world = WorldSystem.new(state, {}, seed)
+	world.model.rng = sim.rng
+	var restored: Variant = world.model.sanitize(state.get("_world")) if state.get("_world") != null else null
+	world.W = restored if restored != null else world.model.new_world()
+	world.restore_departures()
+	state["_world"] = world.W
+	ensure_ai()
+	ai_gen += 1
+	seconds = 0
+	autosave = 0
+	offline_summary = {}
+	if saved_at > 0:
+		offline_summary = OfflineSettle.settle(self, saved_at)
+func _process(delta: float) -> void:
+	if not running or world == null: return
+	var speed: float = state.get("speed", 1)
+	seconds += delta * speed
+	while seconds >= 1.0:
+		seconds -= 1.0
+		sim.step()
+	for orb in sim.orb_payloads.duplicate():
+		orb["ttl"] -= delta
+		if orb["ttl"] <= 0:
+			sim.orb_payloads.erase(orb)
+			state["_orbs"] = maxi(0, int(state["_orbs"]) - 1)
+	world.frame(delta, speed)
+	if ai != null: ai.tick()
+	autosave += delta
+	if autosave >= 30:
+		autosave = 0
+		save_game()
+	state_changed.emit()
+func save_game() -> bool:
+	if world == null: return false
+	state["_world"] = world.serialize()
+	var result := SaveData.save(state, "godot-2d")
+	state["_world"] = world.W
+	if not result:
+		ErrorLog.push("save", "save_game 写入失败")
+	return result
+func export_game() -> String:
+	return JSON.stringify(SaveData.serialize(state, "godot-2d", world.serialize()))
+func import_game(raw: String, seed := 2024) -> bool:
+	var parsed: Variant = SaveData.parse(raw)
+	if parsed == null:
+		ErrorLog.push("import", "导入失败：JSON/版本校验未通过")
+		return false
+	start(seed, SaveData.apply(parsed))
+	state_changed.emit()
+	return true

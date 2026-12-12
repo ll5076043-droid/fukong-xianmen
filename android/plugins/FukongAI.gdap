@@ -1,0 +1,11 @@
+[config]
+
+name="FukongAI"
+binary_type="local"
+binary="FukongAI-release.aar"
+
+[dependencies]
+
+local=[]
+remote=[]
+custom_maven_repos=[]

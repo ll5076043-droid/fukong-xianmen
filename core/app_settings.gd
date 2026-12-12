@@ -1,0 +1,73 @@
+class_name AppSettings
+extends RefCounted
+## 4d 应用设置：独立文件 user://settings.json，绝不读写存档（SAVE_KEY/格式零关联）。
+## 键：volume 音量 / quality 画质 / vibrate 振动 / font_scale 字体 / colorblind 色弱友好。
+
+const PATH := "user://settings.json"
+const KEYS := ["volume", "quality", "vibrate", "font_scale", "colorblind", "muted"]
+const QUALITIES := ["low", "medium", "high"]
+
+static var _d: Dictionary = {}
+static var _loaded := false
+
+
+static func defaults() -> Dictionary:
+	return {"volume": 0.8, "quality": "medium", "vibrate": true, "font_scale": 1.0, "colorblind": false, "muted": false}
+
+
+static func load_settings() -> void:
+	_d = defaults()
+	if FileAccess.file_exists(PATH):
+		var j := JSON.new()
+		if j.parse(FileAccess.get_file_as_string(PATH)) == OK and typeof(j.data) == TYPE_DICTIONARY:
+			for k in KEYS:
+				if j.data.has(k):
+					_d[k] = j.data[k]
+	_loaded = true
+	# 统一钳制（损坏/越界值全部兜底）
+	_d["volume"] = clampf(float(_d.get("volume", 0.8)), 0.0, 1.0)
+	_d["quality"] = str(_d.get("quality", "medium")) if str(_d.get("quality", "")) in QUALITIES else "medium"
+	_d["vibrate"] = bool(_d.get("vibrate", true))
+	_d["font_scale"] = clampf(float(_d.get("font_scale", 1.0)), 0.85, 1.3)
+	_d["colorblind"] = bool(_d.get("colorblind", false))
+	_d["muted"] = bool(_d.get("muted", false))
+
+
+static func _persist() -> void:
+	var f := FileAccess.open(PATH, FileAccess.WRITE)
+	if f != null:
+		f.store_string(JSON.stringify(_d))
+
+
+static func getv(k: String) -> Variant:
+	if not _loaded:
+		load_settings()
+	return _d.get(k, defaults().get(k))
+
+
+static func setv(k: String, v: Variant) -> void:
+	if not _loaded:
+		load_settings()
+	match k:
+		"volume":
+			v = clampf(float(v), 0.0, 1.0)
+		"font_scale":
+			v = clampf(float(v), 0.85, 1.3)
+		"quality":
+			v = str(v) if str(v) in QUALITIES else "medium"
+		"vibrate", "colorblind", "muted":
+			v = bool(v)
+	_d[k] = v
+	_persist()
+
+
+static func get_f(k: String) -> float:
+	return float(getv(k))
+
+
+static func get_s(k: String) -> String:
+	return str(getv(k))
+
+
+static func get_b(k: String) -> bool:
+	return bool(getv(k))

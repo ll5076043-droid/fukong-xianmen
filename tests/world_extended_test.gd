@@ -1,0 +1,31 @@
+extends SceneTree
+func _init() -> void:
+	var args := OS.get_cmdline_user_args()
+	var cases: Array = JSON.parse_string(FileAccess.get_file_as_string(args[0]))
+	var out := []
+	for c in cases:
+		var core := WorldExtended.new(c["state"].duplicate(true), c["world"].duplicate(true), int(c["seed"]))
+		var snaps := []
+		for op in c["ops"]:
+			var result: Dictionary
+			if op[0] == "metrics":
+				var rows := []
+				for r in 9:
+					for g in core.defs["GK"]:
+						rows.append([r, g, core.price(r, g), core.quote(r, g, 0, false), core.quote(r, g, 1, false), core.quote(r, g, 20, false), core.quote(r, g, 20, true)])
+				result = {"rows": rows, "power": core.player_power()}
+			elif op[0] == "_day":
+				core.W["d"] = op[1]
+				result = {"ok": true}
+			elif op[0] == "_protect" or op[0] == "_hard":
+				core.ensure()["protect" if op[0] == "_protect" else "hard"] = op[1]
+				result = {"ok": true}
+			else:
+				result = core.act(op[0], op[1], "player")
+			snaps.append({"result": result, "S": core.S.duplicate(true), "W": core.W.duplicate(true), "rn": core.model.rng_n})
+		out.append({"name": c["name"], "snaps": snaps})
+	var f := FileAccess.open(args[1], FileAccess.WRITE)
+	f.store_string(JSON.stringify(out))
+	f.close()
+	print("WORLD_EXTENDED_DONE ", out.size())
+	quit()

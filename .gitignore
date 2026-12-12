@@ -1,0 +1,12 @@
+.godot/
+build/*
+!build/.gdignore
+shots/*
+!shots/.gdignore
+signing/
+*.apk
+*.aab
+*.pck
+export_credentials.cfg
+override.cfg
+android/build/

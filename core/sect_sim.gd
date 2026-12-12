@@ -1,0 +1,680 @@
+class_name SectSim
+extends RefCounted
+## 宗门每秒循环（对应 game.js 的 simTick + edictTick + SC.tick + XF.sim 灵潮 + checkAch + dayTick）。
+## 与 JS 逐条对照移植：同样的遍历顺序、同样的随机数调用次序，便于用 mulberry32 做逐位对照。
+## 画面相关（网格、特效、提示条、弹窗）不在这里；随机事件只记录事件 id，等待玩家选择的结果留给 2e。
+
+const XP_NEED := [12.0, 40.0, 150.0, 400.0, 1000.0, 2400.0]
+const PILL_NEED := [0.0, 1.0, 2.0, 3.0, 5.0, 10.0]
+const QI_NEED := [0.0, 8.0, 40.0, 120.0, 400.0, 1200.0]
+const REP_GAIN := [5.0, 15.0, 40.0, 100.0, 250.0, 600.0]
+const BREAK_P := [0.95, 0.85, 0.7, 0.55, 0.4, 0.3]
+const FAIL_XP := 0.4
+const SECL_T := 24.0
+const REALM_TOP := 5
+const RECIPES := [{"pill": 0.25, "herb": 0.4, "stone": 0.0, "qi": 0.0}, {"pill": 0.10, "herb": 0.4, "stone": 0.3, "qi": 1.2}, {"pill": 0.10, "herb": 0.4, "stone": 0.5, "qi": 0.0}]
+const SECT := [null, {"rep": 0.0, "cap": 6}, {"rep": 60.0, "cost": {"stone": 300.0, "wood": 120.0}, "cap": 8},
+	{"rep": 300.0, "cost": {"stone": 1000.0, "wood": 400.0, "pill": 10.0}, "cap": 10},
+	{"rep": 900.0, "cost": {"stone": 3000.0, "wood": 1200.0, "pill": 40.0}, "cap": 12},
+	{"rep": 2400.0, "cost": {"stone": 8000.0, "wood": 3000.0, "pill": 120.0}, "cap": 15}]
+const ROOT_IDS := ["jin", "mu", "shui", "huo", "tu", "yi"]
+const RCULT := [0.85, 1.0, 1.25, 1.6]
+const ZONES := [["hall", "shanmen", "bell", "lingguan", "merit", "law"], ["field", "wood", "mine", "dorm", "market"],
+	["alchemy", "forge", "crystal", "beast"], ["train", "library", "chuangong", "cave", "array", "corridor", "arena"],
+	["ancestor", "mystic", "pond", "tele"]]
+const WX_POOL := ["clear", "clear", "mist", "rain", "snow", "storm"]
+const MAXLVL := 5
+
+var B: Dictionary
+var tile_isl: Dictionary = {}       # Vector2i -> 岛序号
+var isl_tiles: Array = []           # 每岛的地块列表
+var S: Dictionary
+var rng: Mulberry32
+var rng_n := 0
+var event_payloads: Array = []
+var orb_payloads: Array = []
+var payload_id := 1
+var events: Array = []              # [tickN, 事件 id]
+
+
+static func load_data(path := "res://data/sect_data.json") -> Dictionary:
+	return JSON.parse_string(FileAccess.get_file_as_string(path))
+
+
+func _init(state: Dictionary, seed: int, data: Dictionary) -> void:
+	S = state
+	B = data["B"]
+	for i in data["islands"].size():
+		isl_tiles.append([])
+	for t in data["tiles"]:
+		var k := Vector2i(int(t[0]), int(t[1]))
+		tile_isl[k] = int(t[2])
+		isl_tiles[int(t[2])].append(k)
+	rng = Mulberry32.new(seed)
+	for k in ["_tide", "_tideMul", "_orbs"]:
+		assert(S.has(k), "运行时字段缺失：" + k)
+
+
+func rnd() -> float:
+	rng_n += 1
+	return rng.next()
+
+
+static func jround(x: float) -> float:
+	return floor(x + 0.5)
+
+
+static func mult(l: float) -> float:
+	return 1.0 + 0.75 * (l - 1.0)
+
+
+func bdef(b: Dictionary) -> Dictionary:
+	return B[b["type"]]
+
+
+func isl_of(b: Dictionary) -> int:
+	return tile_isl.get(Vector2i(int(b["x"]), int(b["z"])), 0)
+
+
+func cnt(t: String) -> int:
+	var n := 0
+	for b in S["buildings"]:
+		if b["type"] == t:
+			n += 1
+	return n
+
+
+func zone_mul(b: Dictionary) -> float:
+	var i := isl_of(b)
+	return 1.2 if i < ZONES.size() and b["type"] in ZONES[i] else 1.0
+
+
+func lord_of(i: int) -> bool:
+	for d in S["disciples"]:
+		if int(d["peak"]) == i and int(d["rank"]) >= 2:
+			return true
+	return false
+
+
+func b_mul(b: Dictionary) -> float:
+	return zone_mul(b) * (1.15 if lord_of(isl_of(b)) else 1.0)
+
+
+func _ctr(b: Dictionary) -> Vector2:
+	var s := float(bdef(b).get("s", 1))
+	return Vector2(float(b["x"]) + s / 2.0, float(b["z"]) + s / 2.0)
+
+
+## 主峰中轴（SC.axis）
+func axis() -> Dictionary:
+	var r := {"score": 0, "full": false}
+	var m: Array = S["buildings"].filter(func(b): return isl_of(b) == 0)
+	var h: Variant = null
+	for b in m:
+		if b["type"] == "hall":
+			h = b
+			break
+	if h == null:
+		return r
+	var hc := _ctr(h)
+	if absf(hc.x) > 1.01:
+		return r
+	var on := func(t: String, test: Callable) -> bool:
+		for b in m:
+			if b["type"] == t:
+				var c := _ctr(b)
+				if absf(c.x) <= 1.01 and test.call(c):
+					return true
+		return false
+	var lgz := hc.y
+	for b in m:
+		if b["type"] == "lingguan":
+			lgz = _ctr(b).y
+			break
+	var lingguan := 1 if on.call("lingguan", func(c): return c.y > hc.y + 1.0) else 0
+	var shanmen := 1 if on.call("shanmen", func(c): return c.y > hc.y + 1.0 and c.y > lgz) else 0
+	var library := 1 if on.call("library", func(c): return c.y < hc.y - 1.0) else 0
+	var bl: Array = []
+	for b in m:
+		if b["type"] == "bell":
+			bl.append(_ctr(b))
+	var bell := 0
+	for a in bl:
+		if a.x < 0.0 and a.y > hc.y:
+			for c in bl:
+				if c.x > 0.0 and c.y > hc.y and absf(a.x + c.x) <= 1.01 and absf(a.y - c.y) <= 1.01:
+					bell = 1
+	r["score"] = shanmen + lingguan + library + bell
+	r["full"] = r["score"] == 4
+	return r
+
+
+func pb_bonus(a: Dictionary) -> float:
+	return a["score"] * 0.03 + (0.05 if a["full"] else 0.0)
+
+
+func root_of(d: Dictionary) -> int:
+	var h := int(floor(d["seed"] * 911.0))
+	return 5 if h % 11 == 0 else h % 5
+
+
+func affinity(d: Dictionary, root: Variant) -> float:
+	var r := root_of(d)
+	if r == 5:
+		return 1.3
+	return 1.5 if root != null and ROOT_IDS[r] == root else 1.0
+
+
+func brk_bonus() -> float:
+	var lv := 0.0
+	for b in S["buildings"]:
+		if b["type"] == "library":
+			lv = maxf(lv, float(b["lvl"]))
+	return lv * 0.06 + (0.12 if int(S["recipe"]) == 2 else 0.0) + (0.06 if S["wx"] == "storm" else 0.0)
+
+
+func qi_cap() -> float:
+	var c: float = 300.0 + 150.0 * float(S["level"])
+	for b in S["buildings"]:
+		var d := bdef(b)
+		if d.has("qicap"):
+			c += d["qicap"] * mult(b["lvl"])
+	return jround(c)
+
+
+func res_cap(k: String) -> float:
+	var L: float = S["level"]
+	match k:
+		"stone": return 2000.0 + 2500.0 * L
+		"wood": return 1000.0 + 1000.0 * L
+		"herb": return 400.0 + 400.0 * L
+		"pill": return 100.0 + 150.0 * L
+	return INF
+
+
+func _nx() -> Variant:
+	var l := int(S["level"]) + 1
+	return SECT[l] if l < SECT.size() else null
+
+
+func mkt_keep() -> float:
+	var nx: Variant = _nx()
+	return maxf(200.0, nx["cost"]["stone"] if nx != null and nx.has("cost") and S["rep"] >= nx["rep"] else 0.0)
+
+
+func pill_reserve() -> float:
+	var nx: Variant = _nx()
+	if nx != null and nx.has("cost") and nx["cost"].has("pill") and S["rep"] >= nx["rep"]:
+		return nx["cost"]["pill"]
+	return 0.0
+
+
+func edict_harmony() -> float:
+	var isl := {}
+	for b in S["buildings"]:
+		isl[isl_of(b)] = 1
+	return minf(1.0, 0.18 * isl.size() + 0.04 * axis()["score"] + (0.08 if S["disciples"].size() >= 6 else 0.0))
+
+
+func set_wx(id: String, sec := 0.0) -> void:
+	S["wx"] = id
+	S["wxT"] = sec
+
+
+func spawn_orb() -> void:
+	var own: Array = []
+	for i in S["owned"].size():
+		if S["owned"][i]:
+			own.append(i)
+	if own.is_empty():
+		return
+	var isl: int = own[int(rnd() * own.size())]
+	var occ := _occupied()
+	var free := 0
+	for k in isl_tiles[isl]:
+		if not occ.has(k):
+			free += 1
+	if free == 0:
+		return
+	var tile_index := int(rnd() * free)
+	var free_tiles: Array = isl_tiles[isl].filter(func(tile): return not occ.has(tile))
+	orb_payloads.append({"uid": payload_id, "tile": free_tiles[tile_index], "ttl": 75.0})
+	payload_id += 1
+	S["_orbs"] += 1
+
+
+var _occ_cache: Dictionary = {}
+var _occ_n := -1
+
+
+func _occupied() -> Dictionary:
+	if _occ_n == S["buildings"].size():
+		return _occ_cache
+	_occ_cache = {}
+	for b in S["buildings"]:
+		var s := int(bdef(b).get("s", 1))
+		for i in s:
+			for j in s:
+				_occ_cache[Vector2i(int(b["x"]) + i, int(b["z"]) + j)] = 1
+	_occ_n = S["buildings"].size()
+	return _occ_cache
+
+
+func random_event() -> void:
+	var pool := ["ausp", "beast", "wander", "realm", "merchant"]
+	if S["level"] >= 2:
+		pool.append("beast")
+	if S["wx"] == "storm":
+		pool.append("beast")
+	var id: String = pool[int(rnd() * pool.size())]
+	events.append([int(S["tickN"]), id])
+	var payload := {"uid": payload_id, "id": id, "n": S["disciples"].size()}
+	payload_id += 1
+	if id == "ausp":
+		payload["gold"] = 60 + int(jround(rnd() * 20)) * S["disciples"].size()
+	elif id == "realm" and cnt("mystic") > 0:
+		S["res"]["pill"] += 2.0 + int(rnd() * 5.0)
+		return
+	event_payloads.append(payload)
+
+
+func day_tick(dt: float) -> void:
+	S["t"] += dt / 90.0
+	if S["t"] >= 1.0:
+		S["t"] -= 1.0
+		S["day"] += 1
+
+
+func step() -> void:
+	day_tick(1.0)
+	sim_tick()
+	edict_tick()
+
+
+func sim_tick() -> void:
+	exploration_tick()
+	var act: Array = S["disciples"].filter(func(d): return not d.get("away", false))
+	var n := act.size()
+	var need := 0.0
+	var slots := 0.0
+	var boost := 0.0
+	for b in S["buildings"]:
+		var d := bdef(b)
+		if d.has("prod") and d.has("workers"):
+			need += d["workers"]
+		if d.has("slots"):
+			slots += d["slots"] + (b["lvl"] - 1.0)
+		if d.has("boost"):
+			boost += d["boost"] * mult(b["lvl"]) * zone_mul(b)
+	var eff := minf(1.0, n / need) if need > 0.0 else 1.0
+	var rate := {"stone": 0.0, "wood": 0.0, "pill": 0.0, "qi": 0.1 * S["level"], "herb": 0.0}
+	var use := {"wood": 0.0, "herb": 0.0, "stone": 0.0}
+	var tr := {"wood": 0.0, "pill": 0.0, "qi": 0.0}
+	var tr_use := 0.0
+	var tr_m := 0.0
+	var wk: Array = S["disciples"].filter(func(d): return not d["secl"] and not d.get("away", false))
+	var wi := 0
+	for b in S["buildings"]:
+		var d := bdef(b)
+		var m: float = mult(b["lvl"]) * (eff if d.has("workers") else 1.0)
+		var prod: Variant = d.get("prod")
+		var us: Variant = d.get("use")
+		if b["type"] == "alchemy":
+			var rc: Dictionary = RECIPES[int(S["recipe"])]
+			prod = {"pill": rc["pill"], "qi": rc["qi"]}
+			us = {"herb": rc["herb"], "stone": rc["stone"]}
+		if d.has("workers"):
+			var sm := 0.0
+			for q in int(d["workers"]):
+				if wi < wk.size():
+					var dd: Dictionary = wk[wi]
+					sm += affinity(dd, d.get("root")) * (1.15 if int(dd["rank"]) == 0 else 1.0)
+				wi += 1
+			m = mult(b["lvl"]) * sm / d["workers"]
+		m *= b_mul(b)
+		if d.has("trade"):
+			var t: Dictionary = d["trade"]
+			tr_m += m
+			tr_use += t["stone"] * m
+			tr["wood"] += t["wood"] * m
+			tr["pill"] += t["pill"] * m
+			tr["qi"] += t["qi"] * m
+		if prod == null:
+			continue
+		for k in prod:
+			rate[k] += prod[k] * m
+		if us != null:
+			for k2 in us:
+				use[k2] += us[k2] * m
+	var pb := 1.0
+	for b in S["buildings"]:
+		var d := bdef(b)
+		if d.has("prodBoost"):
+			pb += d["prodBoost"] * mult(b["lvl"])
+	var ax := axis()
+	pb += pb_bonus(ax)
+	if pb > 1.0:
+		for k in rate:
+			rate[k] *= pb
+		for k in tr:
+			tr[k] *= pb
+	if S["wx"] == "rain":
+		rate["qi"] *= 1.5
+		tr["qi"] *= 1.5
+	if S["wx"] == "snow":
+		boost += 0.2
+	boost += 0.1 if ax["full"] else 0.0
+	var ratio := 1.0
+	for u in use:
+		if use[u] > 0.0:
+			ratio = minf(ratio, S["res"][u] / use[u])
+	if S["ascended"]:
+		for k in rate:
+			rate[k] *= 1.5
+	var res: Dictionary = S["res"]
+	var trr := minf(1.0, maxf(0.0, res["stone"] - mkt_keep()) / tr_use) if tr_use > 0.0 else 0.0
+	if tr_m > 0.0:
+		var sell_h := minf(0.6 * tr_m, maxf(0.0, res["herb"] - 0.8 * res_cap("herb")))
+		var sell_w := minf(0.5 * tr_m, maxf(0.0, res["wood"] - 0.8 * res_cap("wood")))
+		res["herb"] -= sell_h
+		res["wood"] -= sell_w
+		rate["stone"] += sell_h * 2.0 + sell_w * 1.2
+		S["stats"]["sold"] = S["stats"].get("sold", 0.0) + sell_h + sell_w
+	var prev := {"stone": res["stone"], "wood": res["wood"], "herb": res["herb"], "pill": res["pill"]}
+	res["wood"] = maxf(0.0, res["wood"] + (rate["wood"] - use["wood"] * ratio + tr["wood"] * trr))
+	res["stone"] = maxf(0.0, res["stone"] + rate["stone"] - tr_use * trr)
+	res["qi"] += rate["qi"] + tr["qi"] * trr
+	res["pill"] += rate["pill"] * ratio + tr["pill"] * trr
+	var qc := qi_cap()
+	if res["qi"] > qc:
+		res["qi"] = qc
+	res["herb"] = maxf(0.0, res["herb"] + (rate["herb"] - use["herb"] * ratio))
+	for k in ["stone", "wood", "herb", "pill"]:
+		var c := res_cap(k)
+		if res[k] > c and res[k] > prev[k]:
+			res[k] = maxf(prev[k], c)
+	S["eff"] = eff
+	S["need"] = need
+	S["slots"] = slots
+	S["ratio"] = ratio
+	# v27：和 game.js 一样记下每秒速率（S.rates，含净值），只给界面显示用；不入存档、不碰随机数
+	var rr := rate.duplicate()
+	rr["herbNet"] = rate["herb"] - use["herb"] * ratio
+	rr["woodNet"] = rate["wood"] - use["wood"] * ratio + tr["wood"] * trr
+	rr["stoneNet"] = rate["stone"] - tr_use * trr
+	S["rates"] = rr
+	var work := minf(n, need)
+	var cult := minf(n - work, slots)
+	var bb := brk_bonus()
+	var fail_mul := 0.5 if cnt("ancestor") > 0 else 1.0
+	var secl_mul := 0.5 if cnt("law") > 0 else 1.0
+	for i in n:
+		var d2: Dictionary = act[i]
+		if d2["secl"] > 0:
+			d2["secl"] -= 1
+			d2["job"] = "secl"
+			continue
+		var job := "work" if i < work else ("cult" if i < work + cult else "idle")
+		d2["job"] = job
+		if job != "cult":
+			continue
+		var rl := int(d2["realm"])
+		if rl >= REALM_TOP:
+			continue
+		d2["xp"] += 1.0 * (1.0 + boost) * (1.0 + d2["comp"] / 100.0) * S["_tideMul"] * RCULT[int(d2["rank"])]
+		if d2["xp"] >= XP_NEED[rl]:
+			var pn: float = PILL_NEED[rl]
+			var qn: float = QI_NEED[rl]
+			if res["pill"] - pill_reserve() >= pn and res["qi"] >= qn:
+				var pr := clampf(BREAK_P[rl + 1] + bb + d2["bone"] / 100.0 + d2.get("nb", 0) * 0.1, 0.05, 0.98)
+				var ex := minf(3.0, maxf(0.0, floor(res["pill"] - pill_reserve() - pn))) if pr < 0.9 else 0.0
+				res["pill"] -= pn + ex
+				res["qi"] -= qn
+				pr = minf(0.98, pr + ex * 0.08)
+				if rnd() < pr:
+					d2["nb"] = 0
+					d2["realm"] = rl + 1
+					d2["xp"] = 0.0
+					S["rep"] += REP_GAIN[rl]
+					S["stats"]["break"] = S["stats"].get("break", 0) + 1
+				else:
+					d2["xp"] = floor(XP_NEED[rl] * (1.0 - FAIL_XP * fail_mul))
+					d2["secl"] = jround(SECL_T * secl_mul)
+					S["stats"]["fail"] = S["stats"].get("fail", 0) + 1
+					d2["job"] = "secl"
+					d2["nb"] = d2.get("nb", 0) + 1
+			else:
+				d2["xp"] = XP_NEED[rl]
+	S["work"] = work
+	S["cult"] = cult
+	S["tickN"] = int(S["tickN"]) + 1
+	var tick := int(S["tickN"])
+	if tick % 15 == 0:
+		var teles := {}
+		for b in S["buildings"]:
+			if b["type"] == "tele" and tile_isl.has(Vector2i(int(b["x"]), int(b["z"]))):
+				teles[isl_of(b)] = b
+		var isls: Array = teles.keys()
+		isls.sort()
+		if isls.size() >= 2:
+			var idle: Array = S["disciples"].filter(func(d): return d["job"] == "idle" and not d["secl"])
+			if not idle.is_empty():
+				var d3: Dictionary = idle[0]
+				for q in isls:
+					if q != int(d3["isl"]):
+						d3["isl"] = q
+						rnd()
+						rnd()
+						break
+	S["evT"] -= 1.0
+	if S["evT"] <= 0.0:
+		S["evT"] = 70.0 + rnd() * 60.0
+		if S["day"] >= 2:
+			random_event()
+	if S["wxT"] > 0.0:
+		S["wxT"] -= 1.0
+		if S["wxT"] <= 0.0:
+			set_wx("clear")
+	elif tick % 45 == 0:
+		var wp := WX_POOL.duplicate()
+		if S["level"] < 2:
+			wp.pop_back()
+		set_wx(wp[int(rnd() * wp.size())])
+	if tick == 3 and S["wx"] == "clear":
+		set_wx("rain", 70.0)
+	if (tick == 2 or tick % 18 == 5) and S["_orbs"] < 3:
+		spawn_orb()
+	tide_tick()
+	sc_tick(ax)
+	check_ach()
+
+
+func tide_tick() -> void:
+	var td: Dictionary = S["_tide"]
+	if td["on"]:
+		td["t"] -= 1
+		if int(td["t"]) % 3 == 0 and S["_orbs"] < 9:
+			spawn_orb()
+		if td["t"] <= 0:
+			td["on"] = 0
+			S["_tideMul"] = 1.0
+			td["next"] = 240 + int(rnd() * 120.0)
+	else:
+		td["next"] -= 1
+		if td["next"] <= 0 and S["day"] >= 1:
+			td["on"] = 1
+			td["t"] = 45
+			S["_tideMul"] = 2.0
+
+
+func sc_tick(_ax_before: Dictionary) -> void:
+	var sc: Dictionary = S["sc"]
+	if sc.get("bigT", 0) > 0:
+		sc["bigT"] -= 1
+	var a := axis()
+	if a["full"] and not sc.get("axFull", 0):
+		sc["axFull"] = 1
+	if not a["full"]:
+		sc["axFull"] = 0
+	var n := int(S["tickN"])
+	for b in S["buildings"]:
+		if b["type"] == "shanmen" and n % 20 == 0:
+			S["rep"] += b["lvl"]
+		if b["type"] == "ancestor" and n % 15 == 0:
+			S["rep"] += b["lvl"]
+	if a["full"] and n % 10 == 0:
+		S["rep"] += 1.0
+	if sc.get("day") != S["day"]:
+		var first: bool = sc.get("day") == null
+		sc["day"] = S["day"]
+		var bells := mini(2, cnt("bell"))
+		if not first and bells:
+			var k := 0.03 * bells
+			for d in S["disciples"]:
+				if not d.get("away", false) and d["realm"] < REALM_TOP:
+					var need: float = XP_NEED[int(d["realm"])]
+					d["xp"] = minf(need, d["xp"] + need * k)
+
+
+func _ach_tests() -> Array:
+	var ds: Array = S["disciples"]
+	var st: Dictionary = S["stats"]
+	return [
+		["ax1", axis()["full"], {"stone": 800.0, "rep": 120.0}],
+		["zc1", ds.any(func(d): return int(d["rank"]) >= 3), {"pill": 8.0, "rep": 60.0}],
+		["bg1", st.get("big", 0) >= 1, {"stone": 300.0, "rep": 40.0}],
+		["df1", st.get("def", 0) >= 1, {"stone": 300.0, "rep": 30.0}],
+		["df10", st.get("kill", 0) >= 100, {"pill": 10.0, "rep": 150.0}],
+		["b10", S["buildings"].size() >= 10, {"stone": 200.0, "rep": 20.0}],
+		["d8", ds.size() >= 8, {"pill": 5.0}],
+		["r2", ds.any(func(d): return d["realm"] >= 2), {"stone": 500.0, "rep": 100.0}],
+		["r5", ds.any(func(d): return d["realm"] >= 5), {"pill": 30.0, "rep": 300.0}],
+		["isl3", S["owned"].filter(func(x): return x).size() >= 3, {"stone": 1000.0}],
+		["exp3", st.get("exp", 0) >= 3, {"pill": 10.0}],
+		["orb10", st.get("orb", 0) >= 10, {"stone": 300.0}],
+		["alc5", S["buildings"].any(func(b): return b["type"] == "alchemy" and b["lvl"] >= 5), {"pill": 20.0}],
+		["shield", cnt("shield") > 0, {"rep": 150.0}],
+		["asc", bool(S["ascended"]), {}]]
+
+
+func check_ach() -> void:
+	var ach: Dictionary = S["ach"]
+	# JS 按顺序逐项判定，前一项发奖可能影响后一项判定；这里逐项重新取条件
+	for i in 15:
+		var a: Array = _ach_tests()[i]
+		if not ach.get(a[0]) and a[1]:
+			ach[a[0]] = 1
+			for k in a[2]:
+				if k == "rep":
+					S["rep"] += a[2][k]
+				else:
+					S["res"][k] = S["res"].get(k, 0.0) + a[2][k]
+
+
+func edict_tick() -> void:
+	var e: Dictionary = S["edict"]
+	var before: float = e.get("charge", 0.0)
+	if cnt("resonance") > 0:
+		e["charge"] = minf(100.0, before + 0.42 + edict_harmony() * 0.58)
+	if e["buffT"] > 0.0:
+		e["buffT"] = maxf(0.0, e["buffT"] - 1.0)
+		match e["buff"]:
+			"growth":
+				S["res"]["wood"] += 0.85
+				S["res"]["herb"] += 0.65
+				S["res"]["qi"] = minf(qi_cap(), S["res"]["qi"] + 0.35)
+			"insight":
+				for d in S["disciples"]:
+					if d["job"] == "cult" and not d.get("away", false):
+						d["xp"] += 4.0
+			"ward":
+				S["rep"] += 0.7
+				S["evT"] += 0.4
+
+
+## 升级 / 宗门升级（玩家操作，2e 接界面）
+func up_cost(type: String, l: float) -> Dictionary:
+	var c := {}
+	var cost: Dictionary = B[type].get("cost", {})
+	for k in cost:
+		c[k] = jround(cost[k] * pow(1.7, l))
+	return c
+
+
+func can_pay(c: Dictionary) -> bool:
+	for k in c:
+		if S["res"].get(k, 0.0) < c[k]:
+			return false
+	return true
+
+
+func pay(c: Dictionary) -> void:
+	for k in c:
+		S["res"][k] -= c[k]
+
+
+func upgrade(b: Dictionary) -> String:
+	if b["lvl"] >= MAXLVL:
+		return "已达最高等级"
+	var c := up_cost(b["type"], b["lvl"])
+	if not can_pay(c):
+		return "资源不足"
+	pay(c)
+	b["lvl"] += 1
+	return ""
+
+
+func level_up() -> String:
+	var nx: Variant = _nx()
+	if nx == null:
+		return "宗门已至顶级"
+	if S["rep"] < nx["rep"]:
+		return "声望不足"
+	if not can_pay(nx["cost"]):
+		return "资源不足"
+	pay(nx["cost"])
+	S["level"] += 1
+	return ""
+
+## Called at the very start of simTick, before worker assignment and production.
+func exploration_tick() -> void:
+	if S.get("exp") == null:
+		return
+	S["exp"]["t"] -= 1
+	if S["exp"]["t"] > 0:
+		return
+	var e: Dictionary = S["exp"]
+	S["exp"] = null
+	var mul := 1.3 if S["wx"] == "mist" else 1.0
+	var pill := 0.0
+	var herb := 0.0
+	var stone := 0.0
+	var repv := 0.0
+	for d in e["ds"]:
+		var r: float = d["realm"]
+		pill += 1.0 + floor(r * 0.8 * (0.6 + rnd() * 0.6))
+		herb += jround((6.0 + r * 5.0) * mul)
+		stone += jround((60.0 + r * 60.0) * mul)
+		repv += 5.0 + r * 3.0
+	if rnd() < 0.12:
+		# JS Array.sort is stable: first lowest-realm member is injured.
+		var low: Dictionary = e["ds"][0]
+		for d in e["ds"]:
+			if d["realm"] < low["realm"]:
+				low = d
+		for d in S["disciples"]:
+			if d["seed"] == low["seed"]:
+				d["xp"] = floor(d["xp"] * 0.75)
+				d["secl"] = SECL_T
+				break
+	S["res"]["pill"] += pill
+	S["res"]["herb"] += herb
+	S["res"]["stone"] += stone
+	S["rep"] += repv
+	S["stats"]["exp"] = S["stats"].get("exp", 0) + 1
+	for member in e["ds"]:
+		for d in S["disciples"]:
+			if d["seed"] == member["seed"]:
+				d["away"] = false
+				d["job"] = "idle"
+				break
