@@ -35,6 +35,119 @@ var paused := false          # 测试用：冻结
 var step_scale := 1.0        # 低画质时可降频
 var _acc := 0.0
 
+## R3：真人比例骨骼角色（Quaternius 身体 + 自建道袍 + UAL 动作），在时才用；否则退回上面的 Q 版 MultiMesh。
+const CH_SCALE := 0.68       # 1.82 m 的模型缩到约 1.24 格，和殿宇门洞相称
+const CH_FAR := 70.0         # 超过这个距离不播动作（只摆位置）
+const ROBE_COLS := [
+	[Color(0.48, 0.62, 0.72), Color(0.30, 0.45, 0.60), Color(0.35, 0.52, 0.40)],
+	[Color(0.86, 0.87, 0.88), Color(0.30, 0.48, 0.72), Color(0.28, 0.42, 0.66)],
+	[Color(0.90, 0.87, 0.80), Color(0.78, 0.60, 0.25), Color(0.66, 0.22, 0.18)]]
+const WORK_CLIPS := {"field": ["Farm_Harvest", "Farm_Watering", "Farm_PlantSeed"], "wood": ["TreeChopping_Loop"], "mine": ["Fixing_Kneeling"],
+	"forge": ["Fixing_Kneeling"], "beast": ["Crouch_Idle_Loop"], "alchemy": ["Interact", "PickUp_Table"], "market": ["Idle_Talking_Loop"],
+	"library": ["PickUp_Table"], "pond": ["Farm_Watering"], "crystal": ["Fixing_Kneeling"]}
+const SWORD_TYPES := ["train", "arena"]
+static var _char_scenes: Array = []
+static var _char_lib: AnimationLibrary = null
+static var _chars_tried := false
+var use_chars := false
+var chars: Dictionary = {}   # seed -> Node3D（带 AnimationPlayer）
+
+
+static func char_assets() -> bool:
+	if not _chars_tried:
+		_chars_tried = true
+		if ResourceLoader.exists("res://models/chars/disciple_m.scn") and ResourceLoader.exists("res://models/chars/anims.res"):
+			_char_scenes = [load("res://models/chars/disciple_m.scn"), load("res://models/chars/disciple_f.scn")]
+			_char_lib = load("res://models/chars/anims.res")
+	return _char_lib != null and _char_scenes.size() == 2 and _char_scenes[0] != null and _char_scenes[1] != null
+
+
+## 新建一个角色：男女按种子交替；道袍颜色按品级。
+func _make_char(key: float, rank: int) -> Node3D:
+	var g := int(absf(key) * 1000.0) % 2
+	var ch: Node3D = (_char_scenes[g] as PackedScene).instantiate()
+	ch.name = "Char_%d" % chars.size()
+	add_child(ch)
+	var ap := AnimationPlayer.new()
+	ap.name = "AP"
+	ch.add_child(ap)
+	ap.add_animation_library("", _char_lib)
+	ap.playback_default_blend_time = 0.25
+	ch.set_meta("rank", -1)
+	ch.set_meta("clip", "")
+	_paint(ch, rank)
+	return ch
+
+
+func _paint(ch: Node3D, rank: int) -> void:
+	var r := 2 if rank >= 3 else (1 if rank >= 2 else 0)
+	if int(ch.get_meta("rank")) == r:
+		return
+	ch.set_meta("rank", r)
+	var col: Array = ROBE_COLS[r]
+	for mi in ch.find_children("Robe", "MeshInstance3D", true, false):
+		var gi := mi as GeometryInstance3D
+		gi.set_instance_shader_parameter("robe_col", col[0])
+		gi.set_instance_shader_parameter("trim_col", col[1])
+		gi.set_instance_shader_parameter("sash_col", col[2])
+
+
+## 当前状态 -> 动作片段名
+func clip_of(br: Dictionary) -> String:
+	var mode := str(br["mode"])
+	var act := str(br["act"])
+	var k := int(absf(float(br.get("yaw0", 0.0))) * 7.0)
+	if mode == "walk":
+		return "Walk_Formal_Loop" if int(br["rank"]) >= 2 else "Walk_Loop"
+	if mode == "fly":
+		return "Idle_FoldArms_Loop"
+	if act == "work":
+		var ty := str(_bld(int(br["plan"].get("bid", -1))).get("type", ""))
+		var opts: Array = WORK_CLIPS.get(ty, ["Interact", "Idle_Talking_Loop"])
+		return str(opts[k % opts.size()])
+	if act == "cult":
+		var ty2 := str(_bld(int(br["plan"].get("bid", -1))).get("type", ""))
+		if ty2 in SWORD_TYPES:
+			return ["Sword_Regular_Combo", "Sword_Attack", "Spell_Simple_Idle_Loop"][k % 3]
+		return "Meditate_Loop"
+	if act == "secl":
+		return "Meditate_Loop"
+	return ["Idle_Loop", "Idle_FoldArms_Loop", "Idle_Talking_Loop", "Idle_Loop"][k % 4]
+
+
+## 角色的变换：只转身，飞行时前倾、立在剑上。
+func char_xf(br: Dictionary) -> Transform3D:
+	var p: Vector3 = br["pos"]
+	var yaw := float(br["yaw"])
+	var pitch := 0.0
+	var y := 0.0
+	if str(br["mode"]) == "fly":
+		y = 0.06 + sin(float(br["phase"])) * 0.06
+		pitch = 0.12
+	var basis := Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, pitch)
+	return Transform3D(basis.scaled(Vector3.ONE * CH_SCALE), p + Vector3(0, y, 0))
+
+
+func _write_chars() -> void:
+	var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
+	var cp := cam.global_position if cam != null else Vector3.ZERO
+	for k in brains:
+		var br: Dictionary = brains[k]
+		var ch: Node3D = chars.get(k)
+		if ch == null:
+			continue
+		var t := char_xf(br)
+		ch.transform = t
+		_paint(ch, int(br["rank"]))
+		var ap: AnimationPlayer = ch.get_node("AP")
+		var far := cam != null and cp.distance_to(t.origin) > CH_FAR
+		var clip := clip_of(br)
+		if str(ch.get_meta("clip")) != clip:
+			ch.set_meta("clip", clip)
+			ap.play(clip)
+			ap.seek(fmod(absf(float(br.get("yaw0", 0.0))) * 3.7, 1.0), false)
+		ap.speed_scale = 0.0 if far else (1.25 if str(br["mode"]) == "walk" else 1.0)
+
 
 static func robe_mesh(rank: int) -> ArrayMesh:
 	return ArchGen.build("disciple#%d" % rank, func(): _build_disciple(rank), true)
@@ -97,6 +210,7 @@ static func _build_disciple(rank: int) -> void:
 
 func _ready() -> void:
 	_rng.seed = 20261212
+	use_chars = char_assets() and OS.get_environment("FUKONG_QCHARS") != "1"
 	for i in RANKS.size():
 		_mm[RANKS[i]] = _make_mm("Disciples_" + RANKS[i], robe_mesh(i), true)
 	_sword = _make_mm("DiscipleSwords", sword_mesh(), false)
@@ -169,8 +283,11 @@ func sync() -> void:
 			var p0: Vector3 = _spawn_pos(d)
 			br = {"pos": p0, "yaw": float(d["seed"]) * 3.0, "phase": absf(float(d["seed"])) * 10.0, "mode": "arrive",
 				"act": "", "plan": {}, "target": p0, "from": p0, "fly_t": 0.0, "fly_len": 1.0, "wait": 0.0, "isl": -1}
+			br["yaw0"] = float(d["seed"])
 			brains[key] = br
 		br["rank"] = int(d["rank"])
+		if use_chars and not chars.has(key):
+			chars[key] = _make_char(key, int(d["rank"]))
 		br["realm"] = int(d["realm"])
 		var isl := _island(d)
 		var changed: bool = str(plan.get("act")) != str(br["act"]) or int(plan.get("bid", -1)) != int(br["plan"].get("bid", -1)) or isl != int(br["isl"])
@@ -182,6 +299,9 @@ func sync() -> void:
 	for k in brains.keys():
 		if not seen.has(k):
 			brains.erase(k)
+			if chars.has(k):
+				(chars[k] as Node).queue_free()
+				chars.erase(k)
 	_write()
 
 
@@ -463,12 +583,16 @@ func _write() -> void:
 	for m in RANKS:
 		lists[m] = []
 	var swords: Array = []
+	if use_chars:
+		_write_chars()
 	for k in brains:
 		var br: Dictionary = brains[k]
 		var t := pose(br)
-		lists[model_of(int(br["rank"]))].append(t)
+		if not use_chars:
+			lists[model_of(int(br["rank"]))].append(t)
 		if str(br["mode"]) == "fly":
-			swords.append(Transform3D(Basis(Vector3.UP, float(br["yaw"])).scaled(Vector3.ONE * SCALE), t.origin + Vector3(0, -0.02, 0)))
+			var so := char_xf(br).origin if use_chars else t.origin
+			swords.append(Transform3D(Basis(Vector3.UP, float(br["yaw"])).scaled(Vector3.ONE * SCALE), so + Vector3(0, -0.02, 0)))
 	for m in RANKS:
 		_fill(_mm[m], lists[m])
 	_fill(_sword, swords)
@@ -485,6 +609,8 @@ func _fill(mi: MultiMeshInstance3D, arr: Array) -> void:
 
 
 func visible_count() -> int:
+	if use_chars:
+		return chars.size()
 	var n := 0
 	for m in RANKS:
 		n += maxi(0, (_mm[m] as MultiMeshInstance3D).multimesh.visible_instance_count)

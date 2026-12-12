@@ -62,7 +62,7 @@ func _ready() -> void:
 	cam.dist=60
 	cam.max_d=240
 	cam.pan_mode=true
-	cam.min_d=15
+	cam.min_d=7  # R3：真人比例角色，允许拉近看
 	var cd:=OS.get_environment("FUKONG_CAMDIST")
 	if cd!="":cam.dist=float(cd)
 	cam.auto_pitch=true

@@ -11,3 +11,8 @@
 【CC0 素材（公有领域，感谢作者分享）】
 · 地形与筒瓦贴图：ambientCG（Grass004、Ground037、Rock051、PavingStones070、RoofingTiles006）
 · 木、石、粉墙、树皮贴图及草、羊齿、灌木、苔石扫描模型：Poly Haven
+· 弟子身体、发型：Quaternius《Universal Base Characters》
+· 弟子动作：Quaternius《Universal Animation Library》1、2（走路、打坐底稿、种田、伐木、练剑等）
+  https://quaternius.com
+· 道袍布纹：ambientCG Fabric062
+  道袍、布鞋、盘腿打坐姿态为本作自制。

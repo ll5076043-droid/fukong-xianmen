@@ -1,0 +1,13 @@
+[gd_resource type="StandardMaterial3D" load_steps=3 format=3]
+
+[ext_resource type="Texture2D" path="res://models/chars/tex/skin_m.png" id="1"]
+[ext_resource type="Texture2D" path="res://models/chars/tex/skin_m_nor.png" id="2"]
+
+[resource]
+albedo_texture = ExtResource("1")
+normal_enabled = true
+normal_texture = ExtResource("2")
+roughness = 0.62
+subsurf_scatter_enabled = false
+rim_enabled = true
+rim = 0.15

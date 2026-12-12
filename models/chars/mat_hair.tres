@@ -1,0 +1,8 @@
+[gd_resource type="StandardMaterial3D" load_steps=2 format=3]
+
+[ext_resource type="Texture2D" path="res://models/chars/tex/hair1.png" id="1"]
+
+[resource]
+albedo_color = Color(0.16, 0.12, 0.11, 1)
+albedo_texture = ExtResource("1")
+roughness = 0.45
