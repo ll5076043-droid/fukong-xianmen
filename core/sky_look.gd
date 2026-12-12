@@ -276,7 +276,7 @@ func apply_quality(q: String) -> void:
 		RenderingServer.SHADOW_QUALITY_HARD if q == "low" else (RenderingServer.SHADOW_QUALITY_SOFT_LOW if q == "medium" else RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM))
 	if vp != null:
 		vp.msaa_3d = Viewport.MSAA_DISABLED if q == "low" else (Viewport.MSAA_2X if q == "medium" else Viewport.MSAA_4X)
-		# v31：手机屏原生分辨率很高（魅族 20 为 2400×1080），3D 不必按原生渲染；UI 仍是原生清晰度
+		# v31：手机屏原生分辨率很高，3D 不必按原生渲染；UI 仍是原生清晰度
 		vp.scaling_3d_scale = 0.6 if q == "low" else (0.8 if q == "medium" else 1.0)
 		vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR if q != "medium" else Viewport.SCALING_3D_MODE_FSR
 	Engine.max_fps = AppSettings.fps_cap()

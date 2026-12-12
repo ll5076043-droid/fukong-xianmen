@@ -77,6 +77,6 @@ static func get_b(k: String) -> bool:
 	return bool(getv(k))
 
 
-## v31：帧率上限（30 / 60）。高刷屏（魅族 20 是 144Hz）不封顶会一直满速渲染，发热后降频反而更卡
+## v31：帧率上限（30 / 60）。高刷屏不封顶会一直满速渲染，发热后降频反而更卡
 static func fps_cap() -> int:
 	return 30 if int(getv("fps")) == 30 else 60
