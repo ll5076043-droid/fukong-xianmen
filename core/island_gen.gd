@@ -51,6 +51,33 @@ static func quad(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3
 	tri(st, a, c, d, want, col)
 
 
+## 四个顶点各自着色的四边形（岛面用，颜色在顶点间平滑过渡，不再一格一色）
+static func quad4(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3, want: Vector3, ca: Color, cb: Color, cc: Color, cd: Color) -> void:
+	for t in [[a, b, c, ca, cb, cc], [a, c, d, ca, cc, cd]]:
+		var p0: Vector3 = t[0]
+		var p1: Vector3 = t[1]
+		var p2: Vector3 = t[2]
+		var c0: Color = t[3]
+		var c1: Color = t[4]
+		var c2: Color = t[5]
+		var n := (p2 - p0).cross(p1 - p0)
+		if n.dot(want) < 0.0:
+			var tp := p1
+			p1 = p2
+			p2 = tp
+			var tc := c1
+			c1 = c2
+			c2 = tc
+			n = -n
+		if n.length_squared() < 1e-12:
+			continue
+		n = n.normalized()
+		for v in [[p0, c0], [p1, c1], [p2, c2]]:
+			st.set_color(v[1])
+			st.set_normal(n)
+			st.add_vertex(v[0])
+
+
 static func material() -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
 	m.vertex_color_use_as_albedo = true
@@ -155,6 +182,23 @@ static func build_into(st: SurfaceTool, tiles: Array, seed: float, depth_scale :
 	var rockc := func(y: float, x: float, z: float) -> Color:
 		var c := rock_hi.lerp(rock_lo, clampf(-y / (12.0 * depth_scale), 0.0, 1.0))
 		return c.darkened((vnoise(x * 0.6, z * 0.6 + y * 0.4, seed + 5.0) - 0.5) * 0.25)
+	var vcache := {}
+	var vcol := func(k: Vector2i) -> Color:
+		if vcache.has(k):
+			return vcache[k]
+		var p: Vector2 = pos[k]
+		var n1 := vnoise(p.x * 0.11, p.y * 0.11, seed + 1.0)
+		var n2 := vnoise(p.x * 0.45, p.y * 0.45, seed + 2.0)
+		var col := grass_a.lerp(grass_b, clampf(n1 * 0.75 + n2 * 0.35, 0.0, 1.0))
+		var d := float(dist.get(k, 0))
+		if d < 1.0:
+			col = col.lerp(earth, 0.35)
+		elif d < 2.0:
+			col = col.lerp(earth, 0.12)
+		if n2 > 0.8 and d >= 2.0:
+			col = col.lerp(Color(0.62, 0.66, 0.36), 0.45)
+		vcache[k] = col
+		return col
 	for t in tiles:
 		var k00 := Vector2i(t.x, t.y)
 		var k10 := Vector2i(t.x + 1, t.y)
@@ -166,14 +210,8 @@ static func build_into(st: SurfaceTool, tiles: Array, seed: float, depth_scale :
 		var d: Vector3 = P.call(k01, top[k01])
 		var cx := (a.x + c.x) * 0.5
 		var cz := (a.z + c.z) * 0.5
-		var gcol := grass_a.lerp(grass_b, vnoise(cx * 0.25, cz * 0.25, seed + 1.0))
-		var rim_n := 0
-		for k in [k00, k10, k11, k01]:
-			if boundary.has(k):
-				rim_n += 1
-		if rim_n >= 2:
-			gcol = gcol.lerp(earth, 0.18)
-		quad(st, a, b, c, d, Vector3.UP, gcol)
+		# v32：岛面颜色按顶点取（两层噪声 + 外沿泥土 + 零星野花），相邻格平滑过渡，消除棋盘格
+		quad4(st, a, b, c, d, Vector3.UP, vcol.call(k00), vcol.call(k10), vcol.call(k11), vcol.call(k01))
 		for v in [a, b, c, a, c, d]:
 			top_tris.append(v)
 		var ua: Vector3 = P.call(k00, bot[k00])

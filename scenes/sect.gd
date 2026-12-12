@@ -142,8 +142,14 @@ func _sync_buildings(all:bool) -> void:
 		var size: float = float(def["s"])*1.9*(1+0.08*(b["lvl"]-1))
 		var entity:=MeshInstance3D.new()
 		entity.name="BuildingMesh_"+str(id)
-		entity.mesh=Prefab.get_mesh(model)
-		entity.transform=Prefab.place(model,size,pos,float(b["rot"])*90,true)
+		if ArchGen.has(b["type"]):
+			# v32：程序化古建筑，每种建筑一个模型；等级分三档（檐下灯笼、加层等）
+			entity.mesh=ArchGen.mesh(b["type"],ArchGen.tier_of(int(b["lvl"])))
+			var k:=1.0+0.08*(float(b["lvl"])-1.0)
+			entity.transform=Transform3D(Basis(Vector3.UP,deg_to_rad(float(b["rot"])*90)).scaled(Vector3.ONE*k),pos)
+		else:
+			entity.mesh=Prefab.get_mesh(model)
+			entity.transform=Prefab.place(model,size,pos,float(b["rot"])*90,true)
 		_live.add_child(entity)
 		_points[id]=pos+Vector3.UP*2
 		var marker:=Node3D.new()
