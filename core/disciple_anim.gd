@@ -147,6 +147,11 @@ func sync() -> void:
 			for j in s:
 				_occ[Vector2i(int(b["x"]) + i, int(b["z"]) + j)] = 1
 				_bld_occ[Vector2i(int(b["x"]) + i, int(b["z"]) + j)] = int(b["id"])
+	# v36：樱花树、香炉占的地块也绕开
+	var pr: Variant = sect.get("props")
+	if pr != null:
+		for t in pr.tiles:
+			_occ[t] = 1
 	_land = {}
 	for isl in sect._isl_tiles:
 		for t in sect._isl_tiles[isl]:

@@ -21,6 +21,10 @@ var _prev_owned: Array = []
 var fx: SectFx
 var vfx: SectVfx
 var raid: BeastRaid
+var props: SectProps
+var _rims: Array = []
+var _cens: Array = []
+var _bridge_pts: Array = []
 signal raid_resolved(text: String, good: bool)
 const MODELS := {"hall":"hall_main","field":"spirit_field","wood":"willow_tree","mine":"spirit_stone","dorm":"hall_small","tree":"pine_tree","lamp":"stone_lantern","array":"sword_platform","train":"sword_platform","pond":"lotus","alchemy":"alchemy_furnace","forge":"alchemy_furnace","library":"library_pavilion","shield":"gate_paifang","pillar":"spirit_stone","gate":"gate_paifang","market":"hall_small","beast":"beast_qilin","mystic":"cave_mansion","tele":"sword_platform","resonance":"incense_burner","corridor":"hall_small","crystal":"spirit_stone","shanmen":"gate_paifang","bell":"bell_tower","lingguan":"library_pavilion","arena":"sword_platform","merit":"hall_small","chuangong":"library_pavilion","law":"hall_small","ancestor":"pagoda","cave":"cave_mansion"}
 func _ready() -> void:
@@ -44,6 +48,11 @@ func _ready() -> void:
 	raid.ground_of=ground
 	add_child(raid)
 	raid.resolved.connect(func(t,g): raid_resolved.emit(t,g))
+	props=SectProps.new()
+	props.name="Props"
+	props.runtime=runtime
+	props.sect=self
+	add_child(props)
 	refresh_state()
 	var cam:=Orbit.new()
 	cam.target=Vector3(0,ground(0,0)+1,2)
@@ -101,6 +110,7 @@ func refresh_state() -> void:
 	if terrain_changed or bk!=_bld_key:
 		_bld_key=bk
 		_sync_buildings(terrain_changed)
+		if props!=null:props.rebuild(_rims,_cens)
 	var ok_:=_orb_sig()
 	if terrain_changed or ok_!=_orb_key:
 		_orb_key=ok_
@@ -329,6 +339,7 @@ func ground(x: float, z: float) -> float:
 ## v26：按地块生成所有已拥有的浮岛（一个网格），外沿花草、灵桥（连主峰）、主峰瀑布
 func _build_islands(data: Dictionary) -> void:
 	_isl_tiles.clear()
+	_bridge_pts = []
 	for t in data["tiles"]:
 		var i := int(t[2])
 		if not _isl_tiles.has(i):
@@ -368,6 +379,8 @@ func _build_islands(data: Dictionary) -> void:
 	mi.mesh = mesh
 	_live.add_child(mi)
 	_live.add_child(SectDeco.tufts(rims, cens))
+	_rims = rims
+	_cens = cens
 	if info.size() > 1 and info.has(0):
 		var bs := SurfaceTool.new()
 		bs.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -377,6 +390,8 @@ func _build_islands(data: Dictionary) -> void:
 				continue
 			var e: Array = SectDeco.bridge_ends(info[0]["rim"], info[i]["rim"], info[0]["centroid"], info[i]["centroid"])
 			SectDeco.bridge(bs, e[0], e[1])
+			_bridge_pts.append(e[0])
+			_bridge_pts.append(e[1])
 			n += 1
 		var bm := bs.commit()
 		bm.surface_set_material(0, ArchGen.material())
