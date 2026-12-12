@@ -70,7 +70,7 @@ static func glow_material() -> StandardMaterial3D:
 	return _glow_mat
 
 
-## v35：高画质开泛光时把发光部分（灯笼、阵纹、炉火）提亮到泛光阈值以上
+## v35：高画质开泛光时把发光部分（灯笼、阵纹、炉火）提亮，让泛光能照出来
 static func set_glow_boost(k: float) -> void:
 	glow_material().albedo_color = Color(k, k, k)
 
