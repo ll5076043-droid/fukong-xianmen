@@ -3,7 +3,7 @@ extends RefCounted
 ## R2 植被：
 ## · 树：本项目自建模型——弯曲渐细的枝干（树皮 PBR 贴图）+ 叶簇卡片（真实叶片贴图拼合 / 手绘樱花簇），
 ##   叶片法线按树冠球面朝外，阴影柔和；叶片着色器带风摆与逆光透光。
-## · 草丛、蕨、灌木、苔石：Poly Haven CC0 实拍扫描模型（models/flora）。
+## · 草丛、羊齿、灌木、苔石：Poly Haven CC0 实拍扫描模型（models/flora）。
 
 const BLOSSOM := 0
 const GREEN := 1

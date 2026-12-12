@@ -101,7 +101,7 @@ func run() -> void:
 	await frames(2)
 	pr.rebuild(sect._rims, sect._cens)
 	ok("deterministic", before == str(pr.flora_counts) + str(pr.green_pos))
-	# 低画质：草减到三分之一、蕨隐藏、地形不采样
+	# 低画质：草减到三分之一、羊齿隐藏、地形不采样
 	AppSettings.setv("quality", "low")
 	pr.apply_quality("low")
 	DetailMat.set_quality("low")

@@ -27,7 +27,7 @@ func run() -> void:
 	var am := ArchGen.material()
 	var im := IslandGen.material()
 	ok("arch_shader", am is ShaderMaterial and (am as ShaderMaterial).get_shader_parameter("mode") == 0)
-	ok("island_shader", im is ShaderMaterial and (im as ShaderMaterial).get_shader_parameter("mode") == 1)
+	ok("island_shader", im is ShaderMaterial and (im as ShaderMaterial).shader.resource_path.ends_with("terrain.gdshader"))  # R2：浮岛改用 PBR 地形材质
 	ok("shared_arch", ArchGen.material() == am)
 	ok("shared_island", IslandGen.material() == im)
 	ok("hall_uses_detail", ArchGen.mesh("hall", 1).surface_get_material(0) == am)

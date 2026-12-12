@@ -15,7 +15,7 @@ var lanterns: MultiMeshInstance3D
 var trees: MultiMeshInstance3D
 var green_trees: MultiMeshInstance3D   # R2：青叶灵木（不进 tree_pos，不飘花）
 var green_pos: Array = []
-var grass: MultiMeshInstance3D         # R2：实拍草丛 / 蕨 / 灌木 / 苔石
+var grass: MultiMeshInstance3D         # R2：实拍草丛 / 羊齿 / 灌木 / 苔石
 var ferns: MultiMeshInstance3D
 var shrubs: MultiMeshInstance3D
 var rocks: MultiMeshInstance3D
@@ -413,7 +413,7 @@ func _process(_d: float) -> void:
 		apply_quality(q)
 
 
-## R2：青叶灵木 + 实拍草丛 / 蕨 / 灌木 / 苔石。确定性；避开建筑、小景、石板路
+## R2：青叶灵木 + 实拍草丛 / 羊齿 / 灌木 / 苔石。确定性；避开建筑、小景、石板路
 func _place_flora(land: Dictionary, occ: Dictionary, cands: Array) -> void:
 	green_pos.clear()
 	var tm := green_trees.multimesh
@@ -439,7 +439,7 @@ func _place_flora(land: Dictionary, occ: Dictionary, cands: Array) -> void:
 	for i in green_pos.size():
 		var gp: Array = green_pos[i]
 		tm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, gp[1]).scaled(Vector3.ONE * gp[2]), gp[0]))
-	# 草丛 / 蕨 / 灌木 / 石：每块空地按哈希决定放什么
+	# 草丛 / 羊齿 / 灌木 / 石：每块空地按哈希决定放什么
 	var g_x: Array = []
 	var f_x: Array = []
 	var s_x: Array = []

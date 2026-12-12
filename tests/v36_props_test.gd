@@ -107,7 +107,7 @@ func run() -> void:
 	# 模型规格
 	ok("lantern_mesh", SectProps.lantern_mesh().get_surface_count() == 2 and SectProps.lantern_mesh().get_aabb().size.y > 1.0)
 	ok("censer_mesh", SectProps.censer_mesh().get_surface_count() == 2)
-	ok("tree_mesh", SectProps.tree_mesh().get_surface_count() == 1 and SectProps.tree_mesh().get_aabb().size.y > 2.5)
+	ok("tree_mesh", SectProps.tree_mesh().get_surface_count() == 2 and SectProps.tree_mesh().get_aabb().size.y > 2.5)  # R2：枝干 + 花簇两个面
 	ok("petal_points", pr.petals.emission_points.size() == pr.tree_pos.size() * 3)
 	# 新建筑后重摆：在一棵树的位置盖房，树要让开
 	var t0: Vector2i = SectProps.tile_of(pr.tree_pos[0][0])
