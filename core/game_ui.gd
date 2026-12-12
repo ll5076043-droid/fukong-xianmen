@@ -962,6 +962,15 @@ func settings_page() -> void:
 	phb.button_pressed = AppSettings.get_b("perf_hud")
 	phb.toggled.connect(func(on: bool): AppSettings.setv("perf_hud", on))
 	content.add_child(phb)
+	var qcb := CheckBox.new()
+	qcb.name = "qchars"
+	qcb.text = "简化弟子模型（画面异常或卡顿时可试）"
+	qcb.button_pressed = AppSettings.get_b("qchars")
+	qcb.toggled.connect(func(on: bool) -> void:
+		AppSettings.setv("qchars", on)
+		if not is_map:
+			scene_requested.emit("sect"))
+	content.add_child(qcb)
 	end_card()
 	begin_card("阅读", UiTheme.GOLD_DIM, "ReadCard")
 	label("字体大小（%d%%）" % int(round(AppSettings.get_f("font_scale") * 100.0)))

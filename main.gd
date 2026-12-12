@@ -11,7 +11,9 @@ var _which := ""
 
 
 func _ready() -> void:
+	EngineLogger.install()
 	get_tree().quit_on_go_back=false
+	ErrorLog.push("boot", "设备 %s · %s %s · GPU %s / %s · %s" % [OS.get_model_name(), OS.get_name(), OS.get_version(), RenderingServer.get_video_adapter_vendor(), RenderingServer.get_video_adapter_name(), RenderingServer.get_video_adapter_api_version()])
 	var args := OS.get_cmdline_user_args()
 	runtime = GameRuntime.new()
 	add_child(runtime)
@@ -52,6 +54,8 @@ func go(which: String) -> void:
 		ui.place_hook = Callable()
 		ui.placing = false
 	print("SCENE %s built_ms=%d" % [which, Time.get_ticks_msec() - t0])
+	ErrorLog.push("scene", "%s 建好 %d ms · 镜头 %s" % [which, Time.get_ticks_msec() - t0, "有" if get_viewport().get_camera_3d() != null else "无"])
+	_check_3d(which)
 	ui.is_map = which == "map"
 
 
@@ -101,3 +105,36 @@ func _on_raid(text: String, good: bool) -> void:
 	if ui.hud != null:
 		ui.hud.show_toast(text)
 	ui.render()
+
+
+## v47：场景建好几秒后自检一次——没有镜头、或者一帧里一个 3D 物体都没画，就在屏幕上直接提示，并附第一条引擎报错。
+var diag_banner: Label = null
+func _check_3d(which: String) -> void:
+	await get_tree().create_timer(4.0).timeout
+	if _which != which or not is_inside_tree():
+		return
+	var cam := get_viewport().get_camera_3d()
+	var objs := RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_OBJECTS_IN_FRAME)
+	var draws := RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)
+	var ok := cam != null and objs > 0
+	ErrorLog.push("3d", "%s 自检：镜头 %s · 物体 %d · 绘制 %d · 引擎报错 %d" % [which, "有" if cam != null else "无", objs, draws, EngineLogger.engine_errors])
+	if ok:
+		return
+	if diag_banner == null:
+		var cl := CanvasLayer.new()
+		cl.layer = 120
+		add_child(cl)
+		diag_banner = Label.new()
+		diag_banner.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		diag_banner.add_theme_color_override("font_color", Color(1.0, 0.85, 0.6))
+		diag_banner.add_theme_font_size_override("font_size", 20)
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = Color(0.12, 0.05, 0.04, 0.88)
+		sb.set_content_margin_all(14)
+		diag_banner.add_theme_stylebox_override("normal", sb)
+		diag_banner.anchor_left = 0.04
+		diag_banner.anchor_right = 0.96
+		diag_banner.anchor_top = 0.42
+		diag_banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		cl.add_child(diag_banner)
+	diag_banner.text = "⚠ 3D 画面没有画出来（镜头 %s，物体 %d）。\n第一条报错：%s\n请到 菜单 → 设置 → 错误日志 → 一键复制，发给我。" % ["有" if cam != null else "无", objs, EngineLogger.first_error if EngineLogger.first_error != "" else "无"]

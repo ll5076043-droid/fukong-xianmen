@@ -218,7 +218,7 @@ static func _build_disciple(rank: int) -> void:
 
 func _ready() -> void:
 	_rng.seed = 20261212
-	use_chars = char_assets() and OS.get_environment("FUKONG_QCHARS") != "1"
+	use_chars = char_assets() and OS.get_environment("FUKONG_QCHARS") != "1" and not AppSettings.get_b("qchars")
 	for i in RANKS.size():
 		_mm[RANKS[i]] = _make_mm("Disciples_" + RANKS[i], robe_mesh(i), true)
 	_sword = _make_mm("DiscipleSwords", sword_mesh(), false)
