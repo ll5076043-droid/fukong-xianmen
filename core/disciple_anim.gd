@@ -35,7 +35,7 @@ var paused := false          # 测试用：冻结
 var step_scale := 1.0        # 低画质时可降频
 var _acc := 0.0
 
-## R3：真人比例骨骼角色（Quaternius 身体 + 自建道袍 + UAL 动作），在时才用；否则退回上面的 Q 版 MultiMesh。
+## R3：真人比例骨架角色（Quaternius 身体 + 自建道袍 + UAL 动作），在时才用；否则退回上面的 Q 版 MultiMesh。
 const CH_SCALE := 0.68       # 1.82 m 的模型缩到约 1.24 格，和殿宇门洞相称
 const CH_FAR := 70.0         # 超过这个距离不播动作（只摆位置）
 const ROBE_COLS := [

@@ -4,7 +4,7 @@ extends SceneTree
 ## 输入：Quaternius Universal Base Characters（CC0）男 / 女身体 + 发型，UAL1 / UAL2（CC0）动作。
 ## 做法：
 ##   1. 身体只留头、颈、手（袍子盖住的部分删掉，免得穿模）。
-##   2. 自建古装道袍：交领上衣、宽袖、长裙摆、腰带，按骨骼静止姿态放样生成，
+##   2. 自建古装道袍：交领上衣、宽袖、长裙摆、腰带，按骨架静止姿态放样生成，
 ##      权重取最近身体顶点的权重（袖、衣身），裙摆按高度在骨盆与两腿之间渐变。
 ##      顶点色作分区遮罩：R 袍身、G 领口与袖口滚边、B 腰带；颜色由实例参数决定（外门 / 内门 / 真传）。
 ##   3. 布鞋：脚部三角形另作一面，用深色布料。
@@ -63,7 +63,7 @@ func dominant(bones: PackedInt32Array, w: PackedFloat32Array, i: int) -> int:
 
 
 func bone_name(idx: int, skin: Skin) -> String:
-	# 网格里的骨骼索引是 skin bind 序号
+	# 网格里的骨架索引是 skin bind 序号
 	return String(skin.get_bind_name(idx)) if skin.get_bind_name(idx) != &"" else sk.get_bone_name(skin.get_bind_bone(idx))
 
 
@@ -84,7 +84,7 @@ func build_char(g: String) -> void:
 	body_pos = arr[Mesh.ARRAY_VERTEX]
 	body_bones = arr[Mesh.ARRAY_BONES]
 	body_w = arr[Mesh.ARRAY_WEIGHTS]
-	# skin 序号 -> 骨骼名
+	# skin 序号 -> 骨架名
 	var names: Array = []
 	for i in skin.get_bind_count():
 		names.append(bone_name(i, skin))
@@ -180,7 +180,7 @@ func skin_mat(g: String) -> Material:
 	return load("res://models/chars/mat_skin_%s.tres" % g)
 
 
-## 最近身体顶点的骨骼权重（只在给定骨骼集合里的身体顶点中找）
+## 最近身体顶点的骨架权重（只在给定骨架集合里的身体顶点中找）
 func nearest_w(p: Vector3, allow: Dictionary) -> Array:
 	var best := -1
 	var bd := 1e9
@@ -407,7 +407,7 @@ func build_anims() -> AnimationLibrary:
 				var parts := p.split(":")
 				if parts.size() == 2:
 					a.track_set_path(t, NodePath("Armature/Skeleton3D:" + parts[1]))
-			# 只保留骨骼旋转 / 骨盆位置（根骨不动）
+			# 只保留骨架旋转 / 骨盆位置（根骨不动）
 			for t in range(a.get_track_count() - 1, -1, -1):
 				var bn := String(a.track_get_path(t)).get_slice(":", 1)
 				var ty := a.track_get_type(t)

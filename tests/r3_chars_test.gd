@@ -1,7 +1,7 @@
 extends SceneTree
 ## R3 角色测试：godot --headless --path . --script res://tests/r3_chars_test.gd
-## 真人比例骨骼角色（Quaternius 身体 + 自制道袍 + UAL 动作）：资源齐全、每个弟子一个角色、
-## 动作按差事选、骨骼真的在动、品级换袍色、高度合适、弟子离开就回收、可退回 Q 版。
+## 真人比例骨架角色（Quaternius 身体 + 自制道袍 + UAL 动作）：资源齐全、每个弟子一个角色、
+## 动作按差事选、骨架真的在动、品级换袍色、高度合适、弟子离开就回收、可退回 Q 版。
 var fails := 0
 var n := 0
 
@@ -36,7 +36,7 @@ func run() -> void:
 		if lib.get_animation(c).loop_mode != Animation.LOOP_LINEAR:
 			all_loop = false
 	ok("clips_loop", all_loop)
-	# 片段里每条轨道都指向角色场景里真实存在的骨骼
+	# 片段里每条轨道都指向角色场景里真实存在的骨架
 	var scn: Node3D = (load("res://models/chars/disciple_m.scn") as PackedScene).instantiate()
 	root.add_child(scn)
 	var sk: Skeleton3D = scn.get_node("Armature/Skeleton3D")
@@ -60,7 +60,7 @@ func run() -> void:
 	var rb: AABB = robe.mesh.get_aabb()
 	ok("robe_full_length", rb.position.y < 0.12 and rb.end.y > 1.4, str(rb))
 	ok("robe_skinned", robe.skin != null and robe.mesh.surface_get_format(0) & Mesh.ARRAY_FORMAT_BONES != 0)
-	# 骨骼真的在动：走路 0.1s 和 0.5s 大腿朝向不同
+	# 骨架真的在动：走路 0.1s 和 0.5s 大腿朝向不同
 	var ap := AnimationPlayer.new()
 	scn.add_child(ap)
 	ap.add_animation_library("", lib)

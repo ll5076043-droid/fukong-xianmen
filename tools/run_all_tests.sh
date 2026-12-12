@@ -88,8 +88,9 @@ if command -v xvfb-run >/dev/null 2>&1; then
     --script tests/ui_render_test.gd > build/rat_ui_render.log 2>&1
   UR=$?
   # v31：沙箱里的 lavapipe（Vulkan 软渲染）在 aarch64 上会 SIGILL（环境问题，退出码 132）；此时改用 OpenGL 兼容渲染做同一测量，并在日志里注明
-  if [ $UR -eq 132 ]; then
-    echo "UI_RENDER_VULKAN_SIGILL_FALLBACK_GL" >> build/rat_ui_render.log
+  # v46：lavapipe 有时不崩而是卡死到超时（退出码 124，退回 Q 版角色也一样卡，属环境问题），同样改用 OpenGL 兼容渲染
+  if [ $UR -eq 132 ] || [ $UR -eq 124 ]; then
+    echo "UI_RENDER_VULKAN_SIGILL_OR_HANG_FALLBACK_GL (ec=$UR)" >> build/rat_ui_render.log
     timeout 300 xvfb-run -a -s "-screen 0 1280x1280x24" "$G" --path . --rendering-driver opengl3 --rendering-method gl_compatibility \
       --script tests/ui_render_test.gd >> build/rat_ui_render.log 2>&1
     UR=$?
