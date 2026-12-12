@@ -9,6 +9,9 @@ uniform float strength = 0.45;
 uniform bool srgb_in = false;
 uniform float bump = 0.6;
 uniform float base_rough = 0.85;
+// v37 天气：snow 积雪（朝上面变白），wet 雨湿（朝上面变暗、更光滑）
+uniform float snow = 0.0;
+uniform float wet = 0.0;
 uniform sampler2D det_a : hint_default_white, filter_linear_mipmap, repeat_enable; // r 瓦 g 木 b 石
 uniform sampler2D det_b : hint_default_white, filter_linear_mipmap, repeat_enable; // r 粉墙 g 岩 b 草
 
@@ -77,6 +80,19 @@ void fragment() {
 		float det = dot(dpdx, r1);
 		vec3 grad = sign(det) * (dhx * r1 + dhy * r2);
 		NORMAL = normalize(abs(det) * NORMAL - grad * bump);
+	}
+	vec3 nn = normalize(v_n);
+	float up = smoothstep(0.35, 0.8, nn.y);
+	if (snow > 0.001) {
+		float big = texture(det_b, v_p.xz * 0.013 + vec2(0.37, 0.11)).g;
+		float cover = clamp(snow * 0.9 - 0.12 + (big - 0.5) * 2.4 + (h - 0.5) * 0.7, 0.0, 1.0) * up;
+		c = mix(c, vec3(0.60, 0.63, 0.69), cover);
+		rough = mix(rough, 0.9, cover);
+	}
+	if (wet > 0.001) {
+		float wk = wet * up * (1.0 - snow);
+		c *= 1.0 - 0.28 * wk;
+		rough = mix(rough, 0.22, wk);
 	}
 	ALBEDO = c;
 	ROUGHNESS = rough;

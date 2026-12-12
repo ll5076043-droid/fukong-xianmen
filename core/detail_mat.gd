@@ -6,6 +6,9 @@ extends RefCounted
 static var _arch: ShaderMaterial
 static var _island: ShaderMaterial
 static var _q := "medium"
+static var snow := 0.0
+static var wet := 0.0
+static var night := 0.0
 
 
 static func _make(mode: int, rough: float) -> ShaderMaterial:
@@ -34,6 +37,8 @@ static func island() -> ShaderMaterial:
 static func _apply(m: ShaderMaterial) -> void:
 	m.set_shader_parameter("detail_on", 0.0 if _q == "low" else 1.0)
 	m.set_shader_parameter("bump", 0.22 if _q == "high" else 0.14)
+	m.set_shader_parameter("snow", snow)
+	m.set_shader_parameter("wet", wet)
 
 
 static func set_quality(q: String) -> void:
@@ -41,7 +46,31 @@ static func set_quality(q: String) -> void:
 	for m in [_arch, _island]:
 		if m != null:
 			_apply(m)
-	ArchGen.set_glow_boost(1.3 if q == "high" else 1.0)
+	_glow()
+
+
+## v37：夜里灯笼、炉火更亮一些
+static func _glow() -> void:
+	ArchGen.set_glow_boost((1.3 if _q == "high" else 1.0) * (1.0 + 0.35 * night))
+
+
+## v37 天气覆盖：积雪 / 雨湿（0..1，由 SkyLook 逐渐推进），夜色（0..1）
+static func set_weather(snow_amt: float, wet_amt: float, night_amt: float) -> void:
+	snow = clampf(snow_amt, 0.0, 1.0)
+	wet = clampf(wet_amt, 0.0, 1.0)
+	night = clampf(night_amt, 0.0, 1.0)
+	for m in [_arch, _island]:
+		if m != null:
+			m.set_shader_parameter("snow", snow)
+			m.set_shader_parameter("wet", wet)
+	_glow()
+
+
+## 向目标值匀速推进：up / down 为每秒变化量（纯函数）
+static func approach(cur: float, target: float, dt: float, up: float, down: float) -> float:
+	if target > cur:
+		return minf(target, cur + up * dt)
+	return maxf(target, cur - down * dt)
 
 
 static func enabled() -> bool:

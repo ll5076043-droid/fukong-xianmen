@@ -52,6 +52,20 @@ void fragment() {
 }
 """
 
+const MIST_SHADER := """
+shader_type spatial;
+render_mode unshaded, cull_disabled, blend_mix, depth_draw_never, shadows_disabled;
+void vertex() {
+	MODELVIEW_MATRIX = VIEW_MATRIX * mat4(INV_VIEW_MATRIX[0], INV_VIEW_MATRIX[1], INV_VIEW_MATRIX[2], MODEL_MATRIX[3]);
+}
+void fragment() {
+	float r = length(UV * 2.0 - 1.0);
+	// 还没发射的粒子槽在 GL 兼容渲染下会以黑色画在发射点：跳过
+	if (COLOR.r + COLOR.g + COLOR.b < 0.05) { discard; }
+	ALBEDO = COLOR.rgb;
+	ALPHA = clamp(COLOR.a * (1.0 - smoothstep(0.2, 1.0, r)), 0.0, 1.0);
+}
+"""
 const CLOUD_SHADER := """
 shader_type spatial;
 render_mode unshaded, cull_disabled, blend_mix, depth_draw_never, shadows_disabled;
@@ -263,6 +277,9 @@ func _particles(nm: String, size: float, col: Color, life: float, keep := false)
 	m.albedo_texture = _dot_tex()
 	m.no_depth_test = false
 	qm.material = m
+	if keep:
+		# v37：常驻粒子（灵气光点、贴地雾）用自带的柔边着色器，避开空粒子槽画成黑斑
+		qm.material = _keep_mat()
 	p.mesh = qm
 	p.lifetime = life
 	p.color = col
@@ -279,6 +296,18 @@ func _particles(nm: String, size: float, col: Color, life: float, keep := false)
 
 
 static var _dot: Texture2D
+static var _keep_m: ShaderMaterial
+
+
+static func _keep_mat() -> ShaderMaterial:
+	if _keep_m == null:
+		_keep_m = ShaderMaterial.new()
+		var sh := Shader.new()
+		sh.code = MIST_SHADER
+		_keep_m.shader = sh
+	return _keep_m
+
+
 static func _dot_tex() -> Texture2D:
 	if _dot == null:
 		var gt := GradientTexture2D.new()

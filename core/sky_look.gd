@@ -32,6 +32,10 @@ shader_type spatial;
 render_mode unshaded, cull_disabled, depth_draw_opaque;
 uniform vec3 col_a : source_color = vec3(1.0);
 uniform vec3 col_b : source_color = vec3(0.71, 0.78, 0.88);
+uniform vec3 hor : source_color = vec3(0.81, 0.90, 0.96);
+uniform vec3 light_dir = vec3(0.3, 0.6, 0.45);
+uniform vec3 light_col : source_color = vec3(1.0, 0.95, 0.85);
+uniform float glint = 0.5;
 uniform float t = 0.0;
 uniform int octaves = 3;
 varying vec3 wp;
@@ -48,7 +52,15 @@ void fragment() {
 	vec2 p = wp.xz * 0.018 + vec2(t * 0.006, t * 0.003);
 	float n = fbm(p) * 0.7 + fbm(p * 2.3 + vec2(5.2, 1.3) - t * 0.004) * 0.3;
 	float v = smoothstep(0.28, 0.78, n);
-	ALBEDO = mix(col_b, col_a, v);
+	vec3 c = mix(col_b, col_a, v);
+	// v37：日光 / 月光在云顶上的一片亮光，远处融进地平线
+	vec3 vd = normalize(CAMERA_POSITION_WORLD - wp);
+	vec3 hv = normalize(vd + normalize(light_dir));
+	float sp = pow(max(hv.y, 0.0), 90.0) * v;
+	c += light_col * sp * glint;
+	float dist = length(wp.xz - CAMERA_POSITION_WORLD.xz);
+	c = mix(c, hor, smoothstep(260.0, 640.0, dist) * 0.85);
+	ALBEDO = c;
 }
 """
 
@@ -67,6 +79,7 @@ const QUALITY_NAMES := {"low": "流畅", "medium": "均衡", "high": "精致"}
 
 var profile := "sect"           # sect / map
 var sea_y := -26.0
+var _wx_acc := 0.0
 var sea_size := 1400.0
 var shadow_dist := 90.0
 var env: Environment
@@ -170,6 +183,10 @@ func _ready() -> void:
 	layer.add_child(_toast)
 	apply_quality(AppSettings.get_s("quality"))
 	update_daynight(day_frac())
+	var wx0 := weather()
+	snow_amt = 1.0 if wx0 == "snow" else 0.0
+	wet_amt = 1.0 if wx0 == "rain" or wx0 == "storm" else 0.0
+	DetailMat.set_weather(snow_amt, wet_amt, night_amt)
 
 
 static var _noise: NoiseTexture2D
@@ -252,6 +269,7 @@ func update_daynight(f: float) -> void:
 	env.ambient_light_energy = s["amb"] * (0.42 if profile == "sect" else 0.30)
 	sun.light_energy = s["sun_energy"] * (1.0 if profile == "sect" else 1.15)
 	env.fog_light_color = s["hor"]
+	_sea_mat.set_shader_parameter("hor", s["hor"])
 	sun.light_color = Color(0.62, 0.71, 1.0) if s["is_night"] else s["sun"]
 	# 夜里用月光方向（偏高），保证阴影不贴地
 	var d: Vector3 = s["sun_dir"]
@@ -259,6 +277,10 @@ func update_daynight(f: float) -> void:
 		d = Vector3(-d.x * 0.6, maxf(-d.y, 0.7), 0.5).normalized()
 	else:
 		d = Vector3(d.x, maxf(d.y, 0.6), d.z).normalized()
+	_sea_mat.set_shader_parameter("light_dir", d)
+	_sea_mat.set_shader_parameter("light_col", Color(0.75, 0.82, 1.0) if s["is_night"] else s["sun"])
+	_sea_mat.set_shader_parameter("glint", (0.35 if s["is_night"] else 0.55) * (1.0 - float(WX_DIM.get(weather(), 0.0))))
+	night_amt = float(s["night"])
 	sun.look_at_from_position(d * 150.0, Vector3.ZERO, Vector3.UP if absf(d.y) < 0.99 else Vector3.FORWARD)
 
 
@@ -298,9 +320,30 @@ static func downgrade_target(cur: String, avg_fps: float) -> String:
 	return ""
 
 
+var snow_amt := 0.0
+var wet_amt := 0.0
+var night_amt := 0.0
+const SNOW_UP := 1.0 / 40.0
+const SNOW_DOWN := 1.0 / 60.0
+const WET_UP := 1.0 / 12.0
+const WET_DOWN := 1.0 / 45.0
+
+
+## v37：积雪 / 雨湿随天气慢慢积起、慢慢褪去（只是画面）
+func weather_tick(dt: float) -> void:
+	var wx := weather()
+	snow_amt = DetailMat.approach(snow_amt, 1.0 if wx == "snow" else 0.0, dt, SNOW_UP, SNOW_DOWN)
+	wet_amt = DetailMat.approach(wet_amt, 1.0 if wx == "rain" or wx == "storm" else 0.0, dt, WET_UP, WET_DOWN)
+	DetailMat.set_weather(snow_amt, wet_amt, night_amt)
+
+
 func _process(delta: float) -> void:
 	_clock += delta
 	_sea_mat.set_shader_parameter("t", _clock)
+	_wx_acc += delta
+	if _wx_acc >= 0.25:
+		weather_tick(_wx_acc)
+		_wx_acc = 0.0
 	_t_acc += delta
 	if _t_acc >= 1.0:
 		_t_acc = 0.0
