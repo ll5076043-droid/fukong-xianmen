@@ -713,7 +713,7 @@ func _update_ui() -> void:
 		place_ok_btn.text = "搬到这" if mode == "move" else "建造"
 		var w := minf(vs.x - 40.0, 460.0)
 		place_bar.size = Vector2(w, 0)
-		place_bar.position = Vector2((vs.x - w) * 0.5, vs.y - 300.0)
+		place_bar.position = Vector2((vs.x - w) * 0.5, vs.y - 150.0)
 	# 跟随条
 	follow_bar.visible = following() and not hidden_by_sheet and mode == ""
 	if follow_bar.visible:
