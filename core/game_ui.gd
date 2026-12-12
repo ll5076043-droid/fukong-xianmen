@@ -993,6 +993,9 @@ func settings_page() -> void:
 	begin_card("关于 · 音频署名", UiTheme.GOLD_DIM, "AboutCard")
 	label(FileAccess.get_file_as_string("res://audio/CREDITS.txt") if FileAccess.file_exists("res://audio/CREDITS.txt") else "（署名文件缺失）")
 	end_card()
+	begin_card("关于 · 模型与贴图署名", UiTheme.GOLD_DIM, "ModelCreditsCard")
+	label(FileAccess.get_file_as_string("res://models/CREDITS.txt") if FileAccess.file_exists("res://models/CREDITS.txt") else "（署名文件缺失）")
+	end_card()
 
 
 func preview_contract(f:int)->void:

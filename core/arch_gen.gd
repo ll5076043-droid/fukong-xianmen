@@ -76,6 +76,10 @@ static func set_glow_boost(k: float) -> void:
 
 
 static func mesh(kind: String, tier := 0) -> ArrayMesh:
+	# R2：有现成模型的建筑（演武场、灵纹长廊）直接用
+	var ext: ArrayMesh = GlbKit.mesh(kind)
+	if ext != null:
+		return ext
 	var key := "%s#%d" % [kind, tier]
 	if _cache.has(key):
 		return _cache[key]

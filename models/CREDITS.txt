@@ -1,0 +1,13 @@
+模型与贴图署名
+
+【CC BY 4.0 模型（需署名）】
+· 演武场：“Ancient Chinese Arena” 作者 zhuoyi0904
+  https://sketchfab.com/3d-models/1bb1d60f152f4c9795ec8a411404efdf
+· 灵纹长廊：“Chinese pavilion” 作者 shineSUU
+  https://sketchfab.com/3d-models/b0f6c1fb43e744ec876faecaba3d4925
+  许可：Creative Commons Attribution 4.0（https://creativecommons.org/licenses/by/4.0/）
+  游戏内已缩放、合并网格，未改动外观设计。
+
+【CC0 素材（公有领域，感谢作者分享）】
+· 地形与筒瓦贴图：ambientCG（Grass004、Ground037、Rock051、PavingStones070、RoofingTiles006）
+· 木、石、粉墙、树皮贴图及草、羊齿、灌木、苔石扫描模型：Poly Haven
