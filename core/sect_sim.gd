@@ -37,8 +37,14 @@ var payload_id := 1
 var events: Array = []              # [tickN, 事件 id]
 
 
+static var _data_cache: Dictionary = {}
+
+
+## v31：静态数据只解析一次（原来每次调用都从磁盘读 + 解析 JSON，HUD 每 0.5 秒调好几次）。数据只读，调用方不得修改。
 static func load_data(path := "res://data/sect_data.json") -> Dictionary:
-	return JSON.parse_string(FileAccess.get_file_as_string(path))
+	if not _data_cache.has(path):
+		_data_cache[path] = JSON.parse_string(FileAccess.get_file_as_string(path))
+	return _data_cache[path]
 
 
 func _init(state: Dictionary, seed: int, data: Dictionary) -> void:

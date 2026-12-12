@@ -35,15 +35,13 @@ uniform vec3 col_b : source_color = vec3(0.71, 0.78, 0.88);
 uniform float t = 0.0;
 uniform int octaves = 3;
 varying vec3 wp;
-float h21(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-float vnoise(vec2 p) {
-	vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
-	return mix(mix(h21(i), h21(i + vec2(1, 0)), f.x), mix(h21(i + vec2(0, 1)), h21(i + vec2(1, 1)), f.x), f.y);
-}
+uniform sampler2D noise_tex : filter_linear_mipmap, repeat_enable;
+// v31：值噪声改为查一张可平铺的噪声贴图（原来每像素 2×octaves 次 sin 哈希，全屏云海是最大的像素开销）
+float vnoise(vec2 p) { return texture(noise_tex, p * 0.125).r; }
 float fbm(vec2 p) {
 	float v = 0.0; float a = 0.5;
 	for (int k = 0; k < 4; k++) { if (k >= octaves) break; v += vnoise(p) * a; p *= 2.07; a *= 0.5; }
-	return v;
+	return v / (1.0 - pow(0.5, float(octaves))) * 0.94;
 }
 void vertex() { wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
 void fragment() {
@@ -155,6 +153,7 @@ func _ready() -> void:
 	var ss := Shader.new()
 	ss.code = SEA_SHADER
 	_sea_mat.shader = ss
+	_sea_mat.set_shader_parameter("noise_tex", sea_noise())
 	sea.material_override = _sea_mat
 	sea.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	sea.position = Vector3(0, sea_y, 0)
@@ -171,6 +170,26 @@ func _ready() -> void:
 	layer.add_child(_toast)
 	apply_quality(AppSettings.get_s("quality"))
 	update_daynight(day_frac())
+
+
+static var _noise: NoiseTexture2D
+
+
+## 云海噪声贴图：256×256 可平铺值噪声，一张贴图 8×8 个格子（对应原着色器 vnoise 的频率），全局共用一份
+static func sea_noise() -> NoiseTexture2D:
+	if _noise == null:
+		var fn := FastNoiseLite.new()
+		fn.noise_type = FastNoiseLite.TYPE_VALUE_CUBIC
+		fn.frequency = 8.0 / 256.0
+		fn.fractal_type = FastNoiseLite.FRACTAL_NONE
+		fn.seed = 7
+		_noise = NoiseTexture2D.new()
+		_noise.width = 256
+		_noise.height = 256
+		_noise.seamless = true
+		_noise.generate_mipmaps = true
+		_noise.noise = fn
+	return _noise
 
 
 ## 一天中的比例（0 = 子夜）
@@ -252,12 +271,15 @@ func apply_quality(q: String) -> void:
 	sun.shadow_enabled = q != "low"
 	sun.shadow_blur = 1.0 if q == "medium" else 1.6
 	env.glow_enabled = q == "high"
-	_sea_mat.set_shader_parameter("octaves", 2 if q == "low" else (3 if q == "medium" else 4))
+	_sea_mat.set_shader_parameter("octaves", 1 if q == "low" else (2 if q == "medium" else 3))
 	RenderingServer.directional_soft_shadow_filter_set_quality(
 		RenderingServer.SHADOW_QUALITY_HARD if q == "low" else (RenderingServer.SHADOW_QUALITY_SOFT_LOW if q == "medium" else RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM))
 	if vp != null:
 		vp.msaa_3d = Viewport.MSAA_DISABLED if q == "low" else (Viewport.MSAA_2X if q == "medium" else Viewport.MSAA_4X)
-		vp.scaling_3d_scale = 0.75 if q == "low" else 1.0
+		# v31：手机屏原生分辨率很高（魅族 20 为 2400×1080），3D 不必按原生渲染；UI 仍是原生清晰度
+		vp.scaling_3d_scale = 0.6 if q == "low" else (0.8 if q == "medium" else 1.0)
+		vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR if q != "medium" else Viewport.SCALING_3D_MODE_FSR
+	Engine.max_fps = AppSettings.fps_cap()
 
 
 func current_quality() -> String:
@@ -279,7 +301,7 @@ func _process(delta: float) -> void:
 	_clock += delta
 	_sea_mat.set_shader_parameter("t", _clock)
 	_t_acc += delta
-	if _t_acc >= 0.25:
+	if _t_acc >= 1.0:
 		_t_acc = 0.0
 		update_daynight(day_frac())
 		var q := AppSettings.get_s("quality")

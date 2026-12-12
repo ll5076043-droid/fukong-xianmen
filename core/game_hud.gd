@@ -346,7 +346,13 @@ func kinds_in_tab(t: String) -> Array:
 func _rebuild_cards() -> void:
 	var rt: GameRuntime = ui.runtime
 	var S: Dictionary = rt.state
-	var sig := tab + "|" + str(S["level"]) + "|" + str(int(S["res"]["stone"]) / 10) + "|" + str(int(S["res"]["wood"]) / 10) + "|" + str(int(S["res"]["pill"]))
+	# v31：只有分页、宗门阶数或「买得起/买不起」变化时才重建卡片（原来灵石每涨 10 就把整排按钮销毁重建一次）
+	var sig := tab + "|" + str(S["level"]) + "|" + str(landscape) + "|"
+	for k in kinds_in_tab(tab):
+		sig += "1" if rt.sim.can_pay(rt.sim.B[k].get("cost", {})) else "0"
+	if tab == "sect":
+		var ni := next_isle()
+		sig += "|i%d%s" % [ni, "1" if ni >= 0 and float(S["res"]["stone"]) >= ISLE_COST[ni] and float(S["rep"]) >= ISLE_REP[ni] else "0"]
 	if sig == _cards_sig:
 		return
 	_cards_sig = sig
@@ -425,9 +431,9 @@ func refresh() -> void:
 			r = float(rates.get(RATE_KEY[k], 0.0))
 		var rl: Label = chips[k]["rate"]
 		rl.text = rate_text(r)
-		rl.add_theme_color_override("font_color", C_UP if r >= 0 else C_DOWN)
+		_set_font_color(rl, C_UP if r >= 0 else C_DOWN)
 		var cap := rt.sim.res_cap(k) if k in ["stone", "wood", "herb", "pill"] else (rt.sim.qi_cap() if k == "qi" else INF)
-		(chips[k]["value"] as Label).add_theme_color_override("font_color", C_DOWN if v >= cap * 0.98 else C_TEXT)
+		_set_font_color(chips[k]["value"], C_DOWN if v >= cap * 0.98 else C_TEXT)
 	var g := current_goal()
 	goal.visible = not g.is_empty() and not _sheet_open()
 	if not g.is_empty():
@@ -469,6 +475,14 @@ func refresh() -> void:
 		if st != "" and not st.begins_with("点击菜单"):
 			show_toast(st)
 	toast.visible = _toast_t > 0.0
+
+
+## v31：颜色没变就不重设主题覆盖（每次重设都会触发控件重新布局）
+static func _set_font_color(c: Control, col: Color) -> void:
+	if c.has_meta("fc") and c.get_meta("fc") == col:
+		return
+	c.set_meta("fc", col)
+	c.add_theme_color_override("font_color", col)
 
 
 func _sheet_open() -> bool:

@@ -47,27 +47,70 @@ func _ready() -> void:
 	var cd:=OS.get_environment("FUKONG_CAMDIST")
 	if cd!="":cam.dist=float(cd)
 	add_child(cam)
+## v31 性能：增量刷新。地形 / 建筑 / 灵光 / 弟子各自判断是否变化，只重建变了的部分（原来任何一项变化都整体重建）。
+var _terrain_key := 0
+var _bld_key := 0
+var _orb_key := 0
+var _dis_key := 0
+var _bld_nodes: Dictionary = {}    # id -> [mesh, marker, hash]
+var _orb_nodes: Dictionary = {}    # uid -> MeshInstance3D
+var _terrain_nodes: Array = []
+var _dis_mm: Dictionary = {}       # model -> MultiMeshInstance3D
+var _waterfall: MeshInstance3D
+var _orb_mesh: SphereMesh
+var _gcell: Dictionary = {}        # Vector2i -> PackedInt32Array（三角形起始下标）
+const GCELL := 4.0
+var _data: Dictionary = {}
+var rebuild_count := 0             # 测试/浮窗用：地形整体重建次数
 func state_signature() -> String:
 	if runtime==null:return ""
-	var s:=runtime.state
-	var ds:=[]
-	for d in s["disciples"]:ds.append([d["seed"],d["realm"],d.get("away",false),d["rank"],d.get("peak",-1),d.get("isl",0)])
-	return JSON.stringify([s["buildings"],s["owned"],ds,runtime.sim.orb_payloads.map(func(o):return o["uid"])])
+	return "%d|%d|%d|%d" % [_terrain_sig(), _bld_sig(), _orb_sig(), _dis_sig()]
+func _terrain_sig() -> int:
+	return hash([runtime.state["owned"], rising])
+func _bld_sig() -> int:
+	return runtime.state["buildings"].hash()
+func _orb_sig() -> int:
+	var a := PackedInt32Array()
+	for o in runtime.sim.orb_payloads:a.append(int(o["uid"]))
+	return hash(a)
+func _dis_sig() -> int:
+	var a:=[]
+	for d in runtime.state["disciples"]:a.append([d["seed"],d.get("away",false),d["rank"],d.get("isl",0)])
+	return hash([a,runtime.state["owned"]])
 func refresh_state() -> void:
 	if runtime==null:return
-	var signature:=state_signature()
-	if signature==_signature:return
-	_signature=signature
-	if _live!=null:
-		remove_child(_live)
-		_live.queue_free()
-	_live=Node3D.new()
-	_live.name="LiveSect"
-	add_child(_live)
+	if _data.is_empty():_data=SectSim.load_data()
+	if _live==null:
+		_live=Node3D.new()
+		_live.name="LiveSect"
+		add_child(_live)
+	var tk:=_terrain_sig()
+	var terrain_changed:=tk!=_terrain_key
+	if terrain_changed:
+		_terrain_key=tk
+		_rebuild_terrain()
+	var bk:=_bld_sig()
+	if terrain_changed or bk!=_bld_key:
+		_bld_key=bk
+		_sync_buildings(terrain_changed)
+	var ok_:=_orb_sig()
+	if terrain_changed or ok_!=_orb_key:
+		_orb_key=ok_
+		_sync_orbs(terrain_changed)
+	var dk:=_dis_sig()
+	if terrain_changed or dk!=_dis_key:
+		_dis_key=dk
+		_sync_disciples()
+	_signature="%d|%d|%d|%d" % [tk,bk,ok_,dk]
+func _rebuild_terrain() -> void:
+	rebuild_count+=1
+	for n in _terrain_nodes:
+		if is_instance_valid(n):
+			_live.remove_child(n)
+			n.queue_free()
+	_terrain_nodes.clear()
 	_tris.clear()
-	_points.clear()
-	var composer:=Composer.new()
-	var data:=SectSim.load_data()
+	_gcell.clear()
 	var owned_now:Array=runtime.state["owned"].duplicate()
 	if not _prev_owned.is_empty() and rising<0:
 		var added:=[]
@@ -75,9 +118,21 @@ func refresh_state() -> void:
 			if owned_now[i] and not _prev_owned[i]:added.append(i)
 		if added.size()==1:
 			rising=int(added[0]);rise_t=0.0
+			_terrain_key=_terrain_sig()
 	_prev_owned=owned_now
-	_build_islands(data)
+	var before:=_live.get_child_count()
+	_build_islands(_data)
+	for i in range(before,_live.get_child_count()):_terrain_nodes.append(_live.get_child(i))
+	_waterfall=_live.get_node_or_null("Waterfall")
+	_index_cells()
+func _sync_buildings(all:bool) -> void:
+	var seen:={}
 	for b in runtime.state["buildings"]:
+		var id:=int(b["id"])
+		seen[id]=true
+		var h:=(b as Dictionary).hash()
+		if not all and _bld_nodes.has(id) and _bld_nodes[id][2]==h:continue
+		if _bld_nodes.has(id):_free_bld(id)
 		var model:String=MODELS.get(b["type"],"hall_small")
 		var def:Dictionary=runtime.sim.B[b["type"]]
 		var x:float=b["x"]+(def["s"]-1)*0.5
@@ -86,51 +141,103 @@ func refresh_state() -> void:
 		var pos:=Vector3(x,ground(x,z),z)
 		var size: float = float(def["s"])*1.9*(1+0.08*(b["lvl"]-1))
 		var entity:=MeshInstance3D.new()
-		entity.name="BuildingMesh_"+str(int(b["id"]))
+		entity.name="BuildingMesh_"+str(id)
 		entity.mesh=Prefab.get_mesh(model)
 		entity.transform=Prefab.place(model,size,pos,float(b["rot"])*90,true)
 		_live.add_child(entity)
-		_points[int(b["id"])]=pos+Vector3.UP*2
+		_points[id]=pos+Vector3.UP*2
 		var marker:=Node3D.new()
-		marker.name="Building_"+str(int(b["id"]))
+		marker.name="Building_"+str(id)
 		marker.position=pos
 		marker.set_meta("building",b.duplicate())
 		_live.add_child(marker)
-	_orb_points.clear()
-	for orb in runtime.sim.orb_payloads:
-		var tile:Vector2i=orb["tile"]
-		var pos:=Vector3(tile.x*2,ground(tile.x*2,tile.y*2)+2.5,tile.y*2)
-		_orb_points[int(orb["uid"])]=pos
-		var mesh:=SphereMesh.new()
-		mesh.radius=0.45;mesh.height=0.9
+		_bld_nodes[id]=[entity,marker,h]
+	for id in _bld_nodes.keys():
+		if not seen.has(id):
+			_free_bld(id)
+			_points.erase(id)
+	_live.set_meta("building_count",runtime.state["buildings"].size())
+func _free_bld(id:int) -> void:
+	for n in [_bld_nodes[id][0],_bld_nodes[id][1]]:
+		if is_instance_valid(n):
+			n.name=n.name+"_old"
+			_live.remove_child(n)
+			n.queue_free()
+	_bld_nodes.erase(id)
+func _sync_orbs(all:bool) -> void:
+	if _orb_mesh==null:
+		_orb_mesh=SphereMesh.new()
+		_orb_mesh.radius=0.45;_orb_mesh.height=0.9;_orb_mesh.radial_segments=16;_orb_mesh.rings=8
 		var material:=StandardMaterial3D.new()
 		material.albedo_color=Color("92eddf");material.emission_enabled=true;material.emission=Color("69c7c2")
-		mesh.material=material
-		var entity:=MeshInstance3D.new()
-		entity.name="Orb_"+str(int(orb["uid"]))
-		entity.mesh=mesh;entity.position=pos
-		_live.add_child(entity)
+		_orb_mesh.material=material
+	var seen:={}
+	for orb in runtime.sim.orb_payloads:
+		var uid:=int(orb["uid"])
+		seen[uid]=true
+		if _orb_nodes.has(uid) and not all:continue
+		var tile:Vector2i=orb["tile"]
+		var pos:=Vector3(tile.x*2,ground(tile.x*2,tile.y*2)+2.5,tile.y*2)
+		_orb_points[uid]=pos
+		var entity:MeshInstance3D=_orb_nodes.get(uid)
+		if entity==null:
+			entity=MeshInstance3D.new()
+			entity.name="Orb_"+str(uid)
+			entity.mesh=_orb_mesh
+			entity.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			_live.add_child(entity)
+			_orb_nodes[uid]=entity
+		entity.position=pos
+	for uid in _orb_nodes.keys():
+		if not seen.has(uid):
+			var n:Node=_orb_nodes[uid]
+			n.name=n.name+"_old"
+			_live.remove_child(n)
+			n.queue_free()
+			_orb_nodes.erase(uid)
+			_orb_points.erase(uid)
+## 弟子：每种模型一个 MultiMesh（共 3 个），增减弟子只改实例变换，不再重新合批网格。
+func _sync_disciples() -> void:
+	var xf:={"disciple_outer":[],"disciple_inner":[],"disciple_true":[]}
 	var count:=0
 	for d in runtime.state["disciples"]:
 		if d.get("away",false):continue
 		var island:int=int(d.get("isl",0))
-		if island<0 or island>=data["islands"].size() or not runtime.state["owned"][island]:island=0
-		# v26：弟子站在本岛真实地块上（岛形改为按地块生成后，原来的固定偏移可能落到岛外）
+		if island<0 or island>=_data["islands"].size() or not runtime.state["owned"][island]:island=0
 		var tl: Array = _isl_tiles.get(island, [])
 		var tt: Vector2i = tl[int(absf(d["seed"]) * 7919.0) % tl.size()] if not tl.is_empty() else Vector2i(0, 0)
 		var x:float=tt.x*2+sin(d["seed"]*17)*0.6
 		var z:float=tt.y*2+cos(d["seed"]*13)*0.6
 		var model:String="disciple_true" if d["rank"]>=3 else ("disciple_inner" if d["rank"]>=2 else "disciple_outer")
-		composer.add(model,Prefab.place(model,1.5,Vector3(x,ground(x,z),z),d["seed"]*180))
+		xf[model].append(Prefab.place(model,1.5,Vector3(x,ground(x,z),z),d["seed"]*180))
 		count+=1
+	for model in xf:
+		var mi:MultiMeshInstance3D=_dis_mm.get(model)
+		if mi==null:
+			mi=MultiMeshInstance3D.new()
+			mi.name="Disciples_"+model
+			var mm:=MultiMesh.new()
+			mm.transform_format=MultiMesh.TRANSFORM_3D
+			mm.mesh=Prefab.get_mesh(model)
+			mi.multimesh=mm
+			add_child(mi)
+			_dis_mm[model]=mi
+		var arr:Array=xf[model]
+		var mm:MultiMesh=mi.multimesh
+		if mm.instance_count<arr.size():
+			mm.instance_count=maxi(arr.size(),mm.instance_count*2+8)
+		for i in arr.size():mm.set_instance_transform(i,arr[i])
+		mm.visible_instance_count=arr.size()
+		mi.visible=arr.size()>0
 	_live.set_meta("disciple_count",count)
-	_live.set_meta("building_count",runtime.state["buildings"].size())
-	_live.add_child(composer.build("Entities"))
+func disciple_instances() -> int:
+	var n:=0
+	for m in _dis_mm:n+=maxi(0,(_dis_mm[m] as MultiMeshInstance3D).multimesh.visible_instance_count)
+	return n
 func _process(delta:float)->void:
 	_timer+=delta
 	_rise_tick(delta)
-	var wf:=_live.get_node_or_null("Waterfall") if _live!=null else null
-	if wf!=null:(wf.material_override as ShaderMaterial).set_shader_parameter("t",Time.get_ticks_msec()/1000.0)
+	if _waterfall!=null and is_instance_valid(_waterfall):(_waterfall.material_override as ShaderMaterial).set_shader_parameter("t",Time.get_ticks_msec()/1000.0)
 	if _timer>=0.5:
 		_timer=0
 		refresh_state()
@@ -173,10 +280,34 @@ func _index_ground(am: ArrayMesh, xf: Transform3D) -> void:
 			_tris.append(xf * verts[i])
 
 
+## 三角形按 4×4 网格建索引：地面高度查询只看所在格子里的三角形（原来每次遍历全部三角形）。
+func _index_cells() -> void:
+	_gcell.clear()
+	for t in range(0, _tris.size(), 3):
+		var a := _tris[t]
+		var b := _tris[t + 1]
+		var c := _tris[t + 2]
+		var x0 := int(floor(minf(a.x, minf(b.x, c.x)) / GCELL))
+		var x1 := int(floor(maxf(a.x, maxf(b.x, c.x)) / GCELL))
+		var z0 := int(floor(minf(a.z, minf(b.z, c.z)) / GCELL))
+		var z1 := int(floor(maxf(a.z, maxf(b.z, c.z)) / GCELL))
+		for gx in range(x0, x1 + 1):
+			for gz in range(z0, z1 + 1):
+				var k := Vector2i(gx, gz)
+				if not _gcell.has(k):
+					_gcell[k] = PackedInt32Array()
+				var arr: PackedInt32Array = _gcell[k]
+				arr.append(t)
+				_gcell[k] = arr
+
+
 ## 浮岛表面高度：竖直射线与岛面三角形求交，取最高点。
 func ground(x: float, z: float) -> float:
+	if _gcell.is_empty() and not _tris.is_empty():
+		_index_cells()
+	var cell: PackedInt32Array = _gcell.get(Vector2i(int(floor(x / GCELL)), int(floor(z / GCELL))), PackedInt32Array())
 	var best := -INF
-	for t in range(0, _tris.size(), 3):
+	for t in cell:
 		var a := _tris[t]
 		var b := _tris[t + 1]
 		var c := _tris[t + 2]
@@ -279,7 +410,7 @@ func _rise_tick(delta: float) -> void:
 		(beam.material_override as StandardMaterial3D).albedo_color.a = 0.45 * (1.0 - k)
 	if k >= 1.0:
 		rising = -1
-		_signature = ""
+		_terrain_key = 0
 		refresh_state()
 
 

@@ -51,7 +51,7 @@ gtest settings       tests/settings_test.gd       SETTINGS_TEST_ALL_PASS
 gtest audio          tests/audio_test.gd          AUDIO_TEST_ALL_PASS
 gtest ai_controller  tests/ai_controller_test.gd  AI_CONTROLLER_ALL_PASS
 # v23 新增测试（任务9/8）
-for t in tests/v23_*_test.gd tests/v25_*_test.gd tests/v26_*_test.gd tests/v27_*_test.gd tests/v29_*_test.gd tests/v30_*_test.gd; do
+for t in tests/v23_*_test.gd tests/v25_*_test.gd tests/v26_*_test.gd tests/v27_*_test.gd tests/v29_*_test.gd tests/v30_*_test.gd tests/v31_*_test.gd; do
   [ -f "$t" ] || continue
   n=$(basename "$t" .gd); m=$(echo "$n" | tr a-z A-Z | sed 's/_TEST$//')_ALL_PASS
   gtest "$n" "$t" "$m"
@@ -81,7 +81,15 @@ if command -v xvfb-run >/dev/null 2>&1; then
     xvfb-run -a -s "-screen 0 1280x1280x24" \
     "$G" --path . --rendering-driver vulkan --rendering-method mobile \
     --script tests/ui_render_test.gd > build/rat_ui_render.log 2>&1
-  if [ $? -eq 0 ] && grep -q "UI_RENDER_ALL_PASS" build/rat_ui_render.log; then ok ui_render; else bad ui_render; tail -6 build/rat_ui_render.log; fi
+  UR=$?
+  # v31：沙箱里的 lavapipe（Vulkan 软渲染）在 aarch64 上会 SIGILL（环境问题，退出码 132）；此时改用 OpenGL 兼容渲染做同一测量，并在日志里注明
+  if [ $UR -eq 132 ]; then
+    echo "UI_RENDER_VULKAN_SIGILL_FALLBACK_GL" >> build/rat_ui_render.log
+    timeout 300 xvfb-run -a -s "-screen 0 1280x1280x24" "$G" --path . --rendering-driver opengl3 --rendering-method gl_compatibility \
+      --script tests/ui_render_test.gd >> build/rat_ui_render.log 2>&1
+    UR=$?
+  fi
+  if [ $UR -eq 0 ] && grep -q "UI_RENDER_ALL_PASS" build/rat_ui_render.log; then ok ui_render; else bad ui_render; tail -6 build/rat_ui_render.log; fi
 else
   bad ui_render "xvfb-run missing"
 fi

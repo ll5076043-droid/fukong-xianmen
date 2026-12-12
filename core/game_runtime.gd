@@ -58,21 +58,31 @@ func _process(delta: float) -> void:
 	if not running or world == null: return
 	var speed: float = state.get("speed", 1)
 	seconds += delta * speed
+	var dirty := false
 	while seconds >= 1.0:
 		seconds -= 1.0
 		sim.step()
-	for orb in sim.orb_payloads.duplicate():
+		dirty = true
+	var expired := false
+	for orb in sim.orb_payloads:
 		orb["ttl"] -= delta
 		if orb["ttl"] <= 0:
-			sim.orb_payloads.erase(orb)
-			state["_orbs"] = maxi(0, int(state["_orbs"]) - 1)
+			expired = true
+	if expired:
+		for orb in sim.orb_payloads.duplicate():
+			if orb["ttl"] <= 0:
+				sim.orb_payloads.erase(orb)
+				state["_orbs"] = maxi(0, int(state["_orbs"]) - 1)
+		dirty = true
 	world.frame(delta, speed)
 	if ai != null: ai.tick()
 	autosave += delta
 	if autosave >= 30:
 		autosave = 0
 		save_game()
-	state_changed.emit()
+	# v31：只在模拟真的推进了（每游戏秒一次）或灵光过期时通知界面；原来每帧都发，界面每帧重排一次中文文字
+	if dirty:
+		state_changed.emit()
 func save_game() -> bool:
 	if world == null: return false
 	state["_world"] = world.serialize()

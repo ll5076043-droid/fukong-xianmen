@@ -22,6 +22,10 @@ func _ready() -> void:
 	ui.scene_requested.connect(go)
 	ui.changed.connect(_sync_scene)
 	go("map" if "--scene=map" in args else "sect")
+	var ph := PerfHud.new()
+	ph.name = "PerfHud"
+	add_child(ph)
+	Engine.max_fps = AppSettings.fps_cap()
 	if "--stats" in args:
 		_run_stats()
 

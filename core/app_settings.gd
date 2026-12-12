@@ -4,7 +4,7 @@ extends RefCounted
 ## 键：volume 音量 / quality 画质 / vibrate 振动 / font_scale 字体 / colorblind 色弱友好。
 
 const PATH := "user://settings.json"
-const KEYS := ["volume", "quality", "vibrate", "font_scale", "colorblind", "muted"]
+const KEYS := ["volume", "quality", "vibrate", "font_scale", "colorblind", "muted", "fps", "perf_hud"]
 const QUALITIES := ["low", "medium", "high"]
 
 static var _d: Dictionary = {}
@@ -12,7 +12,7 @@ static var _loaded := false
 
 
 static func defaults() -> Dictionary:
-	return {"volume": 0.8, "quality": "medium", "vibrate": true, "font_scale": 1.0, "colorblind": false, "muted": false}
+	return {"volume": 0.8, "quality": "medium", "vibrate": true, "font_scale": 1.0, "colorblind": false, "muted": false, "fps": 60, "perf_hud": false}
 
 
 static func load_settings() -> void:
@@ -31,6 +31,8 @@ static func load_settings() -> void:
 	_d["font_scale"] = clampf(float(_d.get("font_scale", 1.0)), 0.85, 1.3)
 	_d["colorblind"] = bool(_d.get("colorblind", false))
 	_d["muted"] = bool(_d.get("muted", false))
+	_d["fps"] = 30 if int(_d.get("fps", 60)) == 30 else 60
+	_d["perf_hud"] = bool(_d.get("perf_hud", false))
 
 
 static func _persist() -> void:
@@ -55,8 +57,10 @@ static func setv(k: String, v: Variant) -> void:
 			v = clampf(float(v), 0.85, 1.3)
 		"quality":
 			v = str(v) if str(v) in QUALITIES else "medium"
-		"vibrate", "colorblind", "muted":
+		"vibrate", "colorblind", "muted", "perf_hud":
 			v = bool(v)
+		"fps":
+			v = 30 if int(v) == 30 else 60
 	_d[k] = v
 	_persist()
 
@@ -71,3 +75,8 @@ static func get_s(k: String) -> String:
 
 static func get_b(k: String) -> bool:
 	return bool(getv(k))
+
+
+## v31：帧率上限（30 / 60）。高刷屏（魅族 20 是 144Hz）不封顶会一直满速渲染，发热后降频反而更卡
+static func fps_cap() -> int:
+	return 30 if int(getv("fps")) == 30 else 60

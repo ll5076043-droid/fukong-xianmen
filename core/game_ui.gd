@@ -835,11 +835,25 @@ func settings_page() -> void:
 	content.add_child(vol)
 	label("画质（帧率偏低时自动降档）")
 	var q := OptionButton.new()
-	for qt in ["流畅（无阴影）", "均衡（软阴影 + 2× 抗锯齿）", "精致（4× 抗锯齿 + 泛光）"]:
+	for qt in ["流畅（无阴影 · 3D 0.6 倍）", "均衡（软阴影 + 2× 抗锯齿 · 3D 0.8 倍）", "精致（4× 抗锯齿 + 泛光 · 原生分辨率）"]:
 		q.add_item(qt)
 	q.selected = maxi(0, AppSettings.QUALITIES.find(AppSettings.get_s("quality")))
 	q.item_selected.connect(func(i: int): AppSettings.setv("quality", AppSettings.QUALITIES[mini(i, AppSettings.QUALITIES.size() - 1)]); apply_settings())
 	content.add_child(q)
+	label("帧率上限（高刷屏封顶可减少发热降频）")
+	var fpsb := OptionButton.new()
+	fpsb.name = "fps_cap"
+	for ft in ["30 帧（省电）", "60 帧"]:
+		fpsb.add_item(ft)
+	fpsb.selected = 0 if AppSettings.fps_cap() == 30 else 1
+	fpsb.item_selected.connect(func(i: int): AppSettings.setv("fps", 30 if i == 0 else 60); Engine.max_fps = AppSettings.fps_cap())
+	content.add_child(fpsb)
+	var phb := CheckBox.new()
+	phb.name = "perf_hud"
+	phb.text = "显示性能浮窗（帧率 / 绘制次数，测卡顿用）"
+	phb.button_pressed = AppSettings.get_b("perf_hud")
+	phb.toggled.connect(func(on: bool): AppSettings.setv("perf_hud", on))
+	content.add_child(phb)
 	var vib := CheckBox.new()
 	vib.text = "振动反馈（成就解锁时）"
 	vib.button_pressed = AppSettings.get_b("vibrate")
