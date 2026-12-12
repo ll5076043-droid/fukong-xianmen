@@ -103,35 +103,61 @@ func find_building(id: int) -> Dictionary:
 			return b
 	return {}
 
-func place(kind: String, px: int, pz: int, rot := 0) -> Dictionary:
+## R1：落点检查（不扣费）。返回空字符串表示可以放；否则是原因。ignore_id 用于搬迁时忽略自己。
+func place_check(kind: String, px: int, pz: int, ignore_id := -1, check_cost := true) -> String:
 	assert(simulator != null)
 	if not simulator.B.has(kind):
-		return {}
+		return "未知建筑"
 	var def: Dictionary = simulator.B[kind]
 	var tile := Vector2i(px, pz)
 	if not simulator.tile_isl.has(tile):
-		return {}
+		return "不在岛上"
 	var island: int = simulator.tile_isl[tile]
-	if def["lvl"] > S["level"] or not S["owned"][island]:
-		return {}
+	if not S["owned"][island]:
+		return "浮岛未开辟"
+	if def["lvl"] > S["level"]:
+		return "宗门 %d 阶解锁" % int(def["lvl"])
 	for dx in int(def["s"]):
 		for dz in int(def["s"]):
 			var p := tile + Vector2i(dx, dz)
 			if not simulator.tile_isl.has(p) or simulator.tile_isl[p] != island:
-				return {}
+				return "超出岛边"
 			for b in S["buildings"]:
+				if int(b["id"]) == ignore_id:
+					continue
 				var size: int = simulator.B[b["type"]]["s"]
 				if p.x >= b["x"] and p.x < b["x"] + size and p.y >= b["z"] and p.y < b["z"] + size:
-					return {}
-	var cost: Dictionary = def.get("cost", {})
-	if not simulator.can_pay(cost) or (def.get("unique", false) and count_building(kind) > 0):
+					return "与建筑重叠"
+	if check_cost:
+		if def.get("unique", false) and count_building(kind) > 0:
+			return "只能建一座"
+		if not simulator.can_pay(def.get("cost", {})):
+			return "资源不足"
+	return ""
+
+func place(kind: String, px: int, pz: int, rot := 0) -> Dictionary:
+	if place_check(kind, px, pz) != "":
 		return {}
-	simulator.pay(cost)
+	var def: Dictionary = simulator.B[kind]
+	simulator.pay(def.get("cost", {}))
 	S["stats"]["built"] = S["stats"].get("built", 0) + 1
 	var b := {"id": S["nextId"], "type": kind, "x": px, "z": pz, "lvl": 1, "rot": rot}
 	S["nextId"] += 1
 	S["buildings"].append(b)
 	return b
+
+## R1：搬迁（免费）。
+func move_building(id: int, px: int, pz: int, rot := -1) -> bool:
+	var b := find_building(id)
+	if b.is_empty():
+		return false
+	if place_check(b["type"], px, pz, id, false) != "":
+		return false
+	b["x"] = px
+	b["z"] = pz
+	if rot >= 0:
+		b["rot"] = rot % 4
+	return true
 
 func demolish(id: int) -> bool:
 	assert(simulator != null)

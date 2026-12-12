@@ -1,6 +1,9 @@
 class_name Orbit
 extends Camera3D
-## 单指拖动：宗门里旋转、大地图里平移；双指捏合 / 滚轮缩放。
+## R1 镜头：所有操作先改“目标值”，每帧平滑逼近；松手后带惯性滑行。
+## 单指拖动：宗门 / 大地图平移（pan_mode）或旋转；双指：捏合缩放 + 扭转旋转 + 中点平移；
+## 滚轮缩放。focus_at() 平滑飞到某点；follow 设一个返回位置的 Callable 即跟随。
+## external_input = true 时不自己收输入，由场景的交互层调用 handle()。
 
 var target := Vector3.ZERO
 var yaw := 20.0
@@ -10,7 +13,22 @@ var min_d := 20.0
 var max_d := 95.0
 var pan_mode := false
 var bound := 100.0
+var external_input := false
+var auto_pitch := false            # 宗门：拉近时镜头放平，拉远时俯视
+var pitch_near := -24.0
+var pitch_far := -52.0
+var follow: Callable = Callable()
+var smooth := 12.0                 # 越大越跟手
 var _touches: Dictionary = {}
+var _g_target := Vector3.ZERO
+var _g_yaw := 20.0
+var _g_pitch := -35.0
+var _g_dist := 55.0
+var _seen: Array = []
+var _vel := Vector3.ZERO           # 平移惯性（世界单位/秒）
+var _yaw_vel := 0.0
+var _last_drag_ms := 0
+var dragging := false
 
 
 func _ready() -> void:
@@ -21,32 +39,151 @@ func _ready() -> void:
 	if vr.x > vr.y:
 		# 横屏：竖直视角下画面更矮，拉近镜头保持主体大小
 		dist = clampf(dist * 0.75, min_d, max_d)
+	snap_goals()
 	apply()
+
+
+## 把目标值对齐到当前值（外部直接改了 yaw/dist 等时调用；_process 也会自动发现）
+func snap_goals() -> void:
+	_g_target = target
+	_g_yaw = yaw
+	_g_pitch = pitch
+	_g_dist = dist
+	_seen = [target, yaw, pitch, dist]
 
 
 func apply() -> void:
 	var b := Basis.from_euler(Vector3(deg_to_rad(pitch), deg_to_rad(yaw), 0.0))
 	look_at_from_position(target + b * Vector3(0, 0, dist), target, Vector3.UP)
+	_seen = [target, yaw, pitch, dist]
+
+
+func goal_dist() -> float:
+	return _g_dist
+
+
+func goal_target() -> Vector3:
+	return _g_target
+
+
+func goal_yaw() -> float:
+	return _g_yaw
+
+
+func set_goal(t: Variant = null, d: float = -1.0, y: float = INF) -> void:
+	if t != null:
+		_g_target = _clamp_t(t)
+	if d > 0.0:
+		_g_dist = clampf(d, min_d, max_d)
+		_auto_pitch()
+	if y != INF:
+		_g_yaw = y
+
+
+func focus_at(p: Vector3, d := -1.0) -> void:
+	_vel = Vector3.ZERO
+	follow = Callable()
+	set_goal(p, d)
+
+
+func _clamp_t(t: Vector3) -> Vector3:
+	return Vector3(clampf(t.x, -bound, bound), t.y, clampf(t.z, -bound, bound))
+
+
+func _auto_pitch() -> void:
+	if auto_pitch:
+		var k := clampf((_g_dist - min_d) / maxf(1.0, max_d - min_d), 0.0, 1.0)
+		_g_pitch = lerpf(pitch_near, pitch_far, sqrt(k))
+
+
+func _process(delta: float) -> void:
+	# 外部（测试、旧代码）直接改了当前值：当作新的目标
+	if _seen.size() == 4 and (target != _seen[0] or yaw != _seen[1] or pitch != _seen[2] or dist != _seen[3]):
+		snap_goals()
+	if follow.is_valid():
+		var fp: Variant = follow.call()
+		if fp is Vector3 and fp != Vector3.INF:
+			_g_target = _clamp_t(fp + Vector3.UP * 1.2)
+	if not dragging:
+		if _vel.length() > 0.05:
+			_g_target = _clamp_t(_g_target + _vel * delta)
+			_vel *= exp(-4.5 * delta)
+		else:
+			_vel = Vector3.ZERO
+		if absf(_yaw_vel) > 0.5:
+			_g_yaw += _yaw_vel * delta
+			_yaw_vel *= exp(-4.5 * delta)
+		else:
+			_yaw_vel = 0.0
+	var k := 1.0 - exp(-smooth * delta)
+	var moved := target.distance_to(_g_target) > 0.002 or absf(yaw - _g_yaw) > 0.01 or absf(pitch - _g_pitch) > 0.01 or absf(dist - _g_dist) > 0.005
+	if not moved:
+		return
+	target = target.lerp(_g_target, k)
+	yaw = lerpf(yaw, _g_yaw, k)
+	pitch = lerpf(pitch, _g_pitch, k)
+	dist = lerpf(dist, _g_dist, k)
+	apply()
+
+
+func _pan_vec(rel: Vector2) -> Vector3:
+	return Basis(Vector3.UP, deg_to_rad(yaw)) * Vector3(-rel.x, 0, -rel.y) * _g_dist * 0.0025
 
 
 func _drag(rel: Vector2) -> void:
 	if pan_mode:
-		var mv := Basis(Vector3.UP, deg_to_rad(yaw)) * Vector3(-rel.x, 0, -rel.y) * dist * 0.0025
-		target = Vector3(clampf(target.x + mv.x, -bound, bound), target.y, clampf(target.z + mv.z, -bound, bound))
+		var mv := _pan_vec(rel)
+		_g_target = _clamp_t(_g_target + mv)
+		var now := Time.get_ticks_msec()
+		var dt := clampf((now - _last_drag_ms) / 1000.0, 0.008, 0.1)
+		_last_drag_ms = now
+		_vel = _vel.lerp(mv / dt, 0.5)
 	else:
-		yaw -= rel.x * 0.3
-		pitch = clampf(pitch - rel.y * 0.2, -75.0, -15.0)
+		_g_yaw -= rel.x * 0.3
+		_g_pitch = clampf(_g_pitch - rel.y * 0.2, -75.0, -15.0)
+
+
+func zoom_by(f: float) -> void:
+	_g_dist = clampf(_g_dist * f, min_d, max_d)
+	_auto_pitch()
+
+
+func release() -> void:
+	dragging = false
+	if Time.get_ticks_msec() - _last_drag_ms > 90:
+		_vel = Vector3.ZERO
+	_vel = _vel.limit_length(_g_dist * 2.5)
+
+
+func stop() -> void:
+	_vel = Vector3.ZERO
+	_yaw_vel = 0.0
 
 
 func _unhandled_input(ev: InputEvent) -> void:
+	if external_input:
+		return
+	handle(ev)
+
+
+## 处理一条输入；返回是否用掉了
+func handle(ev: InputEvent) -> bool:
 	if ev is InputEventScreenTouch:
 		var t: InputEventScreenTouch = ev
 		if t.pressed:
 			_touches[t.index] = t.position
+			stop()
+			dragging = true
+			_last_drag_ms = Time.get_ticks_msec()
 		else:
 			_touches.erase(t.index)
+			if _touches.is_empty():
+				release()
+		return true
 	elif ev is InputEventScreenDrag:
 		var d: InputEventScreenDrag = ev
+		if follow.is_valid() and d.relative.length() > 2.0:
+			follow = Callable()
 		if _touches.size() >= 2 and _touches.has(d.index):
 			var other := Vector2.ZERO
 			for k in _touches:
@@ -55,21 +192,48 @@ func _unhandled_input(ev: InputEvent) -> void:
 			var p0: Vector2 = _touches[d.index]
 			var before := p0.distance_to(other)
 			var after := d.position.distance_to(other)
-			dist = clampf(dist * before / maxf(after, 1.0), min_d, max_d)
+			zoom_by(before / maxf(after, 1.0))
+			# 扭转：两指连线的角度变化 → 旋转
+			var a0 := (p0 - other).angle()
+			var a1 := (d.position - other).angle()
+			var da := wrapf(a1 - a0, -PI, PI)
+			if absf(da) < 0.5:
+				_g_yaw += rad_to_deg(da)
+			# 中点平移（一半，因为另一指的事件会再算一半）
+			if pan_mode:
+				_g_target = _clamp_t(_g_target + _pan_vec(d.relative * 0.5))
+			_vel = Vector3.ZERO
 		else:
 			_drag(d.relative)
 		_touches[d.index] = d.position
-		apply()
+		return true
 	elif ev is InputEventMouseMotion:
 		var m: InputEventMouseMotion = ev
 		if m.button_mask & MOUSE_BUTTON_MASK_LEFT:
+			if follow.is_valid():
+				follow = Callable()
 			_drag(m.relative)
-			apply()
+			return true
+		if m.button_mask & MOUSE_BUTTON_MASK_RIGHT:
+			_g_yaw -= m.relative.x * 0.3
+			return true
 	elif ev is InputEventMouseButton:
 		var mb: InputEventMouseButton = ev
+		if mb.button_index == MOUSE_BUTTON_LEFT:
+			dragging = mb.pressed
+			if mb.pressed:
+				stop()
+				_last_drag_ms = Time.get_ticks_msec()
+			else:
+				release()
+			return true
 		if mb.pressed and mb.button_index == MOUSE_BUTTON_WHEEL_UP:
-			dist = maxf(min_d, dist * 0.9)
-			apply()
+			zoom_by(0.9)
+			return true
 		elif mb.pressed and mb.button_index == MOUSE_BUTTON_WHEEL_DOWN:
-			dist = minf(max_d, dist * 1.1)
-			apply()
+			zoom_by(1.1)
+			return true
+	elif ev is InputEventMagnifyGesture:
+		zoom_by(1.0 / maxf(0.2, (ev as InputEventMagnifyGesture).factor))
+		return true
+	return false

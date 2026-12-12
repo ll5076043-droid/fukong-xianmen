@@ -424,6 +424,10 @@ func pick_kind(k: String) -> void:
 	var owned: Array = ui.runtime.state["owned"]
 	if not owned[ui.selected_island]:
 		ui.selected_island = 0
+	# R1：宗门场景里直接出虚影摆放；其它情况退回建造页
+	if ui.place_hook.is_valid() and not ui.is_map:
+		ui.place_hook.call(k)
+		return
 	ui.open_page("build")
 
 
@@ -503,7 +507,7 @@ func refresh() -> void:
 	badge.text = str(ev.size())
 	(side_btns["scene_switch"] as Button).text = ("宗\n宗门" if ui.is_map else "州\n九州")
 	side.visible = not _sheet_open()
-	buildbar.visible = not _sheet_open() and not ui.is_map
+	buildbar.visible = not _sheet_open() and not ui.is_map and not ui.placing
 	for k in tab_btns:
 		(tab_btns[k] as Button).modulate = Color(1, 0.92, 0.7) if k == tab and not collapsed else Color(1, 1, 1, 0.8)
 	collapse_btn.text = "展开" if collapsed else "收起"

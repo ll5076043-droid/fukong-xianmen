@@ -38,13 +38,19 @@ func go(which: String) -> void:
 	var t0 := Time.get_ticks_msec()
 	_cur = SECT.new() if which == "sect" else MAP.new()
 	_cur.runtime = runtime
+	if which == "sect":
+		_cur.ui = ui
 	add_child(_cur)
 	if which == "sect":
 		_cur.building_selected.connect(_building_selected)
+		ui.place_hook = _cur.interact.begin_place
 		_cur.raid.commands=ui.commands
 		_cur.raid_resolved.connect(_on_raid)
 		_cur.orb_selected.connect(func(id): ui.execute("orb", {"uid":id}))
-	else: _cur.region_selected.connect(_region_selected)
+	else:
+		_cur.region_selected.connect(_region_selected)
+		ui.place_hook = Callable()
+		ui.placing = false
 	print("SCENE %s built_ms=%d" % [which, Time.get_ticks_msec() - t0])
 	ui.is_map = which == "map"
 

@@ -1,0 +1,745 @@
+class_name SectInteract
+extends Node3D
+## R1 场景交互层（宗门）：统一接收触摸 / 鼠标，分给镜头、建筑、弟子、虚影摆放。
+## · 单击建筑：选中光圈 + 场景内环形菜单（升级 / 搬迁 / 详情 / 拆除）
+## · 单击弟子：镜头跟随，顶部出现跟随条
+## · 双击地面：镜头飞过去拉近；再双击拉回
+## · 长按建筑：进入搬迁（虚影跟手）
+## · 建造栏选卡：虚影出现在画面中央，拖动虚影换位置，按“建造”落下
+## · 建造 / 搬迁 / 拆除后 12 秒内可撤销
+
+signal placed(kind: String, tile: Vector2i)
+
+const TAP_PX := 14.0
+const LONG_SEC := 0.5
+const DOUBLE_SEC := 0.32
+const GHOST_GRAB_PX := 90.0
+
+var sect: Node3D
+var runtime: GameRuntime
+var ui: GameUI
+var cam: Orbit
+
+# 手势
+var _down := false
+var _down_pos := Vector2.ZERO
+var _down_ms := 0
+var _moved := false
+var _long_done := false
+var _touch_n := 0
+var _last_tap_ms := -10000
+var _last_tap_pos := Vector2(-999, -999)
+var _drag_ghost := false
+
+# 选中 / 跟随
+var selected_id := -1
+var follow_seed := -INF
+var _ring: MeshInstance3D
+
+# 摆放
+var mode := ""                     # "" / "place" / "move"
+var place_kind := ""
+var move_id := -1
+var ghost_tile := Vector2i.ZERO
+var ghost_rot := 0
+var ghost_ok := false
+var ghost_reason := ""
+var _ghost: Node3D
+var _ghost_mesh: MeshInstance3D
+var _foot: MeshInstance3D
+var _ghost_mat: StandardMaterial3D
+var _foot_mat: StandardMaterial3D
+var _beam_mat: StandardMaterial3D
+var _bounce := 0.0
+
+# 界面
+var overlay: Control
+var menu: Control
+var menu_title: Label
+var menu_btns: Dictionary = {}
+var place_bar: PanelContainer
+var place_label: Label
+var place_ok_btn: Button
+var follow_bar: PanelContainer
+var follow_label: Label
+var undo_bar: PanelContainer
+var undo_label: Label
+var _layer: CanvasLayer
+
+
+func _ready() -> void:
+	cam = sect.get_viewport().get_camera_3d() as Orbit
+	if cam != null:
+		cam.external_input = true
+	_build_ring()
+	_build_ui()
+
+
+# ------------------------------------------------------------------ 输入 ----
+func _unhandled_input(ev: InputEvent) -> void:
+	if ev is InputEventScreenTouch:
+		var t: InputEventScreenTouch = ev
+		_touch_n = maxi(0, _touch_n + (1 if t.pressed else -1))
+		if t.index == 0:
+			if t.pressed:
+				_press(t.position)
+			else:
+				_release(t.position)
+		if not _drag_ghost and cam != null:
+			cam.handle(ev)
+		if t.pressed and t.index > 0:
+			_moved = true
+	elif ev is InputEventScreenDrag:
+		var d: InputEventScreenDrag = ev
+		if d.index == 0:
+			_drag(d.position)
+		if not _drag_ghost and cam != null:
+			cam.handle(ev)
+	elif ev is InputEventMouseButton:
+		var mb: InputEventMouseButton = ev
+		if mb.button_index == MOUSE_BUTTON_LEFT:
+			if mb.pressed:
+				_press(mb.position)
+			else:
+				_release(mb.position)
+		if not _drag_ghost and cam != null:
+			cam.handle(ev)
+	elif ev is InputEventMouseMotion:
+		var mm: InputEventMouseMotion = ev
+		if mm.button_mask & MOUSE_BUTTON_MASK_LEFT:
+			_drag(mm.position)
+		if not _drag_ghost and cam != null:
+			cam.handle(ev)
+	elif cam != null:
+		cam.handle(ev)
+
+
+func _press(pos: Vector2) -> void:
+	_down = true
+	_down_pos = pos
+	_down_ms = Time.get_ticks_msec()
+	_moved = false
+	_long_done = false
+	_drag_ghost = false
+	if mode != "" and _ghost != null and cam != null:
+		var gp := _ghost.global_position + Vector3.UP * 1.5
+		if not cam.is_position_behind(gp) and cam.unproject_position(gp).distance_to(pos) < GHOST_GRAB_PX:
+			_drag_ghost = true
+
+
+func _drag(pos: Vector2) -> void:
+	if not _down:
+		return
+	if pos.distance_to(_down_pos) > TAP_PX:
+		_moved = true
+	if _drag_ghost:
+		var g: Vector3 = sect.screen_to_ground(pos + Vector2(0, -40))
+		if g != Vector3.INF:
+			_set_ghost_tile(_tile_for(g, _kind_size()))
+
+
+func _release(pos: Vector2) -> void:
+	if not _down:
+		return
+	_down = false
+	if _drag_ghost:
+		_drag_ghost = false
+		return
+	if _moved or _long_done or _touch_n > 0:
+		return
+	var now := Time.get_ticks_msec()
+	if now - _last_tap_ms < DOUBLE_SEC * 1000.0 and pos.distance_to(_last_tap_pos) < 50.0:
+		_last_tap_ms = -10000
+		_double_tap(pos)
+		return
+	_last_tap_ms = now
+	_last_tap_pos = pos
+	tap(pos)
+
+
+func _process(delta: float) -> void:
+	if _down and not _moved and not _long_done and _touch_n <= 1 and (Time.get_ticks_msec() - _down_ms) > LONG_SEC * 1000.0:
+		_long_done = true
+		long_press(_down_pos)
+	_update_ring(delta)
+	_update_ghost(delta)
+	_update_ui()
+
+
+# ------------------------------------------------------------------ 动作 ----
+func tap(pos: Vector2) -> void:
+	if mode != "":
+		# 摆放中：点地面直接把虚影移过去
+		var g: Vector3 = sect.screen_to_ground(pos)
+		if g != Vector3.INF:
+			_set_ghost_tile(_tile_for(g, _kind_size()))
+		return
+	var hit := pick(pos)
+	match hit.get("kind", ""):
+		"raid", "orb":
+			sect.handle_tap(pos)
+			_close_menu()
+		"building":
+			select_building(int(hit["id"]))
+		"disciple":
+			start_follow(float(hit["seed"]))
+		_:
+			_close_menu()
+			stop_follow()
+
+
+func _double_tap(pos: Vector2) -> void:
+	if mode != "" or cam == null:
+		return
+	var g: Vector3 = sect.screen_to_ground(pos)
+	if g == Vector3.INF:
+		return
+	_vibrate(12)
+	if cam.goal_dist() < 34.0 and cam.goal_target().distance_to(g) < 8.0:
+		cam.focus_at(g, 60.0)
+	else:
+		cam.focus_at(g, 26.0)
+
+
+func long_press(pos: Vector2) -> void:
+	if mode != "":
+		return
+	var hit := pick(pos)
+	if hit.get("kind", "") == "building":
+		_vibrate(30)
+		begin_move(int(hit["id"]))
+	elif hit.get("kind", "") == "disciple":
+		_vibrate(20)
+		start_follow(float(hit["seed"]))
+
+
+## 屏幕点 → 命中什么（灵兽、灵光、建筑、弟子）
+func pick(pos: Vector2) -> Dictionary:
+	if cam == null:
+		return {}
+	var r: Dictionary = sect.pick_at(pos)
+	if not r.is_empty():
+		return r
+	return {}
+
+
+# ------------------------------------------------------------- 选中 / 菜单 ----
+func select_building(id: int) -> void:
+	stop_follow()
+	selected_id = id
+	_bounce = 1.0
+	_vibrate(10)
+	var b: Dictionary = runtime.actions.find_building(id)
+	if b.is_empty():
+		_close_menu()
+		return
+	var def: Dictionary = runtime.sim.B[b["type"]]
+	menu_title.text = "%s · %d 级" % [str(def["name"]), int(b["lvl"])]
+	var up: Dictionary = runtime.sim.up_cost(b["type"], b["lvl"])
+	var maxed: bool = int(b["lvl"]) >= SectSim.MAXLVL
+	(menu_btns["upgrade"] as Button).text = "升级\n" + ("已满级" if maxed else _cost_short(up))
+	(menu_btns["upgrade"] as Button).disabled = maxed or not runtime.sim.can_pay(up)
+	(menu_btns["demolish"] as Button).visible = b["type"] != "hall"
+	menu.visible = true
+	menu.scale = Vector2(0.6, 0.6)
+	menu.modulate.a = 0.0
+	var tw := menu.create_tween().set_parallel(true).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(menu, "scale", Vector2.ONE, 0.22)
+	tw.tween_property(menu, "modulate:a", 1.0, 0.15)
+
+
+func _close_menu() -> void:
+	selected_id = -1
+	if menu != null:
+		menu.visible = false
+
+
+func _menu_action(key: String) -> void:
+	var id := selected_id
+	if id < 0:
+		return
+	match key:
+		"upgrade":
+			_exec("upgrade", {"id": id})
+			select_building(id)
+			sect.pulse_building(id)
+		"move":
+			_close_menu()
+			begin_move(id)
+		"detail":
+			_close_menu()
+			var b: Dictionary = runtime.actions.find_building(id)
+			if ui != null and not b.is_empty():
+				ui.focused_building = id
+				ui.selected_tile = Vector2i(b["x"], b["z"])
+				ui.selected_kind = b["type"]
+				ui.selected_island = runtime.sim.isl_of(b)
+				ui.open_page("build")
+		"demolish":
+			_close_menu()
+			_exec("demolish", {"id": id})
+
+
+func _exec(id: String, p: Dictionary) -> Dictionary:
+	if ui != null:
+		return ui.execute(id, p)
+	var r: Dictionary = GameCommands.new(runtime).run(id, p)
+	sect.refresh_state()
+	return r
+
+
+# ------------------------------------------------------------------ 跟随 ----
+func start_follow(seed: float) -> void:
+	_close_menu()
+	follow_seed = seed
+	if cam != null:
+		cam.follow = func() -> Vector3: return sect.anim.pos_of(follow_seed) if sect.anim != null else Vector3.INF
+		if cam.goal_dist() > 40.0:
+			cam.set_goal(null, 30.0)
+	var d := _disciple(seed)
+	follow_label.text = "跟随 · %s · %s" % [str(d.get("name", "弟子")), ["炼气", "筑基", "金丹", "元婴", "化神", "渡劫"][clampi(int(d.get("realm", 0)), 0, 5)]] if not d.is_empty() else "跟随弟子"
+
+
+func stop_follow() -> void:
+	follow_seed = -INF
+	if cam != null:
+		cam.follow = Callable()
+
+
+func following() -> bool:
+	return follow_seed != -INF and cam != null and cam.follow.is_valid()
+
+
+func _disciple(seed: float) -> Dictionary:
+	for d in runtime.state["disciples"]:
+		if float(d["seed"]) == seed:
+			return d
+	return {}
+
+
+# ------------------------------------------------------------------ 摆放 ----
+func begin_place(kind: String) -> void:
+	if not runtime.sim.B.has(kind):
+		return
+	cancel_place()
+	_close_menu()
+	stop_follow()
+	mode = "place"
+	place_kind = kind
+	move_id = -1
+	ghost_rot = 0
+	_make_ghost(kind, 1)
+	var c: Vector3 = sect.screen_to_ground(sect.get_viewport().get_visible_rect().size * Vector2(0.5, 0.55))
+	var t := _tile_for(c, _kind_size()) if c != Vector3.INF else Vector2i.ZERO
+	_set_ghost_tile(_nearest_ok(t))
+	if ui != null:
+		ui.placing = true
+		ui.close()
+
+
+func begin_move(id: int) -> void:
+	var b: Dictionary = runtime.actions.find_building(id)
+	if b.is_empty():
+		return
+	cancel_place()
+	_close_menu()
+	stop_follow()
+	mode = "move"
+	move_id = id
+	place_kind = b["type"]
+	ghost_rot = int(b["rot"])
+	_make_ghost(place_kind, int(b["lvl"]))
+	sect.set_building_hidden(id, true)
+	_set_ghost_tile(Vector2i(b["x"], b["z"]))
+	if ui != null:
+		ui.placing = true
+		ui.close()
+
+
+func rotate_ghost() -> void:
+	ghost_rot = (ghost_rot + 1) % 4
+	_bounce = 1.0
+	_vibrate(8)
+	_set_ghost_tile(ghost_tile)
+
+
+func confirm_place() -> bool:
+	if mode == "" or not ghost_ok:
+		_vibrate(40)
+		return false
+	var r: Dictionary
+	if mode == "place":
+		r = _exec("place", {"kind": place_kind, "x": ghost_tile.x, "z": ghost_tile.y, "rot": ghost_rot})
+	else:
+		sect.set_building_hidden(move_id, false)
+		r = _exec("move", {"id": move_id, "x": ghost_tile.x, "z": ghost_tile.y, "rot": ghost_rot})
+	if r.get("ok", false):
+		_vibrate(25)
+		placed.emit(place_kind, ghost_tile)
+		_end_place()
+		return true
+	return false
+
+
+func cancel_place() -> void:
+	if mode == "move" and move_id >= 0:
+		sect.set_building_hidden(move_id, false)
+	_end_place()
+
+
+func _end_place() -> void:
+	mode = ""
+	move_id = -1
+	if _ghost != null:
+		_ghost.queue_free()
+		_ghost = null
+	if ui != null:
+		ui.placing = false
+		if ui.hud != null:
+			ui.hud.refresh()
+
+
+func _kind_size() -> int:
+	return int(runtime.sim.B[place_kind]["s"]) if runtime.sim.B.has(place_kind) else 1
+
+
+func _tile_for(p: Vector3, s: int) -> Vector2i:
+	return Vector2i(roundi(p.x / 2.0 - (s - 1) * 0.5), roundi(p.z / 2.0 - (s - 1) * 0.5))
+
+
+func _check(t: Vector2i) -> String:
+	if mode == "move":
+		return runtime.actions.place_check(place_kind, t.x, t.y, move_id, false)
+	return runtime.actions.place_check(place_kind, t.x, t.y)
+
+
+## 从 t 起向外找第一个能放的格子（找不到就原地）
+func _nearest_ok(t: Vector2i) -> Vector2i:
+	for r in 9:
+		for dx in range(-r, r + 1):
+			for dz in range(-r, r + 1):
+				if maxi(absi(dx), absi(dz)) != r:
+					continue
+				var c := t + Vector2i(dx, dz)
+				var why := _check(c)
+				if why == "" or why == "资源不足":
+					return c
+	return t
+
+
+func _set_ghost_tile(t: Vector2i) -> void:
+	if t != ghost_tile:
+		_bounce = maxf(_bounce, 0.6)
+		if mode != "":
+			_vibrate(6)
+	ghost_tile = t
+	ghost_reason = _check(t)
+	ghost_ok = ghost_reason == ""
+	if _ghost == null:
+		return
+	var s := _kind_size()
+	var x := (t.x + (s - 1) * 0.5) * 2.0
+	var z := (t.y + (s - 1) * 0.5) * 2.0
+	var y: float = sect.ground(x, z)
+	_ghost.position = Vector3(x, y, z)
+	_ghost.rotation = Vector3(0, deg_to_rad(ghost_rot * 90.0), 0)
+	var col := Color(0.35, 1.0, 0.6) if ghost_ok else Color(1.0, 0.32, 0.25)
+	_ghost_mat.albedo_color = Color(col.r, col.g, col.b, 0.5)
+	_ghost_mat.emission = col * 0.45
+	_foot_mat.albedo_color = Color(col.r, col.g, col.b, 0.7)
+	_beam_mat.albedo_color = Color(col.r, col.g, col.b, 0.3)
+
+
+func _make_ghost(kind: String, lvl: int) -> void:
+	_ghost = Node3D.new()
+	_ghost.name = "PlaceGhost"
+	sect.add_child(_ghost)
+	_ghost_mesh = MeshInstance3D.new()
+	_ghost_mesh.name = "GhostMesh"
+	var m: Dictionary = sect.mesh_for(kind, lvl)
+	_ghost_mesh.mesh = m["mesh"]
+	_ghost_mesh.transform = m["xf"]
+	_ghost_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_ghost_mat = StandardMaterial3D.new()
+	_ghost_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_ghost_mat.emission_enabled = true
+	_ghost_mat.no_depth_test = true
+	_ghost_mat.render_priority = 3
+	_ghost_mat.cull_mode = BaseMaterial3D.CULL_BACK
+	_ghost_mesh.material_override = _ghost_mat
+	_ghost.add_child(_ghost_mesh)
+	var s := float(runtime.sim.B[kind]["s"])
+	var pm := PlaneMesh.new()
+	pm.size = Vector2(s * 2.0 - 0.15, s * 2.0 - 0.15)
+	_foot = MeshInstance3D.new()
+	_foot.name = "Footprint"
+	_foot.mesh = pm
+	_foot.position.y = 0.12
+	_foot_mat = StandardMaterial3D.new()
+	_foot_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_foot_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_foot_mat.albedo_texture = _foot_tex()
+	_foot_mat.uv1_scale = Vector3(s, s, 1)
+	_foot_mat.no_depth_test = true
+	_foot_mat.render_priority = 2
+	_foot.material_override = _foot_mat
+	_foot.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_ghost.add_child(_foot)
+	# 光柱：远看也能找到虚影
+	var cm := CylinderMesh.new()
+	cm.top_radius = s * 0.75
+	cm.bottom_radius = s * 0.95
+	cm.height = 9.0
+	cm.cap_top = false
+	cm.cap_bottom = false
+	var beam := MeshInstance3D.new()
+	beam.name = "GhostBeam"
+	beam.mesh = cm
+	beam.position.y = 4.5
+	_beam_mat = StandardMaterial3D.new()
+	_beam_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_beam_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_beam_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_beam_mat.albedo_texture = _beam_tex()
+	beam.material_override = _beam_mat
+	beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_ghost.add_child(beam)
+
+
+static var _bt: ImageTexture
+static func _beam_tex() -> ImageTexture:
+	if _bt != null:
+		return _bt
+	var img := Image.create(4, 64, false, Image.FORMAT_RGBA8)
+	for y in 64:
+		var a := pow(float(y) / 63.0, 1.6)
+		for x in 4:
+			img.set_pixel(x, y, Color(1, 1, 1, a))
+	_bt = ImageTexture.create_from_image(img)
+	return _bt
+
+
+static var _ft: ImageTexture
+static func _foot_tex() -> ImageTexture:
+	if _ft != null:
+		return _ft
+	var img := Image.create(64, 64, false, Image.FORMAT_RGBA8)
+	for y in 64:
+		for x in 64:
+			var e := mini(mini(x, 63 - x), mini(y, 63 - y))
+			var a := 1.0 if e < 4 else (0.35 if e < 7 else 0.12)
+			img.set_pixel(x, y, Color(1, 1, 1, a))
+	_ft = ImageTexture.create_from_image(img)
+	return _ft
+
+
+func _update_ghost(delta: float) -> void:
+	if _ghost == null:
+		return
+	_bounce = maxf(0.0, _bounce - delta * 3.0)
+	var t := Time.get_ticks_msec() / 1000.0
+	var lift := 0.6 + sin(t * 3.0) * 0.15 + _bounce * 0.8
+	_ghost_mesh.position.y = lift
+	_foot_mat.albedo_color.a = 0.38 + 0.18 * sin(t * 5.0)
+
+
+# ------------------------------------------------------------------ 光圈 ----
+func _build_ring() -> void:
+	var tm := TorusMesh.new()
+	tm.inner_radius = 0.92
+	tm.outer_radius = 1.0
+	tm.rings = 48
+	tm.ring_segments = 6
+	_ring = MeshInstance3D.new()
+	_ring.name = "SelectRing"
+	_ring.mesh = tm
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.albedo_color = Color(1.0, 0.86, 0.45, 0.85)
+	_ring.material_override = m
+	_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_ring.visible = false
+	add_child(_ring)
+
+
+func _update_ring(_delta: float) -> void:
+	var id := selected_id if mode == "" else -1
+	if id < 0 or not sect.has_building(id):
+		_ring.visible = false
+		return
+	var info: Dictionary = sect.building_info(id)
+	_ring.visible = true
+	var t := Time.get_ticks_msec() / 1000.0
+	var r: float = info["r"] * (1.0 + 0.05 * sin(t * 4.0) + _bounce * 0.25)
+	_ring.position = info["pos"] + Vector3.UP * 0.15
+	_ring.scale = Vector3(r, 1.0, r)
+	_bounce = maxf(0.0, _bounce - _delta * 2.5)
+
+
+# ------------------------------------------------------------------ 界面 ----
+func _build_ui() -> void:
+	if ui != null and ui.root != null:
+		overlay = Control.new()
+		ui.root.add_child(overlay)
+		ui.root.move_child(overlay, 0)
+	else:
+		_layer = CanvasLayer.new()
+		add_child(_layer)
+		overlay = Control.new()
+		_layer.add_child(overlay)
+	overlay.name = "SceneOverlay"
+	overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
+	overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	# 环形菜单
+	menu = Control.new()
+	menu.name = "BuildingMenu"
+	menu.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	menu.size = Vector2(0, 0)
+	menu.visible = false
+	overlay.add_child(menu)
+	menu_title = Label.new()
+	menu_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	menu_title.add_theme_font_size_override("font_size", 20)
+	menu_title.add_theme_color_override("font_color", Color("f3e3b0"))
+	menu_title.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
+	menu_title.add_theme_constant_override("outline_size", 6)
+	menu_title.size = Vector2(260, 30)
+	menu_title.position = Vector2(-130, -164)
+	menu.add_child(menu_title)
+	var spots := {"upgrade": Vector2(-228, -74), "move": Vector2(-112, -122), "detail": Vector2(4, -122), "demolish": Vector2(120, -74)}
+	var names := {"upgrade": "升级", "move": "搬迁", "detail": "详情", "demolish": "拆除"}
+	for k in spots:
+		var b := Button.new()
+		b.name = "Menu_" + k
+		b.text = names[k]
+		b.custom_minimum_size = Vector2(108, 64)
+		b.size = Vector2(108, 64)
+		b.position = spots[k]
+		b.add_theme_font_size_override("font_size", 19)
+		var col := Color("c45a4a") if k == "demolish" else UiTheme.GOLD_DIM
+		b.add_theme_stylebox_override("normal", UiTheme.box(Color(0.07, 0.06, 0.05, 0.92), col, 2, 32, 8, 6))
+		b.add_theme_stylebox_override("hover", UiTheme.box(Color(0.14, 0.11, 0.07, 0.95), col, 2, 32, 8, 6))
+		b.add_theme_stylebox_override("pressed", UiTheme.box(Color(0.22, 0.16, 0.08, 0.95), col, 2, 32, 8, 6))
+		b.add_theme_stylebox_override("disabled", UiTheme.box(Color(0.07, 0.06, 0.05, 0.6), Color(0.4, 0.4, 0.4), 1, 32, 8, 6))
+		b.pressed.connect(func() -> void: AudioKit.sfx("click"); _menu_action(k))
+		menu.add_child(b)
+		menu_btns[k] = b
+	# 摆放条
+	place_bar = _bar("PlaceBar")
+	var pv := VBoxContainer.new()
+	place_bar.add_child(pv)
+	place_label = Label.new()
+	place_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	place_label.add_theme_font_size_override("font_size", 19)
+	pv.add_child(place_label)
+	var ph := HBoxContainer.new()
+	ph.alignment = BoxContainer.ALIGNMENT_CENTER
+	ph.add_theme_constant_override("separation", 12)
+	pv.add_child(ph)
+	_bar_btn(ph, "取消", func() -> void: cancel_place())
+	_bar_btn(ph, "旋转", func() -> void: rotate_ghost())
+	place_ok_btn = _bar_btn(ph, "建造", func() -> void: confirm_place())
+	place_ok_btn.name = "PlaceConfirm"
+	# 跟随条
+	follow_bar = _bar("FollowBar")
+	var fh := HBoxContainer.new()
+	fh.add_theme_constant_override("separation", 10)
+	follow_bar.add_child(fh)
+	follow_label = Label.new()
+	follow_label.add_theme_font_size_override("font_size", 18)
+	follow_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	fh.add_child(follow_label)
+	_bar_btn(fh, "停止", func() -> void: stop_follow())
+	# 撤销条
+	undo_bar = _bar("UndoBar")
+	var uh := HBoxContainer.new()
+	uh.add_theme_constant_override("separation", 10)
+	undo_bar.add_child(uh)
+	undo_label = Label.new()
+	undo_label.add_theme_font_size_override("font_size", 18)
+	undo_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	uh.add_child(undo_label)
+	var ub := _bar_btn(uh, "撤销", func() -> void: _exec("undo", {}))
+	ub.name = "UndoBtn"
+
+
+func _bar(n: String) -> PanelContainer:
+	var p := PanelContainer.new()
+	p.name = n
+	p.add_theme_stylebox_override("panel", UiTheme.box(Color(0.06, 0.05, 0.04, 0.9), UiTheme.GOLD_DIM, 1, 14, 14, 8))
+	p.visible = false
+	overlay.add_child(p)
+	return p
+
+
+func _bar_btn(parent: Node, text: String, cb: Callable) -> Button:
+	var b := Button.new()
+	b.text = text
+	b.custom_minimum_size = Vector2(96, 52)
+	b.add_theme_font_size_override("font_size", 19)
+	b.pressed.connect(func() -> void: AudioKit.sfx("click"))
+	b.pressed.connect(cb)
+	parent.add_child(b)
+	return b
+
+
+func _update_ui() -> void:
+	if overlay == null:
+		return
+	var vs := overlay.get_viewport_rect().size
+	var hidden_by_sheet := ui != null and ui.sheet != null and ui.sheet.visible
+	# 菜单跟着建筑走
+	if menu.visible:
+		if selected_id < 0 or not sect.has_building(selected_id) or hidden_by_sheet or mode != "":
+			menu.visible = false
+		else:
+			var info: Dictionary = sect.building_info(selected_id)
+			var p: Vector3 = info["pos"] + Vector3.UP * info["h"] * 0.9
+			if cam.is_position_behind(p):
+				menu.visible = false
+			else:
+				var sp := cam.unproject_position(p)
+				menu.position = Vector2(clampf(sp.x, 236, vs.x - 236), clampf(sp.y, 260, vs.y - 60))
+	# 摆放条
+	place_bar.visible = mode != "" and not hidden_by_sheet
+	if place_bar.visible:
+		var def: Dictionary = runtime.sim.B[place_kind]
+		var head := ("搬迁 " if mode == "move" else "建造 ") + str(def["name"])
+		var cost := "" if mode == "move" else " · " + _cost_short(def.get("cost", {}))
+		place_label.text = head + cost + ("" if ghost_ok else "\n" + ghost_reason)
+		place_label.add_theme_color_override("font_color", Color("e9e4d4") if ghost_ok else Color("ff9a86"))
+		place_ok_btn.disabled = not ghost_ok
+		place_ok_btn.text = "搬到这" if mode == "move" else "建造"
+		var w := minf(vs.x - 40.0, 460.0)
+		place_bar.size = Vector2(w, 0)
+		place_bar.position = Vector2((vs.x - w) * 0.5, vs.y - 300.0)
+	# 跟随条
+	follow_bar.visible = following() and not hidden_by_sheet and mode == ""
+	if follow_bar.visible:
+		var w2 := minf(vs.x - 40.0, 420.0)
+		follow_bar.size = Vector2(w2, 0)
+		follow_bar.position = Vector2((vs.x - w2) * 0.5, vs.y * 0.2)
+	# 撤销条
+	var uk := ""
+	if ui != null and ui.commands != null:
+		uk = ui.commands.undo_kind()
+	undo_bar.visible = uk != "" and mode == "" and not hidden_by_sheet
+	if undo_bar.visible:
+		undo_label.text = "%s完成 · %d 秒内可撤销" % [{"place": "建造", "move": "搬迁", "demolish": "拆除"}.get(uk, ""), ceili(ui.commands.undo_left())]
+		var w3 := minf(vs.x - 40.0, 420.0)
+		undo_bar.size = Vector2(w3, 0)
+		undo_bar.position = Vector2((vs.x - w3) * 0.5, vs.y * 0.2 + (70.0 if follow_bar.visible else 0.0))
+
+
+func _cost_short(c: Dictionary) -> String:
+	var names := {"stone": "灵石", "wood": "灵木", "herb": "灵药", "pill": "灵丹", "qi": "灵气", "ore": "玄铁"}
+	var parts: Array = []
+	for k in c:
+		parts.append("%s%d" % [names.get(k, k), int(c[k])])
+	return " ".join(parts) if not parts.is_empty() else "免费"
+
+
+func _vibrate(ms: int) -> void:
+	if AppSettings.get_b("vibrate") and OS.has_feature("mobile"):
+		Input.vibrate_handheld(ms)

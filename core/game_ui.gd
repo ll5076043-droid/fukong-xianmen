@@ -22,6 +22,8 @@ var selected_island := 0
 var selected_tile := Vector2i.ZERO
 var selected_rotation := 0
 var focused_building := -1
+var placing := false               # R1：场景里正在摆放虚影
+var place_hook: Callable = Callable()
 var selected_seed := -1.0
 var selected_good := "herb"
 var quantity := 10
@@ -50,7 +52,7 @@ var sheet_full := false
 var old_top: Control
 const PAGES := {"overview": "宗门", "build": "营造", "disciples": "弟子", "operations": "事务", "world": "九州", "missions": "任务", "market": "坊市", "events": "事件", "war": "战报", "expedition": "远征", "records": "典籍", "ai": "天机", "talk": "交谈", "save": "存档", "settings": "设置"}
 ## 任务8：命令 → 音效（成功时播放；成就解锁优先 ach）
-const CMD_SFX := {"place": "build", "demolish": "build", "upgrade": "upgrade", "level": "upgrade", "ascend": "breakthrough", "promote": "breakthrough",
+const CMD_SFX := {"place": "build", "move": "build", "undo": "click", "demolish": "build", "upgrade": "upgrade", "level": "upgrade", "ascend": "breakthrough", "promote": "breakthrough",
 	"trade": "trade", "bid": "trade", "black": "trade", "contract": "trade", "siege": "war", "diplomacy": "war", "dispatch": "open", "event": "event", "sect_event": "event"}
 const RES := {"stone": "灵石", "wood": "灵木", "herb": "灵药", "pill": "灵丹", "qi": "灵气", "rep": "声望"}
 func bind(value: GameRuntime) -> void:

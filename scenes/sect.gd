@@ -4,6 +4,9 @@ signal building_selected(id: int)
 signal orb_selected(id: int)
 var _orb_points: Dictionary = {}
 var runtime: GameRuntime
+var ui: GameUI
+var interact: SectInteract
+var _ready_done := false
 var _tris := PackedVector3Array()
 var _live: Node3D
 var _signature := ""
@@ -62,13 +65,22 @@ func _ready() -> void:
 	cam.min_d=15
 	var cd:=OS.get_environment("FUKONG_CAMDIST")
 	if cd!="":cam.dist=float(cd)
+	cam.auto_pitch=true
 	add_child(cam)
+	interact=SectInteract.new()
+	interact.name="Interact"
+	interact.sect=self
+	interact.runtime=runtime
+	interact.ui=ui
+	add_child(interact)
+	_ready_done=true
 ## v31 性能：增量刷新。地形 / 建筑 / 灵光 / 弟子各自判断是否变化，只重建变了的部分（原来任何一项变化都整体重建）。
 var _terrain_key := 0
 var _bld_key := 0
 var _orb_key := 0
 var _dis_key := 0
 var _bld_key_prev := 0
+var _bld_seen: Dictionary = {}
 var _bld_nodes: Dictionary = {}    # id -> [mesh, marker, hash]
 var _orb_nodes: Dictionary = {}    # uid -> MeshInstance3D
 var _terrain_nodes: Array = []
@@ -171,6 +183,8 @@ func _sync_buildings(all:bool) -> void:
 			entity.mesh=Prefab.get_mesh(model)
 			entity.transform=Prefab.place(model,size,pos,float(b["rot"])*90,true)
 		_live.add_child(entity)
+		if _ready_done and not all:_pop_in(entity, _bld_seen.has(id))
+		_bld_seen[id]=true
 		_points[id]=pos+Vector3.UP*2
 		var marker:=Node3D.new()
 		marker.name="Building_"+str(id)
@@ -255,13 +269,9 @@ func _process(delta:float)->void:
 	if _timer>=0.5:
 		_timer=0
 		refresh_state()
-func _unhandled_input(event:InputEvent)->void:
-	if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT:
-		if event.pressed:_press=event.position
-		elif _press.distance_to(event.position)<12:_pick_building(event.position)
-	elif event is InputEventScreenTouch:
-		if event.pressed:_press=event.position
-		elif _press.distance_to(event.position)<12:_pick_building(event.position)
+## R1：灵兽 / 灵光的点击仍走原逻辑；建筑选中改由 SectInteract 弹场景菜单
+func handle_tap(pos:Vector2)->void:
+	_pick_building(pos)
 func _pick_building(pos:Vector2)->void:
 	var cam:=get_viewport().get_camera_3d()
 	if cam==null:return
@@ -450,3 +460,149 @@ func _beam_at(c: Vector3) -> MeshInstance3D:
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mi.position = Vector3(c.x, SEA_Y + 40.0, c.z)
 	return mi
+
+
+# ---------------------------------------------------------------- R1 交互支持 ----
+## 屏幕点 → 岛面上的点（沿视线步进再二分）；打不到岛返回 Vector3.INF
+func screen_to_ground(pos: Vector2) -> Vector3:
+	var cam := get_viewport().get_camera_3d()
+	if cam == null:
+		return Vector3.INF
+	var o := cam.project_ray_origin(pos)
+	var d := cam.project_ray_normal(pos)
+	var prev := 0.0
+	var t := 1.0
+	while t < 500.0:
+		var p := o + d * t
+		if absf(p.x) < 160.0 and absf(p.z) < 160.0 and not _gcell.get(Vector2i(int(floor(p.x / GCELL)), int(floor(p.z / GCELL))), PackedInt32Array()).is_empty():
+			if p.y <= ground(p.x, p.z):
+				var lo := prev
+				var hi := t
+				for i in 12:
+					var m := (lo + hi) * 0.5
+					var q := o + d * m
+					if q.y <= ground(q.x, q.z):
+						hi = m
+					else:
+						lo = m
+				return o + d * hi
+		prev = t
+		t += 1.0 + t * 0.02
+	return Vector3.INF
+
+
+## 点中了什么：raid / orb / building / disciple
+func pick_at(pos: Vector2) -> Dictionary:
+	var cam := get_viewport().get_camera_3d()
+	if cam == null:
+		return {}
+	if raid != null and raid.screen_hit(cam, pos):
+		return {"kind": "raid"}
+	for id in _orb_points:
+		if not cam.is_position_behind(_orb_points[id]) and cam.unproject_position(_orb_points[id]).distance_to(pos) < 38:
+			return {"kind": "orb", "id": id}
+	# 弟子：离手指 30 像素内最近的
+	var best_d := 30.0
+	var best_seed := -INF
+	if anim != null:
+		for dd in runtime.state["disciples"]:
+			if dd.get("away", false):
+				continue
+			var p: Vector3 = anim.pos_of(float(dd["seed"]))
+			if p == Vector3.INF or cam.is_position_behind(p + Vector3.UP):
+				continue
+			var sd := cam.unproject_position(p + Vector3.UP * 0.9).distance_to(pos)
+			if sd < best_d:
+				best_d = sd
+				best_seed = float(dd["seed"])
+	# 建筑：先看手指下的岛面落在哪座建筑的占地里，再退回到屏幕距离
+	var g := screen_to_ground(pos)
+	if g != Vector3.INF:
+		var tile := Vector2i(int(floor(g.x / 2.0 + 0.5)), int(floor(g.z / 2.0 + 0.5)))
+		for b in runtime.state["buildings"]:
+			var sz: int = int(runtime.sim.B[b["type"]]["s"])
+			if tile.x >= int(b["x"]) and tile.x < int(b["x"]) + sz and tile.y >= int(b["z"]) and tile.y < int(b["z"]) + sz:
+				if best_seed != -INF and best_d < 18.0:
+					return {"kind": "disciple", "seed": best_seed}
+				return {"kind": "building", "id": int(b["id"])}
+	if best_seed != -INF:
+		return {"kind": "disciple", "seed": best_seed}
+	var closest := -1
+	var distance := 46.0
+	for id in _points:
+		var p: Vector3 = _points[id]
+		if cam.is_position_behind(p):
+			continue
+		var cur := cam.unproject_position(p).distance_to(pos)
+		if cur < distance:
+			distance = cur
+			closest = id
+	if closest >= 0:
+		return {"kind": "building", "id": closest}
+	return {}
+
+
+func has_building(id: int) -> bool:
+	return _bld_nodes.has(id)
+
+
+## 建筑中心、半径、高度（选中光圈 / 菜单定位用）
+func building_info(id: int) -> Dictionary:
+	var b := runtime.actions.find_building(id)
+	if b.is_empty() or not _bld_nodes.has(id):
+		return {"pos": Vector3.ZERO, "r": 1.0, "h": 2.0}
+	var mi: MeshInstance3D = _bld_nodes[id][0]
+	var s := float(runtime.sim.B[b["type"]]["s"])
+	var h := 3.0
+	if is_instance_valid(mi) and mi.mesh != null:
+		h = mi.mesh.get_aabb().size.y * mi.transform.basis.get_scale().y
+	var m: Node3D = _bld_nodes[id][1]
+	return {"pos": m.position, "r": s * 1.15 + 0.4, "h": clampf(h, 1.5, 14.0)}
+
+
+## 某种建筑的模型和局部变换（虚影用），和正式摆放一致
+func mesh_for(kind: String, lvl: int) -> Dictionary:
+	if ArchGen.has(kind):
+		var k := 1.0 + 0.08 * (float(lvl) - 1.0)
+		return {"mesh": ArchGen.mesh(kind, ArchGen.tier_of(lvl)), "xf": Transform3D(Basis().scaled(Vector3.ONE * k), Vector3.ZERO)}
+	var model: String = MODELS.get(kind, "hall_small")
+	var def: Dictionary = runtime.sim.B[kind]
+	var size: float = float(def["s"]) * 1.9 * (1 + 0.08 * (lvl - 1))
+	return {"mesh": Prefab.get_mesh(model), "xf": Prefab.place(model, size, Vector3.ZERO, 0.0, true)}
+
+
+func set_building_hidden(id: int, h: bool) -> void:
+	if _bld_nodes.has(id) and is_instance_valid(_bld_nodes[id][0]):
+		(_bld_nodes[id][0] as Node3D).visible = not h
+
+
+## 升级时建筑“弹”一下
+func pulse_building(id: int) -> void:
+	if not _bld_nodes.has(id):
+		return
+	var mi: Node3D = _bld_nodes[id][0]
+	if is_instance_valid(mi):
+		_pop_in(mi, true)
+
+
+## 新建筑落下：从高处压下来、回弹；已有建筑（升级/搬迁）只回弹
+func _pop_in(n: Node3D, existed: bool) -> void:
+	var base := n.transform
+	var sc := base.basis.get_scale()
+	var rot := base.basis.orthonormalized()
+	if existed:
+		var tw := n.create_tween()
+		tw.tween_method(func(k: float) -> void:
+			var sy := 1.0 + sin(k * PI * 2.0) * 0.12 * (1.0 - k)
+			var sxz := 1.0 - sin(k * PI * 2.0) * 0.06 * (1.0 - k)
+			n.transform = Transform3D(rot.scaled(Vector3(sc.x * sxz, sc.y * sy, sc.z * sxz)), base.origin), 0.0, 1.0, 0.5)
+		return
+	var tw2 := n.create_tween()
+	tw2.tween_method(func(k: float) -> void:
+		var e := 1.0 - pow(1.0 - minf(k / 0.55, 1.0), 3.0)
+		var drop := (1.0 - e) * 6.0
+		var w := maxf(0.0, (k - 0.55) / 0.45)
+		var sy := 1.0 - sin(w * PI) * 0.18 * (1.0 - w * 0.5)
+		var sxz := 1.0 + sin(w * PI) * 0.1 * (1.0 - w * 0.5)
+		var grow := lerpf(0.3, 1.0, e)
+		n.transform = Transform3D(rot.scaled(Vector3(sc.x * sxz * grow, sc.y * sy * grow, sc.z * sxz * grow)), base.origin + Vector3.UP * drop), 0.0, 1.0, 0.7)

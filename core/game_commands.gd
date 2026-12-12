@@ -4,6 +4,18 @@ extends RefCounted
 var runtime: GameRuntime
 func _init(value: GameRuntime) -> void:
 	runtime = value
+## R1 撤销：建造 / 搬迁 / 拆除前拍快照，UNDO_SEC 秒内可撤销一次。
+const UNDO_SEC := 12.0
+var _undo: Dictionary = {}
+func _snap(kind: String) -> Dictionary:
+	var s := runtime.state
+	return {"kind": kind, "b": s["buildings"].duplicate(true), "res": s["res"].duplicate(true), "next": s["nextId"], "built": s["stats"].get("built", 0), "t": Time.get_ticks_msec()}
+func can_undo() -> bool:
+	return not _undo.is_empty() and (Time.get_ticks_msec() - int(_undo["t"])) < UNDO_SEC * 1000.0
+func undo_kind() -> String:
+	return str(_undo.get("kind", "")) if can_undo() else ""
+func undo_left() -> float:
+	return maxf(0.0, UNDO_SEC - (Time.get_ticks_msec() - int(_undo.get("t", 0))) / 1000.0) if can_undo() else 0.0
 func result(ok: bool, text := "") -> Dictionary:
 	return {"ok": ok, "txt": text if not text.is_empty() else ("操作完成" if ok else "条件不足，操作未执行")}
 func run(id: String, p: Dictionary = {}) -> Dictionary:
@@ -40,8 +52,35 @@ func run(id: String, p: Dictionary = {}) -> Dictionary:
 		"recruit": out = a.recruit()
 		"promote": out = a.promote(int(p["index"]))
 		"lord": return result(a.assign_lord(int(p["index"]), int(p["island"])))
-		"place": return result(not a.place(p["kind"], int(p["x"]), int(p["z"]), int(p.get("rot", 0))).is_empty())
-		"demolish": return result(a.demolish(int(p["id"])))
+		"place":
+			var snap := _snap("place")
+			var nb := a.place(p["kind"], int(p["x"]), int(p["z"]), int(p.get("rot", 0)))
+			if nb.is_empty():
+				return result(false, a.place_check(p["kind"], int(p["x"]), int(p["z"])))
+			_undo = snap
+			return result(true, "已建造" + str(runtime.sim.B[p["kind"]]["name"]))
+		"move":
+			var snap := _snap("move")
+			if not a.move_building(int(p["id"]), int(p["x"]), int(p["z"]), int(p.get("rot", -1))):
+				return result(false, "这里放不下")
+			_undo = snap
+			return result(true, "已搬迁")
+		"demolish":
+			var snap := _snap("demolish")
+			if not a.demolish(int(p["id"])):
+				return result(false)
+			_undo = snap
+			return result(true, "已拆除，返还一半材料")
+		"undo":
+			if not can_undo():
+				return result(false, "没有可撤销的操作")
+			s["buildings"] = _undo["b"].duplicate(true)
+			s["res"] = _undo["res"].duplicate(true)
+			s["nextId"] = _undo["next"]
+			s["stats"]["built"] = _undo["built"]
+			var what: String = {"place": "建造", "move": "搬迁", "demolish": "拆除"}.get(_undo["kind"], "操作")
+			_undo = {}
+			return result(true, "已撤销" + what)
 		"upgrade":
 			var text := a.upgrade_building(int(p["id"]))
 			return result(text.is_empty(), "建筑已升级" if text.is_empty() else text)
