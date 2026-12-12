@@ -16,10 +16,10 @@ const GOAL_ORDER := ["b10", "d8", "isl3", "orb10", "r2", "exp3", "bg1", "ax1", "
 const SHICHEN := "子丑寅卯辰巳午未申酉戌亥"
 const WX := {"clear": "晴", "mist": "雾", "rain": "雨", "snow": "雪", "storm": "雷暴"}
 const SIDE := [["scene_switch", "州", "九州"], ["disciples", "弟", "弟子"], ["build", "营", "营造"], ["events", "事", "事件"], ["records", "鉴", "图鉴"], ["menu", "单", "菜单"]]
-const C_PANEL := Color(0.055, 0.095, 0.115, 0.86)
-const C_GOLD := Color("d5c28c")
-const C_TEXT := Color("e9e4d4")
-const C_DIM := Color("a9b3ad")
+const C_PANEL := UiTheme.PANEL_SOFT
+const C_GOLD := UiTheme.GOLD
+const C_TEXT := UiTheme.TEXT
+const C_DIM := UiTheme.DIM
 const C_UP := Color("abd7b4")
 const C_DOWN := Color("edba8c")
 
@@ -70,6 +70,14 @@ static func _style(c: Color, radius := 10, border := Color(0, 0, 0, 0)) -> Style
 	return s
 
 
+## v38：顶栏底部一条金线
+static func _top_style() -> StyleBoxFlat:
+	var s := _style(Color(0.06, 0.05, 0.04, 0.9), 0)
+	s.border_color = UiTheme.GOLD_DIM
+	s.border_width_bottom = 2
+	return s
+
+
 func _lbl(parent: Node, text: String, size: int, col := C_TEXT) -> Label:
 	var l := Label.new()
 	l.text = text
@@ -104,7 +112,7 @@ func _ready() -> void:
 	_build_buildbar()
 	toast = Label.new()
 	toast.name = "Toast"
-	toast.add_theme_stylebox_override("normal", _style(Color(0.03, 0.06, 0.08, 0.9), 14))
+	toast.add_theme_stylebox_override("normal", _style(Color(0.05, 0.04, 0.03, 0.9), 14))
 	toast.add_theme_font_size_override("font_size", 20)
 	toast.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	toast.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -119,7 +127,7 @@ func _ready() -> void:
 func _build_top() -> void:
 	topbar = PanelContainer.new()
 	topbar.name = "TopBar"
-	topbar.add_theme_stylebox_override("panel", _style(Color(0.04, 0.075, 0.095, 0.88), 0))
+	topbar.add_theme_stylebox_override("panel", _top_style())
 	add_child(topbar)
 	var v := VBoxContainer.new()
 	v.name = "TopV"
@@ -171,9 +179,9 @@ func _build_goal() -> void:
 	goal.name = "GoalCard"
 	goal.custom_minimum_size = Vector2(280, 96)
 	goal.focus_mode = Control.FOCUS_NONE
-	goal.add_theme_stylebox_override("normal", _style(C_PANEL, 12, Color("8a9878")))
-	goal.add_theme_stylebox_override("hover", _style(Color(0.09, 0.15, 0.17, 0.92), 12, Color("d5c28c")))
-	goal.add_theme_stylebox_override("pressed", _style(Color(0.09, 0.15, 0.17, 0.92), 12, Color("d5c28c")))
+	goal.add_theme_stylebox_override("normal", _style(C_PANEL, 12, UiTheme.GOLD_DIM))
+	goal.add_theme_stylebox_override("hover", _style(Color(0.16, 0.12, 0.08, 0.92), 12, UiTheme.GOLD))
+	goal.add_theme_stylebox_override("pressed", _style(Color(0.16, 0.12, 0.08, 0.92), 12, UiTheme.GOLD))
 	goal.pressed.connect(func(): AudioKit.sfx("click"); ui.open_page("records"))
 	add_child(goal)
 	var v := VBoxContainer.new()
@@ -184,7 +192,7 @@ func _build_goal() -> void:
 	var h := HBoxContainer.new()
 	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	v.add_child(h)
-	var tag := _lbl(h, "目标", 14, Color("10232b"))
+	var tag := _lbl(h, "目标", 14, Color("1a130c"))
 	tag.add_theme_stylebox_override("normal", _style(C_GOLD, 6))
 	goal_title = _lbl(h, "", 18, C_GOLD)
 	goal_desc = _lbl(v, "", 15, C_TEXT)
@@ -285,7 +293,7 @@ func _build_side() -> void:
 	for s in SIDE:
 		var key: String = s[0]
 		var b := _btn(side, s[1] + "\n" + s[2], _side_cb(key), "side_" + key, 17, Vector2(72, 72))
-		b.add_theme_stylebox_override("normal", _style(C_PANEL, 14, Color("53726e")))
+		b.add_theme_stylebox_override("normal", _style(C_PANEL, 14, UiTheme.GOLD_DIM))
 		side_btns[key] = b
 	badge = Label.new()
 	badge.name = "Badge"
@@ -310,7 +318,7 @@ func _side_cb(key: String) -> Callable:
 func _build_buildbar() -> void:
 	buildbar = PanelContainer.new()
 	buildbar.name = "BuildBar"
-	buildbar.add_theme_stylebox_override("panel", _style(Color(0.04, 0.075, 0.095, 0.9), 14, Color("53726e")))
+	buildbar.add_theme_stylebox_override("panel", _style(Color(0.06, 0.05, 0.04, 0.9), 14, UiTheme.GOLD_DIM))
 	add_child(buildbar)
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 6)
@@ -523,7 +531,7 @@ func layout(is_land: bool, si: Vector4) -> void:
 	topbar.custom_minimum_size = Vector2(W, 0)
 	(topbar.get_node("TopV") as VBoxContainer).add_theme_constant_override("separation", 2 if is_land else 4)
 	var top_h := top_height()
-	topbar.add_theme_stylebox_override("panel", _style(Color(0.04, 0.075, 0.095, 0.88), 0))
+	topbar.add_theme_stylebox_override("panel", _top_style())
 	var pad := 12.0
 	goal.position = Vector2(pad + si.x, top_h + si.y + 10)
 	goal.size = Vector2(300 if is_land else 330, 0)

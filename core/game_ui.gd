@@ -45,6 +45,8 @@ var ai_base_edit: LineEdit
 var ai_model_edit: LineEdit
 var ai_key_edit: LineEdit
 var hud: GameHud
+var expand_btn: Button
+var sheet_full := false
 var old_top: Control
 const PAGES := {"overview": "宗门", "build": "营造", "disciples": "弟子", "operations": "事务", "world": "九州", "missions": "任务", "market": "坊市", "events": "事件", "war": "战报", "expedition": "远征", "records": "典籍", "ai": "天机", "talk": "交谈", "save": "存档", "settings": "设置"}
 ## 任务8：命令 → 音效（成功时播放；成就解锁优先 ach）
@@ -65,29 +67,7 @@ func _ready() -> void:
 	root = Control.new()
 	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var theme := Theme.new()
-	theme.default_font = load("res://fonts/wenkai.ttf")
-	theme.default_font_size = int(round(22.0 * AppSettings.get_f("font_scale")))
-	var normal := StyleBoxFlat.new()
-	normal.bg_color = Color("253c43")
-	normal.border_color = Color("53726e")
-	normal.set_border_width_all(1)
-	normal.set_corner_radius_all(8)
-	normal.content_margin_left = 14
-	normal.content_margin_right = 14
-	normal.content_margin_top = 10
-	normal.content_margin_bottom = 10
-	theme.set_stylebox("normal", "Button", normal)
-	var hover := normal.duplicate()
-	hover.bg_color = Color("3b5959")
-	theme.set_stylebox("hover", "Button", hover)
-	theme.set_stylebox("pressed", "Button", hover)
-	var disabled := normal.duplicate()
-	disabled.bg_color = Color("242d30")
-	theme.set_stylebox("disabled", "Button", disabled)
-	var _cb0: bool = AppSettings.get_b("colorblind")
-	theme.set_color("font_color", "Label", Color("ffffff") if _cb0 else Color("e9e4d4"))
-	theme.set_color("font_color", "Button", Color("ffffff") if _cb0 else Color("e9e4d4"))
+	var theme := UiTheme.build(AppSettings.get_f("font_scale"), AppSettings.get_b("colorblind"))
 	root.theme = theme
 	add_child(root)
 	var top := PanelContainer.new()
@@ -117,15 +97,7 @@ func _ready() -> void:
 	sheet.offset_top = 150
 	sheet.offset_right = -14
 	sheet.offset_bottom = -65
-	var background := StyleBoxFlat.new()
-	background.bg_color = Color(0.055, 0.095, 0.115, 0.97)
-	background.border_color = Color("8a9878")
-	background.set_border_width_all(1)
-	background.set_corner_radius_all(12)
-	background.content_margin_left = 16
-	background.content_margin_right = 16
-	background.content_margin_top = 12
-	background.content_margin_bottom = 12
+	var background := UiTheme.sheet_box()
 	sheet.add_theme_stylebox_override("panel", background)
 	var stack := VBoxContainer.new()
 	sheet.add_child(stack)
@@ -133,19 +105,31 @@ func _ready() -> void:
 	stack.add_child(bar)
 	title = Label.new()
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	title.add_theme_color_override("font_color", UiTheme.GOLD)
+	title.add_theme_font_size_override("font_size", int(round(28.0 * AppSettings.get_f("font_scale"))))
+	title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	bar.add_child(title)
-	button(bar, "收起 ×", close, "sheet_close")
+	# v38：竖屏默认半屏（露出场景），可展开到全高
+	expand_btn = button(bar, "展开", toggle_expand, "sheet_expand")
+	expand_btn.size_flags_horizontal = Control.SIZE_SHRINK_END
+	expand_btn.custom_minimum_size = Vector2(96, UiTheme.TAP)
+	var cb := button(bar, "收起 ×", close, "sheet_close")
+	cb.size_flags_horizontal = Control.SIZE_SHRINK_END
+	cb.custom_minimum_size = Vector2(112, UiTheme.TAP)
 	nav_scroll = ScrollContainer.new()
 	nav_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	nav_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	nav_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
 	nav_scroll.name = "NavScroll"
 	stack.add_child(nav_scroll)
 	nav = GridContainer.new()
-	nav.columns = 5
+	nav.columns = PAGES.size()
 	nav.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	nav_scroll.add_child(nav)
 	for key in PAGES:
-		button(nav, PAGES[key], open_page.bind(key), "tab_" + key)
+		var tb := button(nav, PAGES[key], open_page.bind(key), "tab_" + key)
+		tb.size_flags_horizontal = Control.SIZE_FILL
+		tb.autowrap_mode = TextServer.AUTOWRAP_OFF
+	mark_tabs()
 	scroll = ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	stack.add_child(scroll)
@@ -258,7 +242,8 @@ func label(text: String) -> Label:
 	return l
 func heading(text: String) -> void:
 	var l := label(text)
-	l.add_theme_color_override("font_color", Color("d5c28c"))
+	l.add_theme_stylebox_override("normal", UiTheme.heading_box())
+	l.add_theme_color_override("font_color", UiTheme.GOLD)
 	l.add_theme_font_size_override("font_size", int(round(26.0 * AppSettings.get_f("font_scale"))))
 func row() -> HBoxContainer:
 	var h := HBoxContainer.new()
@@ -312,6 +297,26 @@ func open_page(key: String) -> void:
 	if hud != null: hud.refresh()
 	scroll.scroll_vertical = 0
 	render()
+## v38：分页标签单行可滑动，当前页金底高亮并滚到可见
+func mark_tabs() -> void:
+	if nav == null:
+		return
+	for c in nav.get_children():
+		var b := c as Button
+		var on := b.name == "tab_" + page
+		b.add_theme_stylebox_override("normal", UiTheme.tab_box(on))
+		b.add_theme_stylebox_override("hover", UiTheme.tab_box(on) if on else UiTheme.box(UiTheme.WOOD_HI, UiTheme.GOLD, 1, 6, 12, 8))
+		b.add_theme_color_override("font_color", Color("1a130c") if on else UiTheme.TEXT)
+		b.add_theme_color_override("font_hover_color", Color("1a130c") if on else UiTheme.TEXT_HI)
+		if on and nav_scroll.is_inside_tree():
+			nav_scroll.call_deferred("ensure_control_visible", b)
+
+
+func toggle_expand() -> void:
+	sheet_full = not sheet_full
+	responsive()
+
+
 func clear_content() -> void:
 	for child in content.get_children():
 		content.remove_child(child)
@@ -320,6 +325,7 @@ func render() -> void:
 	if page == "" or runtime == null: return
 	clear_content()
 	title.text = PAGES.get(page, page)
+	mark_tabs()
 	match page:
 		"overview": overview_page()
 		"build": build_page()
@@ -452,7 +458,7 @@ func disciples_page() -> void:
 		var d: Dictionary = runtime.state["disciples"][i]
 		var p := runtime.world.profile_view(d)
 		heading(d["name"] + " · " + p["realm"] + " · " + ["杂役","外门","内门","真传"][clampi(int(d["rank"]),0,3)])
-		label("修为 %.1f/%d · %s · 悟性 %d / 根骨 %d\n%s · %s · 志向：%s\n师承：%s" % [d["xp"],SectSim.XP_NEED[int(d["realm"])],"外出" if d.get("away",false) else ("闭关 %.0f 秒" % d["secl"] if d["secl"] > 0 else str(d["job"])),d["comp"],d["bone"],p["pers"],p["orig"],p["asp"],p["mentor"]])
+		label("修为 %.1f/%d · %s · 悟性 %d / 根骨 %d\n%s · %s · 志向：%s\n师承：%s" % [d["xp"],SectSim.XP_NEED[int(d["realm"])],"外出" if d.get("away",false) else ("闭关 %.0f 秒" % d["secl"] if d["secl"] > 0 else str(Codex.JOBS.get(str(d["job"]), str(d["job"])))),d["comp"],d["bone"],p["pers"],p["orig"],p["asp"],p["mentor"] if str(p["mentor"]) != "" else "无"])
 		for b in p["bonds"]: label("与" + b["name"] + "：" + b["k"] + " · 情谊 " + str(int(b["v"])) + (" · 怨气 " + str(b["g"]) if b["g"] != null else ""))
 		for h in p["hist"]: label("  " + h)
 		var promotion := runtime.actions.promotion(i)
@@ -965,17 +971,13 @@ func responsive()->void:
 	var si:=safe_insets()
 	if landscape:
 		# 横屏：面板占右半屏（营造时左半屏露出场景），分页按钮单行横向滚动
-		nav.columns=PAGES.size()
-		nav_scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_AUTO
-		for b in nav.get_children(): (b as Control).custom_minimum_size=Vector2(104,52)
+		for b in nav.get_children(): (b as Control).custom_minimum_size=Vector2(92,UiTheme.TAP)
 		sheet.anchor_left=0.5
 		sheet.offset_left=8
 		sheet.offset_right=-(14+si.z)
 		sheet.offset_top=116+si.y
 	else:
-		nav.columns=5
-		nav_scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
-		for b in nav.get_children(): (b as Control).custom_minimum_size=Vector2(0,52)
+		for b in nav.get_children(): (b as Control).custom_minimum_size=Vector2(88,UiTheme.TAP)
 		sheet.anchor_left=0
 		sheet.offset_left=14+si.x
 		sheet.offset_right=-(14+si.z)
@@ -984,6 +986,11 @@ func responsive()->void:
 	if hud!=null:
 		hud.layout(landscape,si)
 		sheet.offset_top=hud.top_height()+8+si.y
+		if not landscape and not sheet_full:
+			sheet.offset_top=maxf(sheet.offset_top, round(target.y*0.36))
+	if expand_btn!=null:
+		expand_btn.visible=not landscape
+		expand_btn.text="半屏" if sheet_full else "展开"
 	status.offset_left=16+si.x
 	status.offset_right=-(16+si.z)
 	status.offset_top=-(60+si.w)

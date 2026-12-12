@@ -1,0 +1,152 @@
+class_name UiTheme
+extends RefCounted
+## v38 P2 第一轮：统一的古风界面主题（墨色底板、金色描边、统一间距）。
+## 只管外观；所有页面仍由 GameUI 生成，按钮、下拉、输入框、滚动条、弹窗都从这里取样式。
+
+const INK := Color(0.07, 0.058, 0.047, 0.95)
+const PANEL := Color(0.085, 0.07, 0.055, 0.95)
+const PANEL_SOFT := Color(0.085, 0.07, 0.055, 0.86)
+const WOOD := Color("3a2a1c")
+const WOOD_HI := Color("57401f")
+const GOLD := Color("d9b56a")
+const GOLD_DIM := Color("8c7246")
+const SEAL := Color("a8382b")
+const JADE := Color("7fae92")
+const TEXT := Color("f1e7d0")
+const TEXT_HI := Color("fff4da")
+const DIM := Color("b9aa8c")
+const OFF := Color(0.55, 0.5, 0.42)
+## 间距：小 / 中 / 大
+const GAP_S := 6
+const GAP_M := 10
+const GAP_L := 16
+## 最小点按高度
+const TAP := 48
+
+
+static func box(bg: Color, border := Color(0, 0, 0, 0), bw := 1, radius := 6, mx := 14, my := 10) -> StyleBoxFlat:
+	var s := StyleBoxFlat.new()
+	s.bg_color = bg
+	s.set_corner_radius_all(radius)
+	if border.a > 0.0:
+		s.border_color = border
+		s.set_border_width_all(bw)
+	s.content_margin_left = mx
+	s.content_margin_right = mx
+	s.content_margin_top = my
+	s.content_margin_bottom = my
+	s.anti_aliasing = true
+	return s
+
+
+## 面板外框：金色双线感（2 像素描边 + 阴影）
+static func sheet_box() -> StyleBoxFlat:
+	var s := box(PANEL, GOLD_DIM, 2, 12, 14, 12)
+	s.shadow_color = Color(0, 0, 0, 0.45)
+	s.shadow_size = 8
+	return s
+
+
+## 分节标题：金字，下方一条细金线
+static func heading_box() -> StyleBoxFlat:
+	var s := box(Color(0, 0, 0, 0), Color(0, 0, 0, 0), 0, 0, 2, 4)
+	s.border_color = GOLD_DIM
+	s.border_width_bottom = 1
+	s.content_margin_top = 8
+	return s
+
+
+## 分页标签：选中 = 金底深字；未选 = 透明底
+static func tab_box(active: bool) -> StyleBoxFlat:
+	if active:
+		return box(GOLD, GOLD, 1, 6, 12, 8)
+	return box(Color(0, 0, 0, 0.18), GOLD_DIM.darkened(0.2), 1, 6, 12, 8)
+
+
+static func build(font_scale: float, colorblind: bool) -> Theme:
+	var t := Theme.new()
+	t.default_font = load("res://fonts/wenkai.ttf")
+	t.default_font_size = int(round(22.0 * font_scale))
+	var text := Color.WHITE if colorblind else TEXT
+	# 按钮
+	var normal := box(WOOD, GOLD_DIM)
+	var hover := box(WOOD_HI, GOLD)
+	var pressed := box(GOLD.darkened(0.45), GOLD)
+	var disabled := box(Color(0.12, 0.10, 0.085, 0.9), Color(0.3, 0.26, 0.2))
+	for cls in ["Button", "OptionButton", "MenuButton"]:
+		t.set_stylebox("normal", cls, normal)
+		t.set_stylebox("hover", cls, hover)
+		t.set_stylebox("pressed", cls, pressed)
+		t.set_stylebox("hover_pressed", cls, pressed)
+		t.set_stylebox("disabled", cls, disabled)
+		t.set_stylebox("focus", cls, StyleBoxEmpty.new())
+		t.set_color("font_color", cls, text)
+		t.set_color("font_hover_color", cls, TEXT_HI)
+		t.set_color("font_pressed_color", cls, TEXT_HI)
+		t.set_color("font_hover_pressed_color", cls, TEXT_HI)
+		t.set_color("font_focus_color", cls, text)
+		t.set_color("font_disabled_color", cls, OFF)
+	# 勾选
+	for cls in ["CheckBox", "CheckButton"]:
+		t.set_stylebox("normal", cls, box(Color(0, 0, 0, 0), Color(0, 0, 0, 0), 0, 6, 6, 8))
+		t.set_stylebox("hover", cls, box(Color(1, 1, 1, 0.04), Color(0, 0, 0, 0), 0, 6, 6, 8))
+		t.set_stylebox("pressed", cls, box(Color(0, 0, 0, 0), Color(0, 0, 0, 0), 0, 6, 6, 8))
+		t.set_stylebox("focus", cls, StyleBoxEmpty.new())
+		t.set_color("font_color", cls, text)
+		t.set_color("font_hover_color", cls, TEXT_HI)
+		t.set_color("font_pressed_color", cls, GOLD)
+	# 输入
+	var field := box(Color(0.045, 0.037, 0.03, 0.92), GOLD_DIM, 1, 6, 12, 8)
+	var field_focus := box(Color(0.045, 0.037, 0.03, 0.95), GOLD, 1, 6, 12, 8)
+	for cls in ["LineEdit", "TextEdit", "SpinBox"]:
+		t.set_stylebox("normal", cls, field)
+		t.set_stylebox("focus", cls, field_focus)
+		t.set_stylebox("read_only", cls, box(Color(0.06, 0.05, 0.04, 0.8), Color(0.3, 0.26, 0.2), 1, 6, 12, 8))
+		t.set_color("font_color", cls, text)
+		t.set_color("font_placeholder_color", cls, DIM.darkened(0.2))
+		t.set_color("caret_color", cls, GOLD)
+		t.set_color("selection_color", cls, Color(GOLD, 0.35))
+	# 文字
+	t.set_color("font_color", "Label", text)
+	t.set_color("font_color", "RichTextLabel", text)
+	t.set_color("default_color", "RichTextLabel", text)
+	# 容器与面板
+	t.set_stylebox("panel", "PanelContainer", box(PANEL_SOFT, GOLD_DIM, 1, 10, 12, 10))
+	t.set_constant("separation", "VBoxContainer", GAP_M)
+	t.set_constant("separation", "HBoxContainer", GAP_S + 2)
+	t.set_constant("h_separation", "GridContainer", GAP_S + 2)
+	t.set_constant("v_separation", "GridContainer", GAP_S + 2)
+	# 下拉菜单
+	var pm := box(INK, GOLD_DIM, 1, 8, 8, 8)
+	t.set_stylebox("panel", "PopupMenu", pm)
+	t.set_stylebox("hover", "PopupMenu", box(WOOD_HI, Color(0, 0, 0, 0), 0, 4, 8, 6))
+	t.set_color("font_color", "PopupMenu", text)
+	t.set_color("font_hover_color", "PopupMenu", GOLD)
+	t.set_color("font_disabled_color", "PopupMenu", OFF)
+	t.set_constant("v_separation", "PopupMenu", 14)
+	# 弹窗
+	var win := box(PANEL, GOLD, 2, 12, 16, 14)
+	t.set_stylebox("embedded_border", "Window", win)
+	t.set_stylebox("embedded_unfocused_border", "Window", win)
+	t.set_stylebox("panel", "AcceptDialog", box(PANEL, Color(0, 0, 0, 0), 0, 0, 16, 14))
+	t.set_color("title_color", "Window", GOLD)
+	t.set_font_size("title_font_size", "Window", int(round(22.0 * font_scale)))
+	# 滚动条：细金条
+	var track := box(Color(0, 0, 0, 0.25), Color(0, 0, 0, 0), 0, 3, 3, 3)
+	var grab := box(GOLD_DIM, Color(0, 0, 0, 0), 0, 3, 3, 3)
+	var grab_hi := box(GOLD, Color(0, 0, 0, 0), 0, 3, 3, 3)
+	for cls in ["VScrollBar", "HScrollBar"]:
+		t.set_stylebox("scroll", cls, track)
+		t.set_stylebox("grabber", cls, grab)
+		t.set_stylebox("grabber_highlight", cls, grab_hi)
+		t.set_stylebox("grabber_pressed", cls, grab_hi)
+	# 进度条
+	t.set_stylebox("background", "ProgressBar", box(Color(0, 0, 0, 0.35), GOLD_DIM, 1, 4, 0, 0))
+	t.set_stylebox("fill", "ProgressBar", box(JADE, Color(0, 0, 0, 0), 0, 4, 0, 0))
+	t.set_color("font_color", "ProgressBar", text)
+	# 分隔线
+	var sep := StyleBoxLine.new()
+	sep.color = GOLD_DIM
+	sep.thickness = 1
+	t.set_stylebox("separator", "HSeparator", sep)
+	return t
