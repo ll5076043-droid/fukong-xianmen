@@ -4,28 +4,83 @@ extends Node3D
 ## 昼夜跟宗门时辰走（S.t，0.30 = 宗门开局午后；小时 = (6 + t*24) % 24），参考页的 8 个关键帧按一天中的比例插值。
 ## 只做表现，不改任何游戏数值、存档或随机数。
 
-const SKY_SHADER := """
-shader_type sky;
-render_mode use_debanding;
-uniform vec3 top_color : source_color = vec3(0.35, 0.64, 0.88);
-uniform vec3 hor_color : source_color = vec3(0.81, 0.90, 0.96);
-uniform vec3 sun_color : source_color = vec3(1.0, 0.95, 0.85);
-uniform vec3 sun_dir = vec3(0.3, 0.6, 0.45);
-uniform float night = 0.0;
-float h21(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
-void sky() {
-	float y = EYEDIR.y;
-	vec3 c = mix(hor_color, top_color, smoothstep(0.0, 0.55, max(y, 0.0)));
-	if (y < 0.0) { c = hor_color * mix(1.0, 0.82, clamp(-y * 3.0, 0.0, 1.0)); }
-	float d = max(dot(EYEDIR, normalize(sun_dir)), 0.0);
-	c += sun_color * (pow(d, 700.0) * 3.0 + pow(d, 10.0) * 0.22) * (1.0 - night * 0.75);
-	if (night > 0.02 && y > 0.05) {
-		vec2 g = floor(EYEDIR.xz / (y + 0.25) * 140.0);
-		c += vec3(step(0.9965, h21(g))) * night * 0.9;
-	}
-	COLOR = c;
+## R0（v41）：天空换成 Poly Haven 实拍 HDR（CC0，qwantani 一整天同一地点 + kloofendal 阴天），
+## 两张按时辰交叉淡入，阴雨再混入阴天图；环境光与反射都取自天空。
+const SKY_FUNCS := """
+uniform sampler2D tex_a : filter_linear, repeat_enable;
+uniform sampler2D tex_b : filter_linear, repeat_enable;
+uniform sampler2D tex_c : filter_linear, repeat_enable;
+uniform float k = 0.0;
+uniform float wx = 0.0;
+uniform float exp_a = 1.0;
+uniform float exp_b = 1.0;
+uniform float exp_c = 1.0;
+uniform float rot_a = 0.0;
+uniform float rot_b = 0.0;
+uniform float hdr_cap = 48.0;
+vec3 pano(sampler2D t, vec3 d, float rot) {
+	float th = atan(d.x, -d.z) - rot;
+	vec2 uv = vec2(fract(0.5 + th / 6.2831853), acos(clamp(d.y, -1.0, 1.0)) / 3.1415927);
+	return textureLod(t, uv, 0.0).rgb;
+}
+vec3 sky_at(vec3 d) {
+	vec3 c = mix(pano(tex_a, d, rot_a) * exp_a, pano(tex_b, d, rot_b) * exp_b, k);
+	if (wx > 0.001) { c = mix(c, pano(tex_c, d, rot_b) * exp_c, wx); }
+	return min(c, vec3(hdr_cap));
 }
 """
+const SKY_SHADER := "shader_type sky;\nrender_mode use_debanding;\n" + SKY_FUNCS + "void sky() { COLOR = sky_at(EYEDIR); }\n"
+## 截图用（软件 Vulkan 跑不了天空的计算着色器）：一个大球面画同样的天空
+const DOME_SHADER := "shader_type spatial;\nrender_mode unshaded, cull_front, depth_draw_never, fog_disabled;\n" + SKY_FUNCS + "varying vec3 dir;\nvoid vertex() { dir = normalize(VERTEX); }\nvoid fragment() { ALBEDO = sky_at(normalize(dir)); }\n"
+
+## HDR 关键帧：f=一天中的比例；el/th=太阳（月亮）仰角与水平方位（度，th 按 atan(x,-z)）；ex=曝光倍数；src_th=图里太阳所在方位
+const HDRI := {
+	"night": {"file": "qwantani_night_puresky_2k.hdr", "ex": 0.05, "src_th": 101.6},
+	"dawn": {"file": "qwantani_dawn_puresky_2k.hdr", "ex": 0.55, "src_th": 34.8},
+	"noon": {"file": "qwantani_noon_puresky_2k.hdr", "ex": 0.85, "src_th": 36.2},
+	"late": {"file": "qwantani_late_afternoon_puresky_2k.hdr", "ex": 0.9, "src_th": 36.2},
+	"sunset": {"file": "qwantani_sunset_puresky_2k.hdr", "ex": 0.42, "src_th": 36.2},
+	"overcast": {"file": "kloofendal_overcast_puresky_2k.hdr", "ex": 0.75, "src_th": 35.5}}
+const SKY_KEYS := [
+	{"f": 0.00, "id": "night", "el": 55.0, "th": 150.0},
+	{"f": 0.20, "id": "night", "el": 55.0, "th": 150.0},
+	{"f": 0.255, "id": "dawn", "el": 9.5, "th": 100.0},
+	{"f": 0.34, "id": "noon", "el": 49.6, "th": 130.0},
+	{"f": 0.60, "id": "noon", "el": 49.6, "th": 150.0},
+	{"f": 0.69, "id": "late", "el": 19.3, "th": 175.0},
+	{"f": 0.755, "id": "sunset", "el": 6.0, "th": 195.0},
+	{"f": 0.82, "id": "night", "el": 55.0, "th": 150.0},
+	{"f": 1.00, "id": "night", "el": 55.0, "th": 150.0}]
+const WX_OVERCAST := {"clear": 0.0, "mist": 0.45, "rain": 0.85, "snow": 0.6, "storm": 1.0}
+static var _hdr_cache: Dictionary = {}
+
+
+static func hdri_tex(id: String) -> Texture2D:
+	if not _hdr_cache.has(id):
+		_hdr_cache[id] = load("res://art/hdri/" + str(HDRI[id]["file"]))
+	return _hdr_cache[id]
+
+
+## 太阳方向（单位向量，指向太阳）：th 按 atan(x,-z)
+static func dir_of(el_deg: float, th_deg: float) -> Vector3:
+	var el := deg_to_rad(el_deg)
+	var th := deg_to_rad(th_deg)
+	return Vector3(sin(th) * cos(el), sin(el), -cos(th) * cos(el))
+
+
+## 时辰 → 两张 HDR、混合比例、太阳仰角方位（纯函数，便于测试）
+static func sky_sample(f: float) -> Dictionary:
+	f = fposmod(f, 1.0)
+	var i := 0
+	while i < SKY_KEYS.size() - 2 and f > float(SKY_KEYS[i + 1]["f"]):
+		i += 1
+	var a: Dictionary = SKY_KEYS[i]
+	var b: Dictionary = SKY_KEYS[i + 1]
+	var k := clampf((f - float(a["f"])) / maxf(0.0001, float(b["f"]) - float(a["f"])), 0.0, 1.0)
+	k = k * k * (3.0 - 2.0 * k)
+	return {"a": a["id"], "b": b["id"], "k": k, "th_a": float(a["th"]), "th_b": float(b["th"]),
+		"el": lerpf(float(a["el"]), float(b["el"]), k), "th": lerpf(float(a["th"]), float(b["th"]), k)}
+
 
 const SEA_SHADER := """
 shader_type spatial;
@@ -86,6 +141,11 @@ var env: Environment
 var sun: DirectionalLight3D
 var sea: MeshInstance3D
 var _sky_mat: ShaderMaterial
+var use_dome := false
+var _dome: MeshInstance3D
+var _sky_ids := ["", ""]
+var _last_k := -1.0
+var _last_wx := -1.0
 var _sea_mat: ShaderMaterial
 var _quality := ""
 var _t_acc := 0.0
@@ -112,50 +172,83 @@ static func create(parent: Node, prof: String, sea_height: float, shadow_distanc
 func _ready() -> void:
 	var args := OS.get_cmdline_args() + OS.get_cmdline_user_args()
 	# 测试脚本、录屏、无头运行都不做自动降档（软件渲染帧率不代表真机）
-	if "--script" in args or "--no-auto-quality" in args or Engine.get_write_movie_path() != "" or DisplayServer.get_name() == "headless":
+	if "--script" in args or "-s" in args or "--no-auto-quality" in args or Engine.get_write_movie_path() != "" or DisplayServer.get_name() == "headless":
 		auto_quality = false
 	# 截图工具用：固定时辰（设备上不会设这个环境变量）
 	var fx := OS.get_environment("FUKONG_DAYFRAC")
 	if fx != "":
 		fixed_day_frac = float(fx)
 	env = Environment.new()
-	env.background_mode = Environment.BG_SKY
-	var sky := Sky.new()
 	_sky_mat = ShaderMaterial.new()
 	var sh := Shader.new()
 	sh.code = SKY_SHADER
 	_sky_mat.shader = sh
-	sky.sky_material = _sky_mat
-	sky.radiance_size = Sky.RADIANCE_SIZE_32
-	sky.process_mode = Sky.PROCESS_MODE_INCREMENTAL
-	env.sky = sky
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
-	env.tonemap_mode = Environment.TONE_MAPPER_ACES
-	env.tonemap_exposure = 0.92
+	_sky_mat.set_shader_parameter("tex_c", hdri_tex("overcast"))
+	_sky_mat.set_shader_parameter("exp_c", float(HDRI["overcast"]["ex"]))
+	use_dome = OS.get_environment("FUKONG_SKY_DOME") == "1"
+	if use_dome:
+		# 软件 Vulkan 截图：天空画在球面上，环境光用颜色近似
+		env.background_mode = Environment.BG_COLOR
+		env.background_color = Color(0.5, 0.6, 0.75)
+		env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+		env.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
+		_dome = MeshInstance3D.new()
+		_dome.name = "SkyDome"
+		var sm := SphereMesh.new()
+		sm.radius = 1800.0
+		sm.height = 3600.0
+		sm.radial_segments = 64
+		sm.rings = 32
+		_dome.mesh = sm
+		var dm := ShaderMaterial.new()
+		var dsh := Shader.new()
+		dsh.code = DOME_SHADER
+		dm.shader = dsh
+		dm.render_priority = -100
+		_dome.material_override = dm
+		_dome.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_dome.extra_cull_margin = 4000.0
+		add_child(_dome)
+		_sky_mat = dm
+		_sky_mat.set_shader_parameter("tex_c", hdri_tex("overcast"))
+		_sky_mat.set_shader_parameter("exp_c", float(HDRI["overcast"]["ex"]))
+	else:
+		env.background_mode = Environment.BG_SKY
+		var sky := Sky.new()
+		sky.sky_material = _sky_mat
+		sky.radiance_size = Sky.RADIANCE_SIZE_128
+		sky.process_mode = Sky.PROCESS_MODE_INCREMENTAL
+		env.sky = sky
+		env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+		env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
+	env.tonemap_mode = Environment.TONE_MAPPER_AGX
+	env.tonemap_exposure = 1.0
 	env.fog_enabled = true
 	env.fog_mode = Environment.FOG_MODE_DEPTH
 	env.fog_depth_begin = 170.0 if profile == "sect" else 420.0
-	env.fog_depth_end = 700.0 if profile == "sect" else 1300.0
+	env.fog_depth_end = 900.0 if profile == "sect" else 1500.0
 	env.fog_density = 1.0
 	env.fog_sky_affect = 0.0
-	env.glow_intensity = 0.45
-	env.glow_bloom = 0.08
-	env.glow_hdr_threshold = 0.92
-	if profile == "map":
-		env.adjustment_enabled = true
-		env.adjustment_saturation = 1.15
-		env.adjustment_contrast = 1.05
+	env.fog_aerial_perspective = 0.6
+	env.glow_enabled = true
+	env.glow_intensity = 0.55
+	env.glow_bloom = 0.04
+	env.glow_hdr_threshold = 1.1
+	env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SOFTLIGHT
+	env.adjustment_enabled = true
+	env.adjustment_saturation = 1.12 if profile == "map" else 1.06
+	env.adjustment_contrast = 1.05
 	var we := WorldEnvironment.new()
 	we.environment = env
 	add_child(we)
 	sun = DirectionalLight3D.new()
 	sun.name = "Sun"
 	sun.shadow_enabled = true
-	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
+	sun.directional_shadow_blend_splits = true
 	sun.directional_shadow_max_distance = shadow_dist
-	sun.shadow_bias = 0.04
-	sun.shadow_normal_bias = 1.2
+	sun.shadow_bias = 0.03
+	sun.shadow_normal_bias = 1.0
 	add_child(sun)
 	sea = MeshInstance3D.new()
 	sea.name = "CloudSea"
@@ -258,29 +351,48 @@ static func sample(f: float, wx := "clear") -> Dictionary:
 
 func update_daynight(f: float) -> void:
 	var s := sample(f, weather())
-	_sky_mat.set_shader_parameter("top_color", s["top"])
-	_sky_mat.set_shader_parameter("hor_color", s["hor"])
-	_sky_mat.set_shader_parameter("sun_color", s["sun"])
-	_sky_mat.set_shader_parameter("sun_dir", s["sun_dir"])
-	_sky_mat.set_shader_parameter("night", s["night"])
+	var k := sky_sample(f)
+	var wx := float(WX_OVERCAST.get(weather(), 0.0))
+	# 天空：只在换图时换贴图；曝光/混合每帧平滑
+	if _sky_ids[0] != k["a"]:
+		_sky_ids[0] = k["a"]
+		_sky_mat.set_shader_parameter("tex_a", hdri_tex(k["a"]))
+		_sky_mat.set_shader_parameter("exp_a", float(HDRI[k["a"]]["ex"]))
+	if _sky_ids[1] != k["b"]:
+		_sky_ids[1] = k["b"]
+		_sky_mat.set_shader_parameter("tex_b", hdri_tex(k["b"]))
+		_sky_mat.set_shader_parameter("exp_b", float(HDRI[k["b"]]["ex"]))
+	# 每张图转到自己的太阳方位上
+	_sky_mat.set_shader_parameter("rot_a", deg_to_rad(float(k["th_a"]) - float(HDRI[k["a"]]["src_th"])))
+	_sky_mat.set_shader_parameter("rot_b", deg_to_rad(float(k["th_b"]) - float(HDRI[k["b"]]["src_th"])))
+	# 天空参数变化够大才推（每次推都会让天空环境光重新计算）
+	if absf(float(k["k"]) - _last_k) > 0.004 or absf(wx - _last_wx) > 0.004 or k["k"] == 0.0 or k["k"] == 1.0:
+		_last_k = float(k["k"])
+		_last_wx = wx
+		_sky_mat.set_shader_parameter("k", k["k"])
+		_sky_mat.set_shader_parameter("wx", wx)
 	_sea_mat.set_shader_parameter("col_a", s["sea_a"])
 	_sea_mat.set_shader_parameter("col_b", s["sea_b"])
-	env.ambient_light_color = (s["hor"] as Color).lerp(Color.WHITE, 0.4)
-	env.ambient_light_energy = s["amb"] * (0.42 if profile == "sect" else 0.30)
-	sun.light_energy = s["sun_energy"] * (1.0 if profile == "sect" else 1.15)
+	var night := float(s["night"])
+	if use_dome:
+		env.ambient_light_color = (s["hor"] as Color).lerp(Color.WHITE, 0.4)
+		env.ambient_light_energy = s["amb"] * 0.32
+	else:
+		env.ambient_light_sky_contribution = 1.0
+		env.ambient_light_energy = lerpf(1.0, 2.2, night) * (1.0 - wx * 0.15)
+	# 阳光：白天 3 左右（HDR），傍晚变暖，夜里月光冷而弱；阴雨压暗
+	var el := float(k["el"])
+	var sun_e := clampf(sin(deg_to_rad(el)) * 3.2, 0.8, 2.3) * (1.0 - wx * 0.7)
+	sun.light_energy = lerpf(sun_e, 0.32, night) * (1.0 if profile == "sect" else 1.1)
+	var warm := clampf((25.0 - el) / 20.0, 0.0, 1.0)
+	sun.light_color = Color(0.62, 0.71, 1.0).lerp(Color(1.0, 0.97, 0.92).lerp(Color(1.0, 0.72, 0.48), warm), 1.0 - night)
 	env.fog_light_color = s["hor"]
 	_sea_mat.set_shader_parameter("hor", s["hor"])
-	sun.light_color = Color(0.62, 0.71, 1.0) if s["is_night"] else s["sun"]
-	# 夜里用月光方向（偏高），保证阴影不贴地
-	var d: Vector3 = s["sun_dir"]
-	if s["is_night"]:
-		d = Vector3(-d.x * 0.6, maxf(-d.y, 0.7), 0.5).normalized()
-	else:
-		d = Vector3(d.x, maxf(d.y, 0.6), d.z).normalized()
+	var d := dir_of(maxf(el, 12.0), float(k["th"]))
 	_sea_mat.set_shader_parameter("light_dir", d)
 	_sea_mat.set_shader_parameter("light_col", Color(0.75, 0.82, 1.0) if s["is_night"] else s["sun"])
-	_sea_mat.set_shader_parameter("glint", (0.35 if s["is_night"] else 0.55) * (1.0 - float(WX_DIM.get(weather(), 0.0))))
-	night_amt = float(s["night"])
+	_sea_mat.set_shader_parameter("glint", (0.35 if s["is_night"] else 0.55) * (1.0 - wx))
+	night_amt = night
 	sun.look_at_from_position(d * 150.0, Vector3.ZERO, Vector3.UP if absf(d.y) < 0.99 else Vector3.FORWARD)
 
 
@@ -292,7 +404,7 @@ func apply_quality(q: String) -> void:
 	var vp := get_viewport()
 	sun.shadow_enabled = q != "low"
 	sun.shadow_blur = 1.0 if q == "medium" else 1.6
-	env.glow_enabled = q == "high"
+	env.glow_enabled = q != "low"
 	DetailMat.set_quality(q)
 	_sea_mat.set_shader_parameter("octaves", 1 if q == "low" else (2 if q == "medium" else 3))
 	RenderingServer.directional_soft_shadow_filter_set_quality(
@@ -300,8 +412,8 @@ func apply_quality(q: String) -> void:
 	if vp != null:
 		vp.msaa_3d = Viewport.MSAA_DISABLED if q == "low" else (Viewport.MSAA_2X if q == "medium" else Viewport.MSAA_4X)
 		# v31：手机屏原生分辨率很高，3D 不必按原生渲染；UI 仍是原生清晰度
-		vp.scaling_3d_scale = 0.6 if q == "low" else (0.8 if q == "medium" else 1.0)
-		vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR if q != "medium" else Viewport.SCALING_3D_MODE_FSR
+		vp.scaling_3d_scale = 0.75 if q == "low" else 1.0
+		vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR
 	Engine.max_fps = AppSettings.fps_cap()
 
 
@@ -311,7 +423,7 @@ func current_quality() -> String:
 
 ## 帧率自动降档的判定（纯函数）：平均帧率低于 28 且不是最低档就降一档
 static func downgrade_target(cur: String, avg_fps: float) -> String:
-	if avg_fps >= 28.0:
+	if avg_fps >= 24.0:
 		return ""
 	if cur == "high":
 		return "medium"
@@ -338,16 +450,21 @@ func weather_tick(dt: float) -> void:
 
 
 func _process(delta: float) -> void:
+	if _dome != null:
+		var cam := get_viewport().get_camera_3d()
+		if cam != null:
+			_dome.global_position = cam.global_position
 	_clock += delta
 	_sea_mat.set_shader_parameter("t", _clock)
 	_wx_acc += delta
 	if _wx_acc >= 0.25:
 		weather_tick(_wx_acc)
 		_wx_acc = 0.0
+	# R0：光照每帧平滑更新（原来每秒跳一次，阴影一顿一顿）
+	update_daynight(day_frac())
 	_t_acc += delta
 	if _t_acc >= 1.0:
 		_t_acc = 0.0
-		update_daynight(day_frac())
 		var q := AppSettings.get_s("quality")
 		if q != _quality:
 			apply_quality(q)

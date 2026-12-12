@@ -15,7 +15,7 @@ func _init() -> void:
 	# ---- 1. 默认值 ----
 	AppSettings.load_settings()
 	check(absf(AppSettings.get_f("volume") - 0.8) < 0.001, "default volume 0.8")
-	check(AppSettings.get_s("quality") == "medium", "default quality medium")
+	check(AppSettings.get_s("quality") == "high", "default quality high")
 	check(AppSettings.get_b("vibrate"), "default vibrate on")
 	check(absf(AppSettings.get_f("font_scale") - 1.0) < 0.001, "default font 1.0")
 	check(not AppSettings.get_b("colorblind"), "default colorblind off")
@@ -28,15 +28,15 @@ func _init() -> void:
 	AppSettings.setv("colorblind", true)
 	AppSettings.setv("volume", 5.0)        # 越界 → 1.0
 	AppSettings.setv("font_scale", 99.0)   # 越界 → 1.3
-	AppSettings.setv("quality", "bogus")   # 非法值 → medium
+	AppSettings.setv("quality", "bogus")   # 非法值 → high
 	check(absf(AppSettings.get_f("volume") - 1.0) < 0.001, "volume clamped to 1.0")
 	check(absf(AppSettings.get_f("font_scale") - 1.3) < 0.001, "font clamped to 1.3")
-	check(AppSettings.get_s("quality") == "medium", "quality fallback medium")
-	check(AppSettings.get_s("quality") != "high", "bogus quality did not stick")
+	check(AppSettings.get_s("quality") == "high", "quality fallback high")
+	check(AppSettings.get_s("quality") != "bogus", "bogus quality did not stick")
 
 	# ---- 3. 落盘重读 ----
 	AppSettings.setv("volume", 0.35)
-	AppSettings.setv("quality", "high")
+	AppSettings.setv("quality", "low")
 	AppSettings.setv("font_scale", 1.2)
 	AppSettings.setv("vibrate", false)
 	AppSettings.setv("colorblind", true)
@@ -44,7 +44,7 @@ func _init() -> void:
 	AppSettings._loaded = false
 	AppSettings.load_settings()
 	check(absf(AppSettings.get_f("volume") - 0.35) < 0.001, "volume persisted")
-	check(AppSettings.get_s("quality") == "high", "quality persisted")
+	check(AppSettings.get_s("quality") == "low", "quality persisted")
 	check(absf(AppSettings.get_f("font_scale") - 1.2) < 0.001, "font persisted")
 	check(not AppSettings.get_b("vibrate"), "vibrate persisted")
 	check(AppSettings.get_b("colorblind"), "colorblind persisted")

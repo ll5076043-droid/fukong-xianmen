@@ -7,6 +7,7 @@ var label: Label
 var _acc := 0.0
 var _worst := 0.0
 var _frames := 0
+var _hitch := 0
 
 
 func _ready() -> void:
@@ -30,6 +31,8 @@ func _process(delta: float) -> void:
 	_acc += delta
 	_frames += 1
 	_worst = maxf(_worst, delta)
+	if delta > 0.034:
+		_hitch += 1
 	if _acc < 2.0:
 		return
 	var vp := get_viewport()
@@ -43,9 +46,10 @@ func _process(delta: float) -> void:
 	label.position = Vector2(sz.x - 250.0, sz.y * 0.42)
 	label.size = Vector2(240, 0)
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	label.text = "%d 帧/秒 · 最慢 %.0f ms\n脚本 %.1f ms\n绘制 %d + 阴影 %d\n三角形 %d 千 · 3D %.2f · 重建 %d" % [
-		roundi(_frames / _acc), _worst * 1000.0, Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0,
+	label.text = "%d 帧/秒 · 最慢 %.0f ms · 卡顿 %d\n脚本 %.1f ms\n绘制 %d + 阴影 %d\n三角形 %d 千 · 3D %.2f · 重建 %d" % [
+		roundi(_frames / _acc), _worst * 1000.0, _hitch, Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0,
 		draws, shadow, prims / 1000, vp.scaling_3d_scale, rb]
 	_acc = 0.0
 	_frames = 0
 	_worst = 0.0
+	_hitch = 0

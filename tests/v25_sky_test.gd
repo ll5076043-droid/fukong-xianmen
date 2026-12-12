@@ -51,14 +51,14 @@ func _init() -> void:
 	await process_frame
 	ok("auto_quality_off_in_tests", not sl.auto_quality)
 	ok("sky_background", sl.env.background_mode == Environment.BG_SKY and sl.env.sky != null)
-	ok("aces_tonemap", sl.env.tonemap_mode == Environment.TONE_MAPPER_ACES)
+	ok("agx_tonemap", sl.env.tonemap_mode == Environment.TONE_MAPPER_AGX)
 	ok("cloud_sea_exists", sl.sea != null and sl.sea.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
 	for q in ["low", "medium", "high"]:
 		sl.apply_quality(q)
 		ok("quality_%s_shadow" % q, sl.sun.shadow_enabled == (q != "low"))
-		ok("quality_%s_glow" % q, sl.env.glow_enabled == (q == "high"))
+		ok("quality_%s_glow" % q, sl.env.glow_enabled == (q != "low"))
 		ok("quality_%s_msaa" % q, root.msaa_3d == [Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X][["low", "medium", "high"].find(q)])
-	ok("default_quality_medium", AppSettings.defaults()["quality"] == "medium")
+	ok("default_quality_high", AppSettings.defaults()["quality"] == "high")
 	sl.apply_quality("medium")
 	sl.fixed_day_frac = 0.0
 	sl.update_daynight(0.0)

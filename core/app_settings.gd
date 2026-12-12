@@ -12,7 +12,7 @@ static var _loaded := false
 
 
 static func defaults() -> Dictionary:
-	return {"volume": 0.8, "quality": "medium", "vibrate": true, "font_scale": 1.0, "colorblind": false, "muted": false, "fps": 60, "perf_hud": false}
+	return {"volume": 0.8, "quality": "high", "vibrate": true, "font_scale": 1.0, "colorblind": false, "muted": false, "fps": 60, "perf_hud": false}
 
 
 static func load_settings() -> void:
@@ -26,7 +26,7 @@ static func load_settings() -> void:
 	_loaded = true
 	# 统一钳制（损坏/越界值全部兜底）
 	_d["volume"] = clampf(float(_d.get("volume", 0.8)), 0.0, 1.0)
-	_d["quality"] = str(_d.get("quality", "medium")) if str(_d.get("quality", "")) in QUALITIES else "medium"
+	_d["quality"] = str(_d.get("quality", "high")) if str(_d.get("quality", "")) in QUALITIES else "high"
 	_d["vibrate"] = bool(_d.get("vibrate", true))
 	_d["font_scale"] = clampf(float(_d.get("font_scale", 1.0)), 0.85, 1.3)
 	_d["colorblind"] = bool(_d.get("colorblind", false))
@@ -56,7 +56,7 @@ static func setv(k: String, v: Variant) -> void:
 		"font_scale":
 			v = clampf(float(v), 0.85, 1.3)
 		"quality":
-			v = str(v) if str(v) in QUALITIES else "medium"
+			v = str(v) if str(v) in QUALITIES else "high"
 		"vibrate", "colorblind", "muted", "perf_hud":
 			v = bool(v)
 		"fps":
