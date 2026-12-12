@@ -197,6 +197,7 @@ func _sync_buildings(all:bool) -> void:
 			_free_bld(id)
 			_points.erase(id)
 	_live.set_meta("building_count",runtime.state["buildings"].size())
+	_build_path_mask()
 func _free_bld(id:int) -> void:
 	for n in [_bld_nodes[id][0],_bld_nodes[id][1]]:
 		if is_instance_valid(n):
@@ -606,3 +607,74 @@ func _pop_in(n: Node3D, existed: bool) -> void:
 		var sxz := 1.0 + sin(w * PI) * 0.1 * (1.0 - w * 0.5)
 		var grow := lerpf(0.3, 1.0, e)
 		n.transform = Transform3D(rot.scaled(Vector3(sc.x * sxz * grow, sc.y * sy * grow, sc.z * sxz * grow)), base.origin + Vector3.UP * drop), 0.0, 1.0, 0.7)
+
+
+# ---------------------------------------------------------------- R2 土路 ----
+const PATH_RECT := Vector4(-160.0, -160.0, 320.0, 320.0)
+const PATH_RES := 256
+var path_mask_tex: ImageTexture
+var _path_img: Image
+
+
+func _stamp(img: Image, wx: float, wz: float, r: float, v: float) -> void:
+	var k := PATH_RES / PATH_RECT.z
+	var cx := (wx - PATH_RECT.x) * k
+	var cz := (wz - PATH_RECT.y) * k
+	var rp := r * k
+	for y in range(maxi(0, int(cz - rp - 1)), mini(PATH_RES, int(cz + rp + 2))):
+		for x in range(maxi(0, int(cx - rp - 1)), mini(PATH_RES, int(cx + rp + 2))):
+			var d := Vector2(x + 0.5 - cx, y + 0.5 - cz).length() / maxf(rp, 0.001)
+			if d < 1.0:
+				var a := v * (1.0 - smoothstep(0.55, 1.0, d))
+				var old := img.get_pixel(x, y).r
+				if a > old:
+					img.set_pixel(x, y, Color(a, a, a))
+
+
+## 建筑四周一圈土地 + 每座建筑到大殿的小路
+func _build_path_mask() -> void:
+	if _path_img == null:
+		_path_img = Image.create(PATH_RES, PATH_RES, false, Image.FORMAT_L8)
+	_path_img.fill(Color(0, 0, 0))
+	var hall_c := Vector3.INF
+	var centers: Array = []
+	for b in runtime.state["buildings"]:
+		var s := float(runtime.sim.B[b["type"]]["s"])
+		var c := Vector3((float(b["x"]) + (s - 1.0) * 0.5) * 2.0, 0.0, (float(b["z"]) + (s - 1.0) * 0.5) * 2.0)
+		if b["type"] == "hall":
+			hall_c = c
+		centers.append([c, s])
+		# 占地一圈：几个圆盖住方形
+		for ox in [-0.5, 0.5]:
+			for oz in [-0.5, 0.5]:
+				_stamp(_path_img, c.x + ox * s * 1.2, c.z + oz * s * 1.2, s * 0.95, 0.95)
+	if hall_c != Vector3.INF:
+		for e in centers:
+			var c: Vector3 = e[0]
+			if c == hall_c:
+				continue
+			var d := hall_c.distance_to(c)
+			if d > 36.0:
+				continue
+			var steps := int(d / 0.8) + 1
+			for i in steps + 1:
+				var t := float(i) / float(steps)
+				var p := c.lerp(hall_c, t)
+				# 微微弯一点
+				var side := Vector3(-(hall_c.z - c.z), 0, hall_c.x - c.x).normalized() * sin(t * PI) * 1.2
+				_stamp(_path_img, p.x + side.x, p.z + side.z, 0.85, 0.8)
+	if path_mask_tex == null:
+		path_mask_tex = ImageTexture.create_from_image(_path_img)
+	else:
+		path_mask_tex.update(_path_img)
+	DetailMat.set_path_mask(path_mask_tex, PATH_RECT)
+
+
+func path_at(x: float, z: float) -> float:
+	if _path_img == null:
+		return 0.0
+	var px := int((x - PATH_RECT.x) / PATH_RECT.z * PATH_RES)
+	var pz := int((z - PATH_RECT.y) / PATH_RECT.w * PATH_RES)
+	if px < 0 or pz < 0 or px >= PATH_RES or pz >= PATH_RES:
+		return 0.0
+	return _path_img.get_pixel(px, pz).r

@@ -13,6 +13,14 @@ var censer_pos := Vector3.INF
 var vine_count := 0
 var lanterns: MultiMeshInstance3D
 var trees: MultiMeshInstance3D
+var green_trees: MultiMeshInstance3D   # R2：青叶灵木（不进 tree_pos，不飘花）
+var green_pos: Array = []
+var grass: MultiMeshInstance3D         # R2：实拍草丛 / 蕨 / 灌木 / 苔石
+var ferns: MultiMeshInstance3D
+var shrubs: MultiMeshInstance3D
+var rocks: MultiMeshInstance3D
+var flora_counts: Dictionary = {}
+var flora_xf: Dictionary = {}       # 每类实例变换（测试与调试用；无头模式下 MultiMesh 读不回变换）
 var censer: MeshInstance3D
 var vines: MeshInstance3D
 var smoke: CPUParticles3D
@@ -61,7 +69,12 @@ static func censer_mesh() -> ArrayMesh:
 			ArchGen.cyl(Vector3((i - 1) * 0.08, 0.8, 0.02), 0.012, 0.28, Color(0.75, 0.4, 0.25), 4))
 
 
+## R2：樱花树换成自建枝干 + 樱花簇卡片模型（Flora）；旧的球形树冠保留为 tree_mesh_v36 备查
 static func tree_mesh() -> ArrayMesh:
+	return Flora.tree_mesh(Flora.BLOSSOM, 0)
+
+
+static func tree_mesh_v36() -> ArrayMesh:
 	return ArchGen.build("prop_sakura", func():
 		ArchGen.cyl(Vector3.ZERO, 0.16, 1.3, C_BARK, 7, 0.11)
 		ArchGen.set_xf(Transform3D(Basis(Vector3.BACK, 0.55), Vector3(0, 1.2, 0)))
@@ -180,6 +193,12 @@ static func _pmat(tex: Texture2D) -> StandardMaterial3D:
 func _ready() -> void:
 	lanterns = _mmi("Lanterns", lantern_mesh())
 	trees = _mmi("SakuraTrees", tree_mesh())
+	green_trees = _mmi("LingTrees", Flora.tree_mesh(Flora.GREEN, 0))
+	grass = _mmi("GrassClumps", Flora.scan_bundle("grass_medium_01", Flora.GRASS_PARTS, 3.0, 0.4, 3))
+	grass.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	ferns = _mmi("Ferns", Flora.scan_bundle("fern_02", Flora.FERN_PARTS, 2.4, 0.35, 5))
+	shrubs = _mmi("Shrubs", Flora.scan_bundle("shrub_02", Flora.SHRUB_PARTS, 1.15, 0.4, 7))
+	rocks = _mmi("MossRocks", Flora.scan_mesh("rock_moss_set_02", "rock10"))
 	censer = MeshInstance3D.new()
 	censer.name = "Censer"
 	censer.mesh = censer_mesh()
@@ -359,7 +378,8 @@ func rebuild(rims: Array, cens: Array) -> void:
 		tm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, tp[1]).scaled(Vector3.ONE * tp[2]), tp[0]))
 		for k in 3:
 			var a: float = TAU * k / 3.0 + float(tp[1])
-			pts.append(tp[0] + Vector3(cos(a) * 0.7, 2.0, sin(a) * 0.7) * tp[2])
+			pts.append(tp[0] + Vector3(cos(a) * 1.0, 3.0, sin(a) * 1.0) * tp[2])
+	_place_flora(land, occ, cands)
 	censer.visible = censer_pos != Vector3.INF
 	smoke.position = (censer_pos + Vector3.UP * 0.85) if censer.visible else Vector3.ZERO
 	petals.emission_points = pts
@@ -381,6 +401,8 @@ func apply_quality(q: String) -> void:
 	petals.visible = petals.emitting
 	petals.amount = clampi(tree_pos.size() * 5, 8, 48)
 	trees.multimesh.visible_instance_count = mini(4, tree_pos.size()) if low else -1
+	grass.multimesh.visible_instance_count = grass.multimesh.instance_count / 3 if low else -1
+	ferns.visible = not low
 	if vines.mesh != null and vines.mesh.get_surface_count() > 0:
 		(vines.mesh.surface_get_material(0) as ShaderMaterial).set_shader_parameter("sway", 0.0 if low else 1.0)
 
@@ -389,3 +411,87 @@ func _process(_d: float) -> void:
 	var q := AppSettings.get_s("quality")
 	if q != _q:
 		apply_quality(q)
+
+
+## R2：青叶灵木 + 实拍草丛 / 蕨 / 灌木 / 苔石。确定性；避开建筑、小景、石板路
+func _place_flora(land: Dictionary, occ: Dictionary, cands: Array) -> void:
+	green_pos.clear()
+	var tm := green_trees.multimesh
+	var want := clampi(land.size() / 22, 2, 8)
+	for cd in cands:
+		if green_pos.size() >= want:
+			break
+		var t: Vector2i = cd[0]
+		if tiles.has(t) or hsh(t.x, t.y, 21.0) < 0.5:
+			continue
+		var close := false
+		for q in tiles:
+			if absi(q.x - t.x) <= 1 and absi(q.y - t.y) <= 1:
+				close = true
+				break
+		if close:
+			continue
+		var p := Vector3(t.x * 2.0 + (hsh(t.x, t.y, 22.0) - 0.5) * 0.6, 0, t.y * 2.0 + (hsh(t.x, t.y, 23.0) - 0.5) * 0.6)
+		p.y = sect.ground(p.x, p.z)
+		green_pos.append([p, hsh(t.x, t.y, 24.0) * TAU, 0.8 + hsh(t.x, t.y, 25.0) * 0.4])
+		tiles[t] = 1
+	tm.instance_count = green_pos.size()
+	for i in green_pos.size():
+		var gp: Array = green_pos[i]
+		tm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, gp[1]).scaled(Vector3.ONE * gp[2]), gp[0]))
+	# 草丛 / 蕨 / 灌木 / 石：每块空地按哈希决定放什么
+	var g_x: Array = []
+	var f_x: Array = []
+	var s_x: Array = []
+	var r_x: Array = []
+	for t in land:
+		if occ.has(t):
+			continue
+		var near_b := false
+		for dx in range(-1, 2):
+			for dz in range(-1, 2):
+				if occ.has(Vector2i(t.x + dx, t.y + dz)):
+					near_b = true
+		var edge := false
+		for o in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+			if not land.has(t + o):
+				edge = true
+		var h1 := hsh(t.x, t.y, 31.0)
+		var h2 := hsh(t.x, t.y, 32.0)
+		var base := Vector3(t.x * 2.0, 0, t.y * 2.0)
+		# 草丛：每块地 1~2 丛（靠建筑的少放，石板路上不放）
+		var n_g := 0 if near_b else (2 if h1 > 0.55 else 1)
+		for k in n_g:
+			var p := base + Vector3((hsh(t.x, t.y, 40.0 + k) - 0.5) * 1.7, 0, (hsh(t.x, t.y, 50.0 + k) - 0.5) * 1.7)
+			if sect.has_method("path_at") and sect.path_at(p.x, p.z) > 0.3:
+				continue
+			g_x.append(_on_ground(p, hsh(t.x, t.y, 60.0 + k) * TAU, 0.8 + hsh(t.x, t.y, 70.0 + k) * 0.5))
+		if tiles.has(t):
+			continue
+		if edge and h2 > 0.62:
+			var p2 := base + Vector3((h1 - 0.5) * 1.2, 0, (h2 - 0.5) * 1.2)
+			r_x.append(_on_ground(p2 - Vector3.UP * 0.25, h1 * TAU, 0.9 + h2 * 0.9))
+			tiles[t] = 1
+		elif not near_b and h2 < 0.12:
+			s_x.append(_on_ground(base, h1 * TAU, 0.9 + h2 * 2.0))
+			tiles[t] = 1
+		elif h2 > 0.2 and h2 < 0.32:
+			f_x.append(_on_ground(base + Vector3((h1 - 0.5), 0, (h2 - 0.5)), h1 * TAU, 0.9 + h1 * 0.4))
+	_fill(grass, g_x)
+	_fill(ferns, f_x)
+	_fill(shrubs, s_x)
+	_fill(rocks, r_x)
+	flora_xf = {"grass": g_x, "fern": f_x, "shrub": s_x, "rock": r_x}
+	flora_counts = {"grass": g_x.size(), "fern": f_x.size(), "shrub": s_x.size(), "rock": r_x.size(), "green_tree": green_pos.size()}
+
+
+func _on_ground(p: Vector3, a: float, sc: float) -> Transform3D:
+	p.y += sect.ground(p.x, p.z)
+	return Transform3D(Basis(Vector3.UP, a).scaled(Vector3.ONE * sc), p)
+
+
+func _fill(mi: MultiMeshInstance3D, xs: Array) -> void:
+	var mm := mi.multimesh
+	mm.instance_count = xs.size()
+	for i in xs.size():
+		mm.set_instance_transform(i, xs[i])

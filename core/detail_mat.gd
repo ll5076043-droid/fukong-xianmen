@@ -28,10 +28,24 @@ static func arch() -> ShaderMaterial:
 	return _arch
 
 
+## R2：浮岛改用 PBR 地形材质（core/terrain.gdshader），参数名与旧材质一致（detail_on / bump / snow / wet）
 static func island() -> ShaderMaterial:
 	if _island == null:
-		_island = _make(1, 0.95)
+		var m := ShaderMaterial.new()
+		m.shader = load("res://core/terrain.gdshader")
+		for k in [["grass", "Grass004"], ["ground", "Ground037"], ["rock", "Rock051"], ["dirt", "PavingStones070"]]:
+			m.set_shader_parameter(k[0] + "_a", load("res://art/terrain/%s_diff.jpg" % k[1]))
+			m.set_shader_parameter(k[0] + "_n", load("res://art/terrain/%s_nor.jpg" % k[1]))
+		_apply(m)
+		_island = m
 	return _island
+
+
+## R2：土路遮罩（世界 XZ 灰度图），由宗门场景按建筑位置生成
+static func set_path_mask(tex: Texture2D, rect: Vector4) -> void:
+	var m := island()
+	m.set_shader_parameter("path_mask", tex)
+	m.set_shader_parameter("path_rect", rect)
 
 
 static func _apply(m: ShaderMaterial) -> void:
