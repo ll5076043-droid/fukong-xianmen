@@ -6,7 +6,7 @@ extends RefCounted
 
 const SPECS := {
 	"arena": {"path": "res://models/glb/arena_zhuoyi.glb", "w": 3.9, "yaw": 0.0},
-	"corridor": {"path": "res://models/glb/corridor_shinesuu.glb", "w": 2.3, "yaw": 90.0},
+	"corridor": {"path": "res://models/glb/corridor_shinesuu.glb", "w": 2.1, "yaw": 90.0},
 }
 
 static var _cache: Dictionary = {}

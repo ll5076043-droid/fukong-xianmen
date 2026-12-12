@@ -38,7 +38,7 @@ func run() -> void:
 			var m: ArrayMesh = ArchGen.mesh(k, tier)
 			var a := m.get_aabb()
 			var w := maxf(a.size.x, a.size.z)
-			if m.get_surface_count() < 1 or m.get_surface_count() > 2 or w > 2.0 * s + 0.15 or w < 0.45 * s or a.size.y < 0.3 or a.position.y < -0.06:
+			if m.get_surface_count() < 1 or (m.get_surface_count() > 2 and not GlbKit.has(k)) or w > 2.0 * s + 0.15 or w < 0.45 * s or a.size.y < 0.3 or a.position.y < -0.06:
 				bad.append("%s#%d w=%.2f h=%.2f y0=%.2f surf=%d" % [k, tier, w, a.size.y, a.position.y, m.get_surface_count()])
 		var m0: ArrayMesh = ArchGen.mesh(k, 0)
 		sigs["%d|%.2f|%.2f|%.2f" % [m0.surface_get_array_len(0), m0.get_aabb().size.x, m0.get_aabb().size.y, m0.get_aabb().size.z]] = k

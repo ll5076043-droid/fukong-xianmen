@@ -37,6 +37,7 @@ func run() -> void:
 			if mat is BaseMaterial3D and (mat as BaseMaterial3D).albedo_texture != null:
 				textured = true
 		ok(k + "_textured", textured)
+		ok(k + "_surfaces_le_8", m.get_surface_count() <= 8, str(m.get_surface_count()))
 		ok(k + "_cached", GlbKit.mesh(k) == m)
 	ok("corridor_long_x", GlbKit.mesh("corridor").get_aabb().size.x > GlbKit.mesh("corridor").get_aabb().size.z)
 	ok("hall_procedural", not GlbKit.has("hall") and ArchGen.mesh("hall", 0) != null)

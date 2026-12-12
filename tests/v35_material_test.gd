@@ -46,6 +46,8 @@ func run() -> void:
 	# 网格仍是最多 2 个面（一个细节材质 + 一个发光），不增加绘制
 	var worst := 0
 	for k in ArchGen.KINDS:
+		if GlbKit.has(k):
+			continue  # R2：现成模型按原材料分面，另在 r2_glb_test 限制
 		for t in 3:
 			worst = maxi(worst, ArchGen.mesh(k, t).get_surface_count())
 	ok("surfaces_le_2", worst <= 2, str(worst))
