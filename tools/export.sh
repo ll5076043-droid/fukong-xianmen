@@ -1,6 +1,6 @@
 #!/bin/bash
 # 导出 + release 签名 + 核对（签名信息只从 fukong-app/signing 读，不进本仓库）
-cd "$(dirname "$0")/.."; source ~/.bashrc
+cd "$(dirname "$0")/.."; source ~/.bashrc 2>/dev/null
 export ANDROID_HOME="${ANDROID_HOME:-$HOME/android-sdk}"
 # 签名目录 = $A/signing（不进仓库）；可用环境变量 FUKONG_APP_DIR 覆盖 $A
 A="${FUKONG_APP_DIR:-$HOME/handoff-v6.9.6/浮空仙门-v6.9.6-开发交接包/03-源码/fukong-app}"; BT=$ANDROID_HOME/build-tools/35.0.0
