@@ -19,6 +19,7 @@ var rising := -1
 var rise_t := 0.0
 var _prev_owned: Array = []
 var fx: SectFx
+var vfx: SectVfx
 var raid: BeastRaid
 signal raid_resolved(text: String, good: bool)
 const MODELS := {"hall":"hall_main","field":"spirit_field","wood":"willow_tree","mine":"spirit_stone","dorm":"hall_small","tree":"pine_tree","lamp":"stone_lantern","array":"sword_platform","train":"sword_platform","pond":"lotus","alchemy":"alchemy_furnace","forge":"alchemy_furnace","library":"library_pavilion","shield":"gate_paifang","pillar":"spirit_stone","gate":"gate_paifang","market":"hall_small","beast":"beast_qilin","mystic":"cave_mansion","tele":"sword_platform","resonance":"incense_burner","corridor":"hall_small","crystal":"spirit_stone","shanmen":"gate_paifang","bell":"bell_tower","lingguan":"library_pavilion","arena":"sword_platform","merit":"hall_small","chuangong":"library_pavilion","law":"hall_small","ancestor":"pagoda","cave":"cave_mansion"}
@@ -31,6 +32,12 @@ func _ready() -> void:
 	fx.name="Fx"
 	fx.runtime=runtime
 	add_child(fx)
+	vfx=SectVfx.new()
+	vfx.name="Vfx"
+	vfx.runtime=runtime
+	vfx.sect=self
+	vfx.sky=sky_look
+	add_child(vfx)
 	raid=BeastRaid.new()
 	raid.name="Raid"
 	raid.runtime=runtime
@@ -102,6 +109,7 @@ func refresh_state() -> void:
 		_dis_key=dk
 		_sync_disciples()
 	_signature="%d|%d|%d|%d" % [tk,bk,ok_,dk]
+	if vfx!=null:vfx.observe()
 func _rebuild_terrain() -> void:
 	rebuild_count+=1
 	for n in _terrain_nodes:
@@ -203,6 +211,15 @@ func _sync_orbs(all:bool) -> void:
 			_orb_nodes.erase(uid)
 			_orb_points.erase(uid)
 ## 弟子：每种模型一个 MultiMesh（共 3 个），增减弟子只改实例变换，不再重新合批网格。
+## v33：弟子在宗门里的站位（与 _sync_disciples 同一算法），特效用
+func disciple_pos(d:Dictionary) -> Vector3:
+	var island:int=int(d.get("isl",0))
+	if island<0 or island>=_data["islands"].size() or not runtime.state["owned"][island]:island=0
+	var tl: Array = _isl_tiles.get(island, [])
+	var tt: Vector2i = tl[int(absf(d["seed"]) * 7919.0) % tl.size()] if not tl.is_empty() else Vector2i(0, 0)
+	var x:float=tt.x*2+sin(d["seed"]*17)*0.6
+	var z:float=tt.y*2+cos(d["seed"]*13)*0.6
+	return Vector3(x,ground(x,z),z)
 func _sync_disciples() -> void:
 	var xf:={"disciple_outer":[],"disciple_inner":[],"disciple_true":[]}
 	var count:=0

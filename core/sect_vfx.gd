@@ -1,0 +1,498 @@
+class_name SectVfx
+extends Node3D
+## v33 宗门事件特效 + 天气氛围。
+## 事件特效：每次 refresh_state 时对比上一次的存档（建筑 id/等级、弟子境界、突破失败次数、宗门等级），
+## 只在变化时放一次性特效：建成（阵纹圈 + 金光粒子 + 建筑弹出）、升级（光柱 + 圈 + 闪光粒子）、拆除（尘土）、
+## 弟子突破（光柱 + 螺旋灵光；突破到第 3 境及以上先引天劫：乌云 + 三道落雷）、突破失败（暗红气团）、宗门升阶（大阵圈 + 四道光柱 + 花瓣）。
+## 氛围：常驻一组灵气微光（白天青色、夜里萤火），雷雨天远处随机落雷闪电，起雾天岛边低雾。
+## 只读存档，不改数值、不消耗游戏随机数（落雷位置用引擎自带 randf，与游戏随机数无关）。
+## 特效节点短命：放完自动释放；同时最多 MAX_ACTIVE 个，超出的直接跳过，避免一次升很多级时掉帧。
+
+const MAX_ACTIVE := 14
+const C_GOLD := Color(1.0, 0.72, 0.18)
+const C_QI := Color(0.25, 0.85, 0.85)
+const C_RED := Color(1.0, 0.35, 0.25)
+const C_DUST := Color(0.72, 0.66, 0.56)
+const C_BOLT := Color(0.85, 0.9, 1.0)
+
+const RING_SHADER := """
+shader_type spatial;
+render_mode unshaded, cull_disabled, blend_mix, depth_draw_never, shadows_disabled;
+uniform float p = 0.0;
+uniform vec4 col : source_color = vec4(1.0);
+void fragment() {
+	vec2 c = UV - vec2(0.5);
+	float r = length(c) * 2.0;
+	float a = atan(c.y, c.x);
+	float grow = 0.35 + 0.65 * smoothstep(0.0, 0.35, p);
+	float outer = smoothstep(0.045, 0.0, abs(r - 0.92 * grow));
+	float inner = smoothstep(0.03, 0.0, abs(r - 0.62 * grow));
+	float core = smoothstep(0.025, 0.0, abs(r - 0.3 * grow));
+	float ticks = step(0.82, fract(a / 6.2831853 * 8.0 + p * 0.5)) * step(abs(r - 0.77 * grow), 0.1);
+	float runes = step(0.6, fract(a / 6.2831853 * 24.0 - p)) * step(abs(r - 0.45 * grow), 0.035);
+	float fade = smoothstep(0.0, 0.12, p) * (1.0 - smoothstep(0.65, 1.0, p));
+	ALBEDO = mix(col.rgb, vec3(1.0), outer * 0.35);
+	ALPHA = clamp((outer + inner * 0.8 + core * 0.6 + ticks * 0.7 + runes * 0.6) * fade * col.a, 0.0, 1.0);
+}
+"""
+
+const PILLAR_SHADER := """
+shader_type spatial;
+render_mode unshaded, cull_disabled, blend_mix, depth_draw_never, shadows_disabled;
+uniform float p = 0.0;
+uniform vec4 col : source_color = vec4(1.0);
+void fragment() {
+	float h = 1.0 - UV.y;
+	float streak = 0.65 + 0.35 * sin(UV.x * 6.2831853 * 5.0 + TIME * 7.0 + h * 9.0);
+	float fade = smoothstep(0.0, 0.1, p) * (1.0 - smoothstep(0.55, 1.0, p));
+	float body = (1.0 - h * 0.75) * (1.0 - smoothstep(0.85, 1.0, h));
+	float edge = 1.0 - abs(dot(NORMAL, VIEW));
+	ALBEDO = mix(col.rgb, vec3(1.0), 0.45 * (1.0 - edge));
+	ALPHA = clamp(body * (0.55 + 0.45 * streak) * (0.55 + 0.45 * (1.0 - edge)) * fade * col.a, 0.0, 1.0);
+}
+"""
+
+const CLOUD_SHADER := """
+shader_type spatial;
+render_mode unshaded, cull_disabled, blend_mix, depth_draw_never, shadows_disabled;
+uniform float p = 0.0;
+uniform vec4 col : source_color = vec4(0.18, 0.18, 0.24, 0.85);
+float h(vec2 q) { return fract(sin(dot(q, vec2(12.9898, 78.233))) * 43758.5453); }
+float n(vec2 q) { vec2 i = floor(q); vec2 f = fract(q); f = f * f * (3.0 - 2.0 * f);
+	return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); }
+void fragment() {
+	vec2 c = UV - vec2(0.5);
+	float r = length(c) * 2.0;
+	float a = atan(c.y, c.x);
+	vec2 sw = vec2(cos(a + TIME * 0.6 + r * 3.0), sin(a + TIME * 0.6 + r * 3.0)) * r;
+	float cl = n(sw * 4.0 + 3.0) * 0.6 + n(sw * 9.0) * 0.4;
+	float fade = smoothstep(0.0, 0.15, p) * (1.0 - smoothstep(0.75, 1.0, p));
+	ALBEDO = mix(col.rgb, col.rgb * 2.5, smoothstep(0.65, 0.9, cl));
+	ALPHA = clamp((1.0 - smoothstep(0.55, 1.0, r)) * (0.45 + cl * 0.7) * fade * col.a, 0.0, 1.0);
+}
+"""
+
+var runtime: GameRuntime
+var sect: Node   # scenes/sect.gd：用它的 ground()、建筑节点、弟子位置
+var sky: SkyLook
+var active := 0
+var fired: Dictionary = {}   # 测试用：各类特效触发次数
+var _prev: Dictionary = {}
+var _ring_shader: Shader
+var _pillar_shader: Shader
+var _cloud_shader: Shader
+var motes: CPUParticles3D
+var mist: CPUParticles3D
+var _bolt_t := 3.0
+var _t := 0.0
+var _q := ""
+
+
+func _ready() -> void:
+	_ring_shader = Shader.new()
+	_ring_shader.code = RING_SHADER
+	_pillar_shader = Shader.new()
+	_pillar_shader.code = PILLAR_SHADER
+	_cloud_shader = Shader.new()
+	_cloud_shader.code = CLOUD_SHADER
+	motes = _particles("Motes", 0.25, C_QI, 6.0, true)
+	motes.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	motes.emission_box_extents = Vector3(17, 1.5, 17)
+	motes.position = Vector3(2, 1.5, 0)
+	motes.direction = Vector3.UP
+	motes.spread = 30.0
+	motes.gravity = Vector3(0, 0.15, 0)
+	motes.initial_velocity_min = 0.15
+	motes.initial_velocity_max = 0.5
+	motes.emitting = true
+	mist = _particles("Mist", 5.0, Color(0.9, 0.92, 0.95, 0.10), 9.0, true)
+	mist.emission_shape = CPUParticles3D.EMISSION_SHAPE_RING
+	mist.emission_ring_axis = Vector3.UP
+	mist.emission_ring_radius = 20.0
+	mist.emission_ring_inner_radius = 12.0
+	mist.emission_ring_height = 2.0
+	mist.position = Vector3(2, -1.0, 0)
+	mist.gravity = Vector3.ZERO
+	mist.initial_velocity_min = 0.2
+	mist.initial_velocity_max = 0.6
+	mist.emitting = false
+	_apply_quality()
+
+
+static func amount_for(q: String, base: int) -> int:
+	return base / 2 if q == "low" else (base * 3 / 2 if q == "high" else base)
+
+
+func _apply_quality() -> void:
+	var q := AppSettings.get_s("quality")
+	if q == _q:
+		return
+	_q = q
+	motes.amount = amount_for(q, 60)
+	mist.amount = amount_for(q, 24)
+
+
+# ------------------------------------------------------------ 状态对比 ----
+func snapshot() -> Dictionary:
+	var s := {"b": {}, "d": {}, "fail": 0, "lvl": 0}
+	if runtime == null or runtime.state == null:
+		return s
+	for b in runtime.state["buildings"]:
+		s["b"][int(b["id"])] = [int(b["lvl"]), String(b["type"]), building_pos(b)]
+	for d in runtime.state["disciples"]:
+		s["d"][d["seed"]] = int(d["realm"])
+	s["fail"] = int(runtime.state.get("stats", {}).get("fail", 0))
+	s["lvl"] = int(runtime.state.get("level", 0))
+	return s
+
+
+func building_pos(b: Dictionary) -> Vector3:
+	var def: Dictionary = runtime.sim.B[b["type"]]
+	var x: float = (float(b["x"]) + (float(def["s"]) - 1.0) * 0.5) * 2.0
+	var z: float = (float(b["z"]) + (float(def["s"]) - 1.0) * 0.5) * 2.0
+	return Vector3(x, sect.ground(x, z) if sect != null else 0.0, z)
+
+
+## sect.refresh_state() 之后调用。第一次只记录，不放特效（进场景 / 读档不会满屏特效）。
+func observe() -> void:
+	var now := snapshot()
+	if _prev.is_empty():
+		_prev = now
+		return
+	var pb: Dictionary = _prev["b"]
+	var nb: Dictionary = now["b"]
+	for id in nb:
+		var pos: Vector3 = nb[id][2]
+		var s: float = float(runtime.sim.B[nb[id][1]]["s"])
+		if not pb.has(id):
+			fx_build(pos, s, id)
+		elif int(nb[id][0]) > int(pb[id][0]):
+			fx_upgrade(pos, s, id)
+	for id in pb:
+		if not nb.has(id):
+			fx_dust(pb[id][2], float(runtime.sim.B[pb[id][1]]["s"]))
+	var pd: Dictionary = _prev["d"]
+	for d in runtime.state["disciples"]:
+		var seed = d["seed"]
+		if pd.has(seed) and int(d["realm"]) > int(pd[seed]) and not d.get("away", false):
+			var p: Vector3 = sect.disciple_pos(d) if sect != null and sect.has_method("disciple_pos") else Vector3.ZERO
+			if int(d["realm"]) >= 3:
+				fx_tribulation(p)
+			else:
+				fx_breakthrough(p)
+	if int(now["fail"]) > int(_prev["fail"]):
+		fx_fail(Vector3(0, sect.ground(0, 0) if sect != null else 0.0, 0))
+	if int(now["lvl"]) > int(_prev["lvl"]) and int(_prev["lvl"]) > 0:
+		fx_sect_level()
+	_prev = now
+
+
+# ------------------------------------------------------------ 特效原件 ----
+func _count(kind: String) -> void:
+	fired[kind] = int(fired.get(kind, 0)) + 1
+
+
+func _room(k := 1) -> bool:
+	return active + k <= MAX_ACTIVE
+
+
+func _life(node: Node, secs: float) -> void:
+	active += 1
+	var tw := create_tween()
+	tw.tween_interval(secs)
+	tw.tween_callback(func():
+		active -= 1
+		if is_instance_valid(node):
+			node.queue_free())
+
+
+func ring(pos: Vector3, radius: float, col: Color, secs := 1.6) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	var pm := PlaneMesh.new()
+	pm.size = Vector2(radius * 2.0, radius * 2.0)
+	mi.mesh = pm
+	var m := ShaderMaterial.new()
+	m.shader = _ring_shader
+	m.set_shader_parameter("col", col)
+	mi.material_override = m
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.position = pos + Vector3.UP * 0.12
+	add_child(mi)
+	var tw := create_tween()
+	tw.tween_method(func(v: float): m.set_shader_parameter("p", v), 0.0, 1.0, secs)
+	tw.parallel().tween_property(mi, "rotation:y", 1.2, secs)
+	_life(mi, secs)
+	return mi
+
+
+func pillar(pos: Vector3, radius: float, height: float, col: Color, secs := 1.8) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	var cm := CylinderMesh.new()
+	cm.top_radius = radius * 0.7
+	cm.bottom_radius = radius
+	cm.height = height
+	cm.radial_segments = 16
+	cm.rings = 1
+	cm.cap_top = false
+	cm.cap_bottom = false
+	mi.mesh = cm
+	var m := ShaderMaterial.new()
+	m.shader = _pillar_shader
+	m.set_shader_parameter("col", col)
+	mi.material_override = m
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.position = pos + Vector3.UP * height * 0.5
+	add_child(mi)
+	var tw := create_tween()
+	tw.tween_method(func(v: float): m.set_shader_parameter("p", v), 0.0, 1.0, secs)
+	_life(mi, secs)
+	return mi
+
+
+func _particles(nm: String, size: float, col: Color, life: float, keep := false) -> CPUParticles3D:
+	var p := CPUParticles3D.new()
+	p.name = nm
+	var qm := QuadMesh.new()
+	qm.size = Vector2(size, size)
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.blend_mode = BaseMaterial3D.BLEND_MODE_MIX   # 亮底（白天云海）上叠加混合看不见，统一用普通透明
+	m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	m.vertex_color_use_as_albedo = true
+	m.albedo_texture = _dot_tex()
+	m.no_depth_test = false
+	qm.material = m
+	p.mesh = qm
+	p.lifetime = life
+	p.color = col
+	var g := Gradient.new()
+	g.set_color(0, Color(1, 1, 1, 0.0))
+	g.set_color(1, Color(1, 1, 1, 0.0))
+	g.add_point(0.15, Color(1, 1, 1, 1))
+	g.add_point(0.7, Color(1, 1, 1, 0.6))
+	p.color_ramp = g
+	p.local_coords = false
+	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(p)
+	return p
+
+
+static var _dot: Texture2D
+static func _dot_tex() -> Texture2D:
+	if _dot == null:
+		var gt := GradientTexture2D.new()
+		gt.width = 32
+		gt.height = 32
+		gt.fill = GradientTexture2D.FILL_RADIAL
+		gt.fill_from = Vector2(0.5, 0.5)
+		gt.fill_to = Vector2(1.0, 0.5)
+		var g := Gradient.new()
+		g.set_color(0, Color(1, 1, 1, 1))
+		g.set_color(1, Color(1, 1, 1, 0))
+		gt.gradient = g
+		_dot = gt
+	return _dot
+
+
+func burst(pos: Vector3, col: Color, n: int, speed: float, size := 0.25, life := 1.2, up := 4.0, spread := 60.0, grav := -2.0) -> CPUParticles3D:
+	var p := _particles("Burst", size, col, life)
+	p.one_shot = true
+	p.explosiveness = 0.85
+	p.amount = maxi(4, amount_for(_q, n))
+	p.position = pos
+	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	p.emission_sphere_radius = 0.6
+	p.direction = Vector3.UP
+	p.spread = spread
+	p.initial_velocity_min = speed * 0.5
+	p.initial_velocity_max = speed
+	p.gravity = Vector3(0, grav, 0)
+	p.scale_amount_min = 0.6
+	p.scale_amount_max = 1.3
+	p.emitting = true
+	_life(p, life + 0.3)
+	return p
+
+
+func pop(id: int) -> void:
+	if sect == null or not sect.get("_bld_nodes") is Dictionary or not sect._bld_nodes.has(id):
+		return
+	var n: Node3D = sect._bld_nodes[id][0]
+	if not is_instance_valid(n):
+		return
+	var full := n.scale
+	n.scale = full * Vector3(0.6, 0.2, 0.6)
+	var tw := create_tween()
+	tw.tween_property(n, "scale", full * Vector3(1.08, 1.12, 1.08), 0.32).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(n, "scale", full, 0.18)
+
+
+func bolt(from: Vector3, to: Vector3, col := C_BOLT, secs := 0.35, width := 0.35) -> MeshInstance3D:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var segs := 9
+	var pts: Array = [from]
+	for i in range(1, segs):
+		var t := float(i) / segs
+		var j := (1.0 - absf(t - 0.5) * 2.0) * from.distance_to(to) * 0.08
+		pts.append(from.lerp(to, t) + Vector3(randf_range(-j, j), 0, randf_range(-j, j)))
+	pts.append(to)
+	for i in segs:
+		var a: Vector3 = pts[i]
+		var b: Vector3 = pts[i + 1]
+		var w := width * (1.0 - float(i) / segs * 0.6)
+		for side in [Vector3(w, 0, 0), Vector3(0, 0, w)]:
+			st.set_color(col)
+			st.add_vertex(a - side)
+			st.add_vertex(a + side)
+			st.add_vertex(b + side)
+			st.add_vertex(a - side)
+			st.add_vertex(b + side)
+			st.add_vertex(b - side)
+	var mi := MeshInstance3D.new()
+	mi.mesh = st.commit()
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	m.vertex_color_use_as_albedo = true
+	m.albedo_color = Color(2.2, 2.2, 2.6)
+	mi.material_override = m
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(mi)
+	var tw := create_tween()
+	tw.tween_property(mi, "visible", false, secs * 0.3)
+	tw.tween_property(mi, "visible", true, secs * 0.2)
+	_life(mi, secs)
+	return mi
+
+
+func flash(pos: Vector3, col: Color, energy := 6.0, rng := 30.0, secs := 0.5) -> void:
+	var l := OmniLight3D.new()
+	l.light_color = col
+	l.light_energy = energy
+	l.omni_range = rng
+	l.shadow_enabled = false
+	l.position = pos
+	add_child(l)
+	var tw := create_tween()
+	tw.tween_property(l, "light_energy", 0.0, secs)
+	_life(l, secs)
+
+
+# ------------------------------------------------------------ 组合特效 ----
+func fx_build(pos: Vector3, s: float, id := -1) -> void:
+	_count("build")
+	if not _room(2):
+		return
+	ring(pos, 1.6 * s + 0.6, C_GOLD, 1.5)
+	burst(pos + Vector3.UP * 0.5, C_GOLD, 26, 3.5, 0.5, 1.2, 4.0, 70.0, -3.0)
+	pop(id)
+
+
+func fx_upgrade(pos: Vector3, s: float, id := -1) -> void:
+	_count("upgrade")
+	if not _room(3):
+		return
+	ring(pos, 1.5 * s + 0.6, C_QI, 1.6)
+	pillar(pos, 0.9 * s, 9.0, C_GOLD, 1.6)
+	burst(pos + Vector3.UP * 1.0, Color(0.6, 1.0, 0.95), 30, 4.5, 0.45, 1.4, 6.0, 40.0, -1.0)
+	pop(id)
+
+
+func fx_dust(pos: Vector3, s: float) -> void:
+	_count("dust")
+	if not _room():
+		return
+	var p := burst(pos + Vector3.UP * 0.3, C_DUST, 22, 2.0, 0.9 * s, 1.4, 1.0, 85.0, 0.3)
+	(p.mesh.material as StandardMaterial3D).blend_mode = BaseMaterial3D.BLEND_MODE_MIX
+	p.color = Color(C_DUST.r, C_DUST.g, C_DUST.b, 0.55)
+
+
+func fx_breakthrough(pos: Vector3, force := false) -> void:
+	_count("breakthrough")
+	if not force and not _room(3):
+		return
+	pillar(pos, 0.9, 14.0, C_QI, 2.0)
+	ring(pos, 2.2, C_QI, 1.8)
+	var p := burst(pos + Vector3.UP * 0.4, Color(0.5, 1.0, 0.95), 40, 2.0, 0.4, 2.0, 6.0, 15.0, 2.5)
+	p.orbit_velocity_min = 0.6
+	p.orbit_velocity_max = 0.9
+
+
+func fx_fail(pos: Vector3) -> void:
+	_count("fail")
+	if not _room():
+		return
+	var p := burst(pos + Vector3.UP * 1.0, Color(0.55, 0.12, 0.12, 0.6), 18, 1.2, 1.2, 1.6, 0.5, 90.0, 0.4)
+	(p.mesh.material as StandardMaterial3D).blend_mode = BaseMaterial3D.BLEND_MODE_MIX
+
+
+## 天劫：头顶乌云旋涡 → 三道落雷（每道一闪 + 白光） → 突破光柱
+func fx_tribulation(pos: Vector3) -> void:
+	_count("tribulation")   # 天劫和宗门升阶是里程碑，不受数量上限限制
+	var cloud := MeshInstance3D.new()
+	var pm := PlaneMesh.new()
+	pm.size = Vector2(16, 16)
+	cloud.mesh = pm
+	var m := ShaderMaterial.new()
+	m.shader = _cloud_shader
+	cloud.material_override = m
+	cloud.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	cloud.position = pos + Vector3.UP * 16.0
+	add_child(cloud)
+	var secs := 3.6
+	var tw := create_tween()
+	tw.tween_method(func(v: float): m.set_shader_parameter("p", v), 0.0, 1.0, secs)
+	_life(cloud, secs)
+	var top := pos + Vector3.UP * 15.5
+	for k in 3:
+		var t2 := create_tween()
+		t2.tween_interval(0.8 + k * 0.6)
+		t2.tween_callback(func():
+			bolt(top + Vector3(randf_range(-2, 2), 0, randf_range(-2, 2)), pos + Vector3.UP * 0.3, C_BOLT, 0.35, 0.3 + k * 0.08)
+			flash(pos + Vector3.UP * 3.0, Color(0.75, 0.82, 1.0), 5.0 + k * 2.0, 26.0, 0.4)
+			burst(pos + Vector3.UP * 0.3, Color(0.8, 0.9, 1.0), 14, 4.0, 0.15, 0.5, 2.0, 80.0, -6.0))
+	var t3 := create_tween()
+	t3.tween_interval(2.6)
+	t3.tween_callback(func(): fx_breakthrough(pos, true))
+
+
+func fx_sect_level() -> void:
+	_count("sect_level")
+	var c := Vector3(0, sect.ground(0, 0) if sect != null else 0.0, 0)
+	ring(c, 9.0, C_GOLD, 2.4)
+	for i in 4:
+		var a := TAU * (i + 0.5) / 4.0
+		pillar(c + Vector3(cos(a) * 6.0, 0, sin(a) * 6.0), 0.6, 16.0, C_GOLD, 2.2)
+	var p := burst(c + Vector3.UP * 12.0, Color(1.0, 0.6, 0.75), 60, 1.5, 0.55, 4.0, 1.0, 180.0, -1.2)
+	p.emission_sphere_radius = 9.0
+
+
+## 雷雨天远处的落雷（不打在岛上）
+func ambient_bolt() -> void:
+	var a := randf() * TAU
+	var r := randf_range(45.0, 80.0)
+	var base := Vector3(cos(a) * r, -18.0, sin(a) * r)
+	bolt(base + Vector3(randf_range(-6, 6), 55.0, randf_range(-6, 6)), base, C_BOLT, 0.3, 0.6)
+	flash(base + Vector3.UP * 30.0, Color(0.7, 0.78, 1.0), 4.0, 120.0, 0.35)
+	_count("ambient_bolt")
+
+
+func _process(delta: float) -> void:
+	_t += delta
+	if fmod(_t, 1.0) < delta:
+		_apply_quality()
+		var f := sky.day_frac() if sky != null else 0.45
+		var night: bool = SkyLook.sample(f)["is_night"]
+		var col := Color(1.0, 0.85, 0.4) if night else C_QI
+		motes.color = col
+		var wx: String = sky.weather() if sky != null else "clear"
+		motes.emitting = wx != "storm" and wx != "rain"
+		mist.emitting = wx == "mist" or wx == "rain" or wx == "storm"
+	if sky != null and sky.weather() == "storm":
+		_bolt_t -= delta
+		if _bolt_t <= 0.0:
+			_bolt_t = randf_range(3.0, 8.0)
+			if _room(2):
+				ambient_bolt()
