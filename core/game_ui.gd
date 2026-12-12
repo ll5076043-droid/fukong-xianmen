@@ -6,7 +6,7 @@ var runtime: GameRuntime
 var commands: GameCommands
 var root: Control
 var sheet: PanelContainer
-var content: VBoxContainer
+var content: Container
 var scroll: ScrollContainer
 var title: Label
 var status: Label
@@ -318,6 +318,9 @@ func toggle_expand() -> void:
 
 
 func clear_content() -> void:
+	if not _content_stack.is_empty():
+		content = _content_stack[0]
+		_content_stack.clear()
 	for child in content.get_children():
 		content.remove_child(child)
 		child.queue_free()
@@ -534,36 +537,50 @@ func world_action(text:String,name:String,p:Dictionary,enabled:=true,warning:=""
 func world_page() -> void:
 	var w:=runtime.world
 	heading("九州 · 领地与外交")
-	region_picker()
 	var info:=w.region_info(selected_region)
-	label(info["name"]+" · "+info["ownName"]+"\n繁荣 %d · %s · 战局 %.1f" % [info["pros"],"战火中" if info["war"] else "安宁",info["score"]])
+	begin_card(str(info["name"]) + " · " + str(info["ownName"]), UiTheme.ACCENT_WORLD, "RegionCard", [["战火中", UiTheme.ACCENT_EVENT] if info["war"] else ["安宁", UiTheme.JADE]])
+	region_picker()
+	lab(content, "繁荣 %d · 战局 %.1f" % [info["pros"], info["score"]], 18, UiTheme.DIM)
+	begin_grid(2)
 	world_action("占领无主之地","region.occupy",{"r":selected_region},info["canOccupy"])
 	action("发动攻城 · 80 灵石","siege",{"r":selected_region},info["canSiege"])
 	world_action("建立分舵 · 800 灵石","branch.build",{"r":selected_region},info["canBuild"])
 	if info["branch"]!=null:
-		label("分舵 %d 级 · 累计收益 %d" % [info["branch"]["lvl"],info["branch"].get("earn",0)])
 		world_action("升级分舵 · %d 灵石" % info["upCost"],"branch.upgrade",{"r":selected_region},info["upCost"]>0)
+	end_card()
+	if info["branch"]!=null:
+		lab(content, "分舵 %d 级 · 累计收益 %d" % [info["branch"]["lvl"],info["branch"].get("earn",0)], 18)
 	var x:=w.ensure()
 	action("领地保护："+("开启" if x["protect"] else "关闭"),"protect",{"value":not x["protect"]},true,"切换领地保护？关闭后战败可能失地、分舵受损。")
+	end_card()
 	heading("八方势力")
 	for i in w.W["fac"].size():
 		var f:Dictionary=w.W["fac"][i]
-		heading(w.fname(i)+(" · 已覆灭" if not f["alive"] else ""))
-		label("好感 %.0f · 实力 %.0f · 财富 %.0f\n%s" % [w.relation(i,"P"),f["pow"],f["wealth"],"交战中" if not w.war_of("P",i).is_empty() else ("盟友" if not w.treaty("ally","P",i).is_empty() else "未结盟")])
-		action("赠礼 · %d 灵石" % [150+runtime.state["level"]*50],"diplomacy",{"kind":"gift","f":i},f["alive"] and w.war_of("P",i).is_empty())
-		action("缔结盟约 · 好感≥50","diplomacy",{"kind":"ally","f":i},f["alive"] and w.relation(i,"P")>=50 and w.war_of("P",i).is_empty() and w.treaty("ally","P",i).is_empty())
-		action("宣战","diplomacy",{"kind":"war","f":i},w.allowed("faction.declare_war",{"a":"P","b":i}),"确认向"+w.fname(i)+"宣战？无故攻伐可能增加恶业。")
-		action("议和 · 停战十日","diplomacy",{"kind":"peace","f":i},not w.war_of("P",i).is_empty())
+		var at_war := not w.war_of("P",i).is_empty()
+		var ally := not w.treaty("ally","P",i).is_empty()
+		var tag: Array = ["已覆灭", UiTheme.OFF] if not f["alive"] else (["交战中", UiTheme.ACCENT_EVENT] if at_war else (["盟友", UiTheme.JADE] if ally else ["未结盟", UiTheme.DIM]))
+		begin_card(w.fname(i), tag[1], "Faction_" + str(i), [tag])
+		lab(content, "好感 %.0f · 实力 %.0f · 财富 %.0f" % [w.relation(i,"P"),f["pow"],f["wealth"]], 18, UiTheme.DIM)
+		begin_grid(2)
+		action("赠礼 · %d 灵石" % [150+runtime.state["level"]*50],"diplomacy",{"kind":"gift","f":i},f["alive"] and not at_war)
+		action("缔结盟约 · 好感≥50","diplomacy",{"kind":"ally","f":i},f["alive"] and w.relation(i,"P")>=50 and not at_war and not ally)
+		UiTheme.danger(action("宣战","diplomacy",{"kind":"war","f":i},w.allowed("faction.declare_war",{"a":"P","b":i}),"确认向"+w.fname(i)+"宣战？无故攻伐可能增加恶业。"))
+		action("议和 · 停战十日","diplomacy",{"kind":"peace","f":i},at_war)
 		action("索要朝贡 · 需1.5倍战力","diplomacy",{"kind":"demand","f":i},f["alive"] and w.player_power()>=f["pow"]*1.5)
 		action("进献朝贡 · 每3日80灵石","diplomacy",{"kind":"offer","f":i},f["alive"],"确认向该势力称臣纳贡12日？")
-		action("邀约大比 · 100灵石","diplomacy",{"kind":"duel","f":i},f["alive"] and w.war_of("P",i).is_empty())
-		button(content,"商议供货契约",func():preview_contract(i),"contract_offer_"+str(i)).disabled=not f["alive"] or not w.war_of("P",i).is_empty() or w.relation(i,"P")<0
-		world_action("解除同盟","faction.break_alliance",{"a":"P","b":i},not w.treaty("ally","P",i).is_empty(),"确认撕毁盟约？")
+		action("邀约大比 · 100灵石","diplomacy",{"kind":"duel","f":i},f["alive"] and not at_war)
+		button(content,"商议供货契约",func():preview_contract(i),"contract_offer_"+str(i)).disabled=not f["alive"] or at_war or w.relation(i,"P")<0
+		UiTheme.danger(world_action2("解除同盟","faction.break_alliance",{"a":"P","b":i},ally,"确认撕毁盟约？"))
 		world_action("令其称臣","faction.vassal",{"f":i},w.allowed("faction.vassal",{"f":i}))
+		end_card()
 		button(content,"出使 / 支援 / 跑商 → "+w.fname(i),func():selected_region=int(w.defs["FAC"][i]["home"]);open_page("missions"))
+		end_card()
+func world_action2(text:String,name:String,p:Dictionary,enabled:=true,warning:="") -> Button:
+	return action(text,"world_act",{"name":name,"params":p},enabled,warning)
 func missions_page() -> void:
 	var w:=runtime.world
 	heading("派遣弟子")
+	begin_card("选地点、弟子与货物", UiTheme.ACCENT_WORLD, "DispatchCard")
 	region_picker()
 	var ds:Array=runtime.state["disciples"]
 	var names:=[]
@@ -575,14 +592,28 @@ func missions_page() -> void:
 		selected_seed=ds[selected]["seed"]
 		choose(content,names,selected,func(i):selected_seed=ds[i]["seed"];render(),"mission_disciple")
 	goods_picker()
+	begin_grid(2)
 	for kind in ["trade","train","explore","garrison","envoy","hostage","support"]:
 		var why:=w.can_kind(kind,selected_region)
 		var options:Dictionary={"seed":selected_seed,"good":selected_good,"qty":quantity}
 		action(w.defs["MKIND"].get(kind,{"n":"支援盟友"})["n"]+(" · "+why if not why.is_empty() else ""),"dispatch",{"kind":kind,"r":selected_region,"options":options},why.is_empty() and not ds.is_empty())
-	heading("正在执行")
+	end_card()
+	end_card()
+	heading("正在执行 · %d" % w.W["missions"].size())
+	if w.W["missions"].is_empty(): lab(content, "眼下没有外出的弟子。", 18, UiTheme.DIM)
 	for m in w.W["missions"].duplicate():
-		label(m["dn"]+" · "+w.defs["MKIND"].get(m["k"],{"n":"支援盟友"})["n"]+" → "+w.defs["REG"][int(m["r"])]["name"]+"\n"+{"go":"去程","stay":"执行中","back":"返程"}.get(m["ph"],"")+" %.0f%% · 收益 %.0f" % [m["p"]*100,m["earn"]])
+		var ph: String = {"go":"去程","stay":"执行中","back":"返程"}.get(m["ph"],"")
+		begin_card(str(m["dn"])+" · "+w.defs["MKIND"].get(m["k"],{"n":"支援盟友"})["n"], UiTheme.ACCENT_WORLD, "Mission", [[ph, UiTheme.JADE if m["ph"] == "stay" else UiTheme.ACCENT_WORLD]])
+		var pb := ProgressBar.new()
+		pb.name = "MissionBar"
+		pb.max_value = 1.0
+		pb.value = float(m["p"])
+		pb.show_percentage = false
+		pb.custom_minimum_size = Vector2(0, 12)
+		content.add_child(pb)
+		lab(content, "→ %s · 进度 %.0f%% · 收益 %.0f" % [w.defs["REG"][int(m["r"])]["name"], m["p"]*100, m["earn"]], 18, UiTheme.DIM)
 		action("召回","recall",{"id":m["id"]},m["ph"]!="back")
+		end_card()
 func goods_picker() -> void:
 	var keys:Array=runtime.world.defs["GOODS"].keys()
 	choose(content,keys.map(func(g):return runtime.world.defs["GOODS"][g]["n"]),keys.find(selected_good),func(i):selected_good=keys[i];render(),"goods_picker")
@@ -595,28 +626,41 @@ func goods_picker() -> void:
 func market_page() -> void:
 	var w:=runtime.world
 	heading("豫州坊市")
+	begin_card("买卖", UiTheme.GOLD_DIM, "TradeCard")
 	goods_picker()
 	quote_label=label("持有 %s %.0f · 买入 %d / 卖出 %d 灵石（当前数量 %d）" % [w.defs["GOODS"][selected_good]["n"],w.have(selected_good),w.quote(4,selected_good,quantity,false),w.quote(4,selected_good,quantity,true),quantity])
-	button(content,"刷新报价",render)
+	begin_grid(3)
 	button(content,"买入",func():execute("trade",{"good":selected_good,"qty":quantity,"sell":false}),"trade_buy")
 	button(content,"卖出",func():execute("trade",{"good":selected_good,"qty":quantity,"sell":true}),"trade_sell")
-	heading("万宝拍卖")
+	button(content,"刷新报价",render)
+	end_card()
+	end_card()
 	var c:Variant=w.W["auc"].get("cur")
 	if c!=null:
 		var item:=w.auction_item()
-		label(item["n"]+" · "+item["d"]+"\n当前价 %.0f · 领先 %s" % [c["price"],"无人" if w.same(c["lead"],-1) else w.fname(c["lead"])])
+		begin_card("万宝拍卖 · " + str(item["n"]), UiTheme.GOLD, "AuctionCard", [["进行中", UiTheme.GOLD]])
+		lab(content, str(item["d"]), 18)
+		lab(content, "当前价 %.0f · 领先 %s" % [c["price"],"无人" if w.same(c["lead"],-1) else w.fname(c["lead"])], 18, UiTheme.DIM)
+		begin_grid(2)
 		action("加价竞拍","bid")
 		action("落槌结算","auction_close",{},true,"确认按当前竞价落槌？若你领先，将支付灵石。")
-	else: label("下一场拍卖：世界第 %d 日" % w.W["auc"]["next"])
-	heading("黑市 · 有被骗风险")
+		end_card()
+	else:
+		begin_card("万宝拍卖", UiTheme.GOLD_DIM, "AuctionCard")
+		lab(content, "下一场拍卖：世界第 %d 日" % w.W["auc"]["next"], 18, UiTheme.DIM)
+	end_card()
+	begin_card("黑市", Color("a8503a"), "BlackCard", [["有被骗风险", Color("d9704f")]])
 	region_picker()
 	var offers:=w.black_offers(selected_region)
-	for i in offers.size(): action(offers[i]["n"]+" · %d 灵石 · 风险 %.0f%% / 业力 %d" % [offers[i]["cost"],offers[i]["risk"]*100,offers[i]["karma"]],"black",{"r":selected_region,"index":i},true,"黑市交易可能被骗，并增加恶业。继续？")
-	heading("供货契约")
+	for i in offers.size(): UiTheme.danger(action(offers[i]["n"]+" · %d 灵石 · 风险 %.0f%% / 业力 %d" % [offers[i]["cost"],offers[i]["risk"]*100,offers[i]["karma"]],"black",{"r":selected_region,"index":i},true,"黑市交易可能被骗，并增加恶业。继续？"))
+	end_card()
+	heading("供货契约 · %d" % w.W["contracts"].size())
 	for c0 in w.W["contracts"].duplicate():
-		label(w.fname(c0["f"])+" · 每 %d 日交 %s ×%d，收 %d 灵石 · 已履约 %d 次" % [c0["every"],w.defs["GOODS"][c0["good"]]["n"],c0["qty"],c0["pay"],c0["done"]])
-		action("解除契约","break_contract",{"id":c0["id"]},true,"解约会损失关系与声望，确认？")
-	label("供货提案可在商贾来访时签订。")
+		begin_card(w.fname(c0["f"]), UiTheme.JADE, "Contract", [["已履约 %d 次" % c0["done"], UiTheme.JADE]])
+		lab(content, "每 %d 日交 %s ×%d，收 %d 灵石" % [c0["every"],w.defs["GOODS"][c0["good"]]["n"],c0["qty"],c0["pay"]], 18)
+		UiTheme.danger(action("解除契约","break_contract",{"id":c0["id"]},true,"解约会损失关系与声望，确认？"))
+		end_card()
+	lab(content, "供货提案可在商贾来访时签订。", 17, UiTheme.DIM)
 func events_page() -> void:
 	var w:=runtime.world
 	heading("宗门随机事件")
@@ -869,7 +913,8 @@ func _bad_color() -> Color:
 
 func settings_page() -> void:
 	heading("设置")
-	label("独立保存在 settings.json，与存档互不影响（不改存档格式）。")
+	lab(content, "独立保存在 settings.json，与存档互不影响。", 17, UiTheme.DIM)
+	begin_card("声音与振动", UiTheme.GOLD_DIM, "SoundCard")
 	label("音量（%d%%）" % int(round(AppSettings.get_f("volume") * 100.0)))
 	var vol := HSlider.new()
 	vol.min_value = 0.0
@@ -880,6 +925,19 @@ func settings_page() -> void:
 	vol.custom_minimum_size = Vector2(0, 36)
 	vol.value_changed.connect(func(v: float): AppSettings.setv("volume", v); AudioKit.refresh())
 	content.add_child(vol)
+	var mute := CheckBox.new()
+	mute.text = "静音（BGM + 提示音）"
+	mute.button_pressed = AppSettings.get_b("muted")
+	mute.toggled.connect(func(on: bool): AppSettings.setv("muted", on); AudioKit.refresh())
+	content.add_child(mute)
+	var vib := CheckBox.new()
+	vib.text = "振动反馈（成就解锁时）"
+	vib.button_pressed = AppSettings.get_b("vibrate")
+	vib.toggled.connect(func(on: bool): AppSettings.setv("vibrate", on))
+	content.add_child(vib)
+	button(content, "试听提示音", func(): status.text = "已播放提示音" if AudioKit.sfx("ach") else "提示音素材缺失", "sfx_preview")
+	end_card()
+	begin_card("画面与性能", UiTheme.GOLD_DIM, "GfxCard")
 	label("画质（帧率偏低时自动降档）")
 	var q := OptionButton.new()
 	for qt in ["流畅（无阴影 · 3D 0.6 倍）", "均衡（软阴影 + 2× 抗锯齿 · 3D 0.8 倍）", "精致（4× 抗锯齿 + 泛光 · 原生分辨率）"]:
@@ -901,11 +959,8 @@ func settings_page() -> void:
 	phb.button_pressed = AppSettings.get_b("perf_hud")
 	phb.toggled.connect(func(on: bool): AppSettings.setv("perf_hud", on))
 	content.add_child(phb)
-	var vib := CheckBox.new()
-	vib.text = "振动反馈（成就解锁时）"
-	vib.button_pressed = AppSettings.get_b("vibrate")
-	vib.toggled.connect(func(on: bool): AppSettings.setv("vibrate", on))
-	content.add_child(vib)
+	end_card()
+	begin_card("阅读", UiTheme.GOLD_DIM, "ReadCard")
 	label("字体大小（%d%%）" % int(round(AppSettings.get_f("font_scale") * 100.0)))
 	var fs := HSlider.new()
 	fs.min_value = 0.85
@@ -921,22 +976,21 @@ func settings_page() -> void:
 	cbx.button_pressed = AppSettings.get_b("colorblind")
 	cbx.toggled.connect(func(on: bool): AppSettings.setv("colorblind", on); apply_settings())
 	content.add_child(cbx)
-	var mute := CheckBox.new()
-	mute.text = "静音（BGM + 提示音）"
-	mute.button_pressed = AppSettings.get_b("muted")
-	mute.toggled.connect(func(on: bool): AppSettings.setv("muted", on); AudioKit.refresh())
-	content.add_child(mute)
-	heading("错误日志（%d 条，环形上限 %d）" % [ErrorLog.size(), ErrorLog.CAP])
+	end_card()
+	begin_card("错误日志", UiTheme.GOLD_DIM, "LogCard", [["%d 条 / 上限 %d" % [ErrorLog.size(), ErrorLog.CAP], UiTheme.DIM]])
 	if ErrorLog.size() == 0:
 		label("暂无错误记录。")
 	else:
 		label(ErrorLog.tail(30))
 		label("…仅显示最近30条，复制可得全部。")
+	begin_grid(2)
 	button(content, "一键复制日志", func(): DisplayServer.clipboard_set(ErrorLog.text()); status.text = "日志已复制（%d 条）" % ErrorLog.size(), "copy_errlog")
 	button(content, "清空日志", func(): ErrorLog.clear(); render(), "clear_errlog")
-	heading("关于 · 音频署名")
+	end_card()
+	end_card()
+	begin_card("关于 · 音频署名", UiTheme.GOLD_DIM, "AboutCard")
 	label(FileAccess.get_file_as_string("res://audio/CREDITS.txt") if FileAccess.file_exists("res://audio/CREDITS.txt") else "（署名文件缺失）")
-	button(content, "试听提示音", func(): status.text = "已播放提示音" if AudioKit.sfx("ach") else "提示音素材缺失", "sfx_preview")
+	end_card()
 
 
 func preview_contract(f:int)->void:
@@ -1055,6 +1109,35 @@ func pips(parent: Node, lvl: int, mx := 5) -> HBoxContainer:
 		h.add_child(p)
 	parent.add_child(h)
 	return h
+
+
+## v40：把 label()/action()/choose() 等原有写法临时导向一张卡片（或卡片里的网格）
+var _content_stack: Array = []
+
+
+func begin_card(title: String, accent := UiTheme.GOLD_DIM, key := "", chips: Array = []) -> VBoxContainer:
+	var c := card(content, accent, key)
+	if title != "":
+		var h := card_head(c, title)
+		h.get_child(0).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		(h.get_child(0) as Label).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		for ch in chips:
+			chip(h, str(ch[0]), ch[1])
+	_content_stack.push_back(content)
+	content = c
+	return c
+
+
+func begin_grid(cols := 2) -> GridContainer:
+	var g := choice_grid(content, cols)
+	_content_stack.push_back(content)
+	content = g
+	return g
+
+
+func end_card() -> void:
+	if not _content_stack.is_empty():
+		content = _content_stack.pop_back()
 
 
 func card_head(parent: Node, text: String, size := 23) -> HBoxContainer:

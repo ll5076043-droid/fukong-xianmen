@@ -95,6 +95,8 @@ static func build(font_scale: float, colorblind: bool) -> Theme:
 		t.set_color("font_color", cls, text)
 		t.set_color("font_hover_color", cls, TEXT_HI)
 		t.set_color("font_pressed_color", cls, GOLD)
+	t.set_icon("unchecked", "CheckBox", check_icon(false))
+	t.set_icon("checked", "CheckBox", check_icon(true))
 	# 输入
 	var field := box(Color(0.045, 0.037, 0.03, 0.92), GOLD_DIM, 1, 6, 12, 8)
 	var field_focus := box(Color(0.045, 0.037, 0.03, 0.95), GOLD, 1, 6, 12, 8)
@@ -144,6 +146,10 @@ static func build(font_scale: float, colorblind: bool) -> Theme:
 	t.set_stylebox("background", "ProgressBar", box(Color(0, 0, 0, 0.35), GOLD_DIM, 1, 4, 0, 0))
 	t.set_stylebox("fill", "ProgressBar", box(JADE, Color(0, 0, 0, 0), 0, 4, 0, 0))
 	t.set_color("font_color", "ProgressBar", text)
+	# 滑条
+	t.set_stylebox("slider", "HSlider", box(Color(0, 0, 0, 0.4), GOLD_DIM, 1, 4, 0, 4))
+	t.set_stylebox("grabber_area", "HSlider", box(GOLD.darkened(0.15), Color(0, 0, 0, 0), 0, 4, 0, 4))
+	t.set_stylebox("grabber_area_highlight", "HSlider", box(GOLD, Color(0, 0, 0, 0), 0, 4, 0, 4))
 	# 分隔线
 	var sep := StyleBoxLine.new()
 	sep.color = GOLD_DIM
@@ -153,6 +159,28 @@ static func build(font_scale: float, colorblind: bool) -> Theme:
 
 
 ## v39：卡片底板（左侧一条彩色竖边表示类别）
+## v40：深色底上看得清的勾选框（未勾为金边空框，勾选为金底）
+static func check_icon(on: bool, n := 24) -> ImageTexture:
+	var img := Image.create(n, n, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0, 0, 0, 0))
+	for y in range(2, n - 2):
+		for x in range(2, n - 2):
+			var edge := x < 4 or y < 4 or x >= n - 4 or y >= n - 4
+			if edge:
+				img.set_pixel(x, y, GOLD if on else GOLD_DIM.lightened(0.25))
+			elif on:
+				img.set_pixel(x, y, GOLD.darkened(0.1))
+			else:
+				img.set_pixel(x, y, Color(0, 0, 0, 0.35))
+	if on:
+		for i in range(n - 12):
+			var x0 := 7 + i
+			var y0 := 12 + i if i < 4 else 16 - (i - 4)
+			for k in 2:
+				img.set_pixel(x0, clampi(y0 + k, 0, n - 1), Color("1a1410"))
+	return ImageTexture.create_from_image(img)
+
+
 static func card_box(accent: Color) -> StyleBoxFlat:
 	var s := box(Color(0.11, 0.09, 0.07, 0.92), Color(accent, 0.8), 1, 10, 14, 10)
 	s.border_width_left = 4
