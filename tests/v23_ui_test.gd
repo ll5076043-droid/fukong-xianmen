@@ -22,7 +22,7 @@ func run() -> void:
 	check("popup_max_lt_viewport", m.x < d.x and m.y < d.y and m.y == d.y - 2 * GameUI.POPUP_MARGIN - int(ui.safe_insets().y + ui.safe_insets().w))
 	check("fit_size_clamps", ui.fit_size(Vector2i(9999, 9999)) == m and ui.fit_size(Vector2i(100, 100)) == Vector2i(100, 100))
 	check("landscape_sheet_right_half", d.x > d.y and is_equal_approx(ui.sheet.anchor_left, 0.5))
-	check("landscape_nav_single_row", ui.nav.columns == GameUI.PAGES.size() and ui.nav_scroll.horizontal_scroll_mode == ScrollContainer.SCROLL_MODE_AUTO)
+	check("landscape_nav_single_row", ui.nav.columns == GameUI.PAGES.size() and ui.nav_scroll.horizontal_scroll_mode in [ScrollContainer.SCROLL_MODE_AUTO, ScrollContainer.SCROLL_MODE_SHOW_NEVER])  # v38: bar hidden, still swipeable
 	# 离线弹窗：很多条战报时高度不超过上限，内容在 ScrollContainer 内
 	var w = main.runtime.world
 	var chron: Array = []
