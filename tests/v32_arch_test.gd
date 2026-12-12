@@ -110,5 +110,5 @@ func run() -> void:
 				smooth += 1
 	ok("island_top_smooth_colors", isl != null and smooth > flat, "smooth=%d flat=%d" % [smooth, flat])
 	print("V32_ARCH %d/%d" % [n - fails, n])
-	print("V32_ARCH_PASS" if fails == 0 else "V32_ARCH_FAIL")
+	print("V32_ARCH_ALL_PASS" if fails == 0 else "V32_ARCH_FAIL")
 	AudioKit.quit_tree(self)

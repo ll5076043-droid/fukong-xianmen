@@ -143,7 +143,7 @@ func _sync_buildings(all:bool) -> void:
 		var entity:=MeshInstance3D.new()
 		entity.name="BuildingMesh_"+str(id)
 		if ArchGen.has(b["type"]):
-			# v32：程序化古建筑，每种建筑一个模型；等级分三档（檐下灯笼、加层等）
+			# v32：程序化古建筑，每种建筑一个模型；等级分三档（屋下灯笼、加层等）
 			entity.mesh=ArchGen.mesh(b["type"],ArchGen.tier_of(int(b["lvl"])))
 			var k:=1.0+0.08*(float(b["lvl"])-1.0)
 			entity.transform=Transform3D(Basis(Vector3.UP,deg_to_rad(float(b["rot"])*90)).scaled(Vector3.ONE*k),pos)

@@ -1,6 +1,6 @@
 class_name ArchGen
 extends RefCounted
-## v32 程序化古建筑：每种建筑一个独立模型（飞檐起翘的庑殿/攒尖屋顶、瓦垄、彩画檐口、朱柱、台基踏步）。
+## v32 程序化古建筑：每种建筑一个独立模型（飞角屋顶（四坡/攒尖）、瓦垄、彩画屋边口、朱柱、台基踏步）。
 ## 全部顶点色：普通部分一个材质，发光部分（阵纹、灵晶、炉火）一个不受光材质，一座建筑最多 2 次绘制。
 ## 坐标约定：建筑正面朝 +Z，底面 y=0，占地 s 格时宽约 1.9*s（与原来 Prefab 按宽度缩放的尺寸一致）。
 ## 只用坐标哈希做随机，不消耗游戏随机数。
@@ -204,7 +204,7 @@ static func platform(c: Vector3, sx: float, h: float, sz: float, col := C_STONE,
 			box(c + Vector3(0, 0, sz + 0.09 * (n - i)), sx * 0.32, h * (1.0 - t), 0.05, col.darkened(0.04 * i))
 
 
-## 殿身：檐柱 + 墙 + 正门 + 格窗
+## 殿身：屋边柱 + 墙 + 正门 + 格窗
 static func walls(c: Vector3, sx: float, h: float, sz: float, wall := C_WALL, column := C_RED, door := true) -> void:
 	box(c, sx * 0.92, h, sz * 0.9, wall)
 	# 下碱
@@ -218,7 +218,7 @@ static func walls(c: Vector3, sx: float, h: float, sz: float, wall := C_WALL, co
 	for z in [-sz * 0.35, sz * 0.35]:
 		cyl(c + Vector3(sx, 0, z), 0.055, h, column, 6)
 		cyl(c + Vector3(-sx, 0, z), 0.055, h, column, 6)
-	# 额枋（彩画带）
+	# 梁上彩画带
 	box(c + Vector3(0, h - 0.12, 0), sx + 0.02, 0.12, sz + 0.02, C_BAND)
 	box(c + Vector3(0, h - 0.14, 0), sx + 0.025, 0.025, sz + 0.025, C_GOLD)
 	if door:
@@ -230,8 +230,8 @@ static func walls(c: Vector3, sx: float, h: float, sz: float, wall := C_WALL, co
 				box(c + Vector3(s * sx * 0.55 + (k - 1) * sx * 0.1, h * 0.3, sz * 0.9 + 0.012), 0.008, h * 0.4, 0.012, C_WOOD_L)
 
 
-## 屋顶：庑殿（L>0，正脊长 L）或攒尖（L=0）。W/D 为檐口半宽/半深，H 为举高，lift 为翼角起翘。
-## 瓦垄用相邻条带明暗交替表现；檐口一圈彩画封檐板；檐下一圈暗色椽底。
+## 屋顶：四坡顶（L>0，正脊长 L）或攒尖（L=0）。W/D 为屋边口半宽/半深，H 为举高，lift 为翼角起翘。
+## 瓦垄用相邻条带明暗交替表现；屋边口一圈彩画封屋边板；屋边下一圈暗色椽底。
 static func roof(base: Vector3, W: float, D: float, H: float, L: float, tile: Color, lift := 0.22, fascia := C_BAND, rings := 6, edge := 8) -> void:
 	var R: Array = []
 	for k in rings + 1:
@@ -266,7 +266,7 @@ static func roof(base: Vector3, W: float, D: float, H: float, L: float, tile: Co
 			if k == 0:
 				col = col.lightened(0.05)
 			_quad(false, a, b, c, d, out, col)
-	# 封檐板 + 椽底
+	# 封屋边板 + 椽底
 	var th := 0.07 + H * 0.04
 	for i in n:
 		var a: Vector3 = R[0][i]
@@ -277,12 +277,12 @@ static func roof(base: Vector3, W: float, D: float, H: float, L: float, tile: Co
 		var bi := Vector3(base.x + (b.x - base.x) * 0.72, base.y - th, base.z + (b.z - base.z) * 0.72)
 		_quad(false, a - Vector3.UP * th, b - Vector3.UP * th, bi, ai, Vector3.DOWN, C_WOOD.darkened(0.3))
 	var top := base.y + H
-	# 垂脊 / 戗脊：沿每一圈的角点走，贴合凹曲屋面
+	# 垂脊 / 角脊：沿每一圈的角点走，贴合凹曲屋面
 	for i in 4:
 		for k in rings:
 			_ridge(R[k][i * edge], R[k + 1][i * edge], tile.darkened(0.35))
 	if L > 0.05:
-		# 正脊 + 两端鸱吻
+		# 正脊 + 两端脊兽
 		box(Vector3(base.x, top - 0.02, base.z), L * 0.5 + 0.06, 0.1 + H * 0.05, 0.05, tile.darkened(0.35))
 		for s in [-1.0, 1.0]:
 			box(Vector3(base.x + s * (L * 0.5 + 0.04), top, base.z), 0.05, 0.16 + H * 0.12, 0.04, tile.darkened(0.35))
@@ -302,7 +302,7 @@ static func _ridge(a: Vector3, b: Vector3, col: Color) -> void:
 	_quad(false, a - side, b - side, b - side + up, a - side + up, -side, col.darkened(0.1))
 
 
-## 檐下红灯笼（发光）
+## 屋边下红灯笼（发光）
 static func lanterns(c: Vector3, sx: float, sz: float, y: float, n := 2) -> void:
 	for i in n:
 		var x := lerpf(-sx, sx, (i + 0.5) / n)
@@ -317,7 +317,7 @@ static func flag(c: Vector3, h: float, col := C_FLAG) -> void:
 	_quad(false, c + Vector3(0.02, h - 0.04, 0), c + Vector3(0.36, h - 0.08, 0), c + Vector3(0.36, h - 0.34, 0), c + Vector3(0.02, h - 0.4, 0), Vector3.FORWARD, col.darkened(0.2))
 
 
-## 一座单檐殿：台基 + 殿身 + 屋顶，返回屋檐高度
+## 一座单屋边殿：台基 + 殿身 + 屋顶，返回屋屋边高度
 static func hall_unit(c: Vector3, sx: float, sz: float, wall_h: float, tile: Color, plat_h := 0.18, wall := C_WALL, column := C_RED, pyramid := false, lift := 0.22) -> float:
 	platform(c, sx + 0.12, plat_h, sz + 0.12)
 	var y := c.y + plat_h
@@ -328,7 +328,7 @@ static func hall_unit(c: Vector3, sx: float, sz: float, wall_h: float, tile: Col
 
 
 # ------------------------------------------------------------------ 各建筑 ----
-## 宗门大殿（2 格）：三层台基、重檐金顶
+## 宗门大殿（2 格）：三层台基、双层屋顶金顶
 static func _k_hall(tier: int) -> void:
 	platform(Vector3.ZERO, 1.75, 0.22, 1.35)
 	platform(Vector3(0, 0.22, -0.05), 1.5, 0.18, 1.12)
@@ -405,7 +405,7 @@ static func _k_corridor(tier: int) -> void:
 		lanterns(Vector3(0, 0, 0.0), 0.8, 0.3, 0.72, 3)
 
 
-## 功德殿：绿琉璃单檐殿 + 香炉
+## 功德殿：绿琉璃单屋边殿 + 香炉
 static func _k_merit(tier: int) -> void:
 	var ry := hall_unit(Vector3(0, 0, -0.15), 0.62, 0.46, 0.66, C_TILE_G, 0.2)
 	cyl(Vector3(0, 0, 0.62), 0.11, 0.18, C_BRONZE, 8, 0.15)
@@ -432,7 +432,7 @@ static func _k_law(tier: int) -> void:
 		lanterns(Vector3(0, 0.22, -0.15), 0.6, 0.5, ry, 2)
 
 
-## 藏经阁：三层楼阁、三重檐
+## 藏经阁：三层楼阁、三双层屋顶
 static func _k_library(tier: int) -> void:
 	platform(Vector3.ZERO, 0.85, 0.16, 0.8)
 	var y := 0.16
@@ -554,7 +554,7 @@ static func _k_gate(tier: int) -> void:
 		box(Vector3(cos(a) * 0.82, 0.5, sin(a) * 0.82), 0.04, 0.04, 0.04, C_QI, true)
 
 
-## 护山大阵（2 格）：八卦阵盘 + 八根阵旗柱 + 阵眼灵珠
+## 护山大阵（2 格）：八方阵盘 + 八根阵旗柱 + 阵眼灵珠
 static func _k_shield(tier: int) -> void:
 	cyl(Vector3.ZERO, 1.7, 0.14, C_STONE, 8)
 	cyl(Vector3(0, 0.14, 0), 1.3, 0.06, C_STONE_D, 8)
@@ -762,7 +762,7 @@ static func _k_resonance(tier: int) -> void:
 		box(Vector3(cos(a) * 0.8, 0.16, sin(a) * 0.8), 0.03, 0.002, 0.03, C_QI, true)
 
 
-## 真传洞府：山石洞窟 + 门脸小檐 + 门前松
+## 真传洞府：山石洞窟 + 门脸小屋边 + 门前松
 static func _k_cave(tier: int) -> void:
 	rock(Vector3(0, 0, -0.25), 0.85, 1.05, 21.0, C_ROCK)
 	rock(Vector3(-0.55, 0, 0.1), 0.42, 0.6, 23.0, C_ROCK.darkened(0.05))
