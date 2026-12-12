@@ -22,9 +22,20 @@ static func _make(mode: int, rough: float) -> ShaderMaterial:
 	return m
 
 
+## R2：建筑改用 PBR 材质（core/arch.gdshader，筒瓦 / 木 / 石 / 粉墙的真实贴图与法线）
 static func arch() -> ShaderMaterial:
 	if _arch == null:
-		_arch = _make(0, 0.85)
+		var m := ShaderMaterial.new()
+		m.shader = load("res://core/arch.gdshader")
+		m.set_shader_parameter("mode", 0)
+		m.set_shader_parameter("base_rough", 0.85)
+		m.set_shader_parameter("roof_ao", load("res://art/archtex/roof_ao.jpg"))
+		m.set_shader_parameter("roof_n", load("res://art/archtex/roof_nor.jpg"))
+		for k in ["wood", "stone", "plaster"]:
+			m.set_shader_parameter(k + "_a", load("res://art/archtex/%s_diff.jpg" % k))
+			m.set_shader_parameter(k + "_n", load("res://art/archtex/%s_nor.jpg" % k))
+		_apply(m)
+		_arch = m
 	return _arch
 
 
