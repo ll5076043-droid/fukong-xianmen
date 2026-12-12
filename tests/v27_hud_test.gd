@@ -76,6 +76,13 @@ func run() -> void:
 			lv1_ok = false
 	ok("card_lock_flag", lv1_ok)
 	hud.pick_kind("library")
+	# R1：宗门里选卡出虚影；退回建造页的老路径仍在（无钩子时）
+	ok("pick_kind_starts_ghost", main._cur.interact.mode == "place" and main._cur.interact.place_kind == "library" and not hud.buildbar.visible)
+	main._cur.interact.cancel_place()
+	var hook: Callable = ui.place_hook
+	ui.place_hook = Callable()
+	hud.pick_kind("library")
+	ui.place_hook = hook
 	ok("pick_kind_opens_build", ui.page == "build" and ui.selected_kind == "library")
 	ok("sheet_hides_hud_parts", not hud.side.visible and not hud.buildbar.visible and not hud.goal.visible)
 	ui.close()

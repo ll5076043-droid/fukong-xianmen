@@ -53,6 +53,9 @@ func snap_goals() -> void:
 
 
 func apply() -> void:
+	# 外部直接改了当前值再 apply：目标值跟着对齐，免得被拉回去
+	if _seen.size() == 4 and (target != _seen[0] or yaw != _seen[1] or pitch != _seen[2] or dist != _seen[3]):
+		snap_goals()
 	var b := Basis.from_euler(Vector3(deg_to_rad(pitch), deg_to_rad(yaw), 0.0))
 	look_at_from_position(target + b * Vector3(0, 0, dist), target, Vector3.UP)
 	_seen = [target, yaw, pitch, dist]
@@ -123,6 +126,7 @@ func _process(delta: float) -> void:
 	yaw = lerpf(yaw, _g_yaw, k)
 	pitch = lerpf(pitch, _g_pitch, k)
 	dist = lerpf(dist, _g_dist, k)
+	_seen = [target, yaw, pitch, dist]
 	apply()
 
 

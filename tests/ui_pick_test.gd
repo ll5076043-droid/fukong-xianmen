@@ -21,7 +21,10 @@ func run()->void:
 	var id:int=int(main.runtime.state["buildings"][0]["id"])
 	var camera:Camera3D=root.get_camera_3d()
 	await click(camera.unproject_position(sect._points[id]))
-	assert(main.ui.page=="build" and main.ui.focused_building==id,"Building screen hit")
+	# R1：点建筑先弹场景菜单，“详情”再进建造页
+	assert(sect.interact.selected_id==id and sect.interact.menu.visible,"Building screen hit")
+	sect.interact._menu_action("detail")
+	assert(main.ui.page=="build" and main.ui.focused_building==id,"Building detail")
 	print("PASS building_screen_hit")
 	main.ui.close()
 	main.runtime.sim.spawn_orb()
