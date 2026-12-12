@@ -18,7 +18,7 @@ func _ready() -> void:
 	label.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
 	label.add_theme_constant_override("outline_size", 4)
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	label.position = Vector2(8, 112)
+	label.add_theme_constant_override("line_spacing", -2)
 	add_child(label)
 	visible = AppSettings.get_b("perf_hud")
 
@@ -38,7 +38,12 @@ func _process(delta: float) -> void:
 	var prims := vp.get_render_info(Viewport.RENDER_INFO_TYPE_VISIBLE, Viewport.RENDER_INFO_PRIMITIVES_IN_FRAME)
 	var sect: Node = get_parent().get("_cur") if get_parent() != null else null
 	var rb: int = int(sect.get("rebuild_count")) if sect != null and sect.get("rebuild_count") != null else 0
-	label.text = "%d 帧/秒 · 最慢 %.0f ms · 脚本 %.1f ms\n绘制 %d + 阴影 %d · 三角形 %d 千 · 3D 比例 %.2f · 地形重建 %d" % [
+	# 放在画面右侧、侧栏按钮下方，不挡顶栏、目标卡和建造栏
+	var sz := get_viewport().get_visible_rect().size
+	label.position = Vector2(sz.x - 250.0, sz.y * 0.42)
+	label.size = Vector2(240, 0)
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	label.text = "%d 帧/秒 · 最慢 %.0f ms\n脚本 %.1f ms\n绘制 %d + 阴影 %d\n三角形 %d 千 · 3D %.2f · 重建 %d" % [
 		roundi(_frames / _acc), _worst * 1000.0, Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0,
 		draws, shadow, prims / 1000, vp.scaling_3d_scale, rb]
 	_acc = 0.0

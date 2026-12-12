@@ -53,6 +53,7 @@ var _t := 0.0
 var _toast_t := 0.0
 var _last_status := ""
 var _cards_sig := ""
+var _banner_sig := ""
 
 
 static func _style(c: Color, radius := 10, border := Color(0, 0, 0, 0)) -> StyleBoxFlat:
@@ -458,6 +459,12 @@ func refresh() -> void:
 		banner_title.text = ev[0][0] + ("  等 %d 件" % ev.size() if ev.size() > 1 else "")
 		var txt: String = ev[0][1]
 		banner_desc.text = txt.substr(0, 42) + ("…" if txt.length() > 42 else "")
+	# v31：横幅文字变了就把高度收回到内容高度（自动换行的标签量过一次窄宽度后，面板会一直保持被撑高的高度）
+	if banner.visible:
+		var bsig := banner_title.text + banner_desc.text
+		if bsig != _banner_sig or banner.size.y > banner.get_combined_minimum_size().y + 4.0:
+			_banner_sig = bsig
+			banner.size = Vector2(banner.size.x, 0)
 	badge.visible = not ev.is_empty()
 	badge.text = str(ev.size())
 	(side_btns["scene_switch"] as Button).text = ("宗\n宗门" if ui.is_map else "州\n九州")

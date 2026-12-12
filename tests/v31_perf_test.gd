@@ -122,6 +122,11 @@ func run() -> void:
 	rt.state["res"]["stone"] = 0.0
 	hud.refresh()
 	ok("hud_cards_rebuilt_on_afford_change", hud.cards_box.get_child_count() > 0 and hud.cards_box.get_child(0) != c0)
+	# 5b 事件横幅被撑高后会收回到内容高度
+	rt.sim.event_payloads.append({"uid": 9191, "id": "realm", "n": 1})
+	hud.banner.size = Vector2(hud.banner.size.x, 600)
+	hud.refresh()
+	ok("banner_height_shrinks", not hud.banner.visible or hud.banner.size.y <= hud.banner.get_combined_minimum_size().y + 4.0, str(hud.banner.size.y))
 	# 6 界面通知只在游戏秒推进时发出
 	rt.running = true
 	rt.state["speed"] = 1
