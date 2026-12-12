@@ -75,7 +75,7 @@ static func _build_disciple(rank: int) -> void:
 		ArchGen.sphere(Vector3(s * 0.17, 0.36, 0.18), 0.05, skin, Vector3.ONE, 3, 6)
 	# 头
 	ArchGen.sphere(Vector3(0, 1.0, 0.01), 0.30, skin, Vector3(1.0, 0.95, 0.95), 7, 12)
-	# 头发：后脑压过来的半壳 + 刘海 + 大发髻 + 簪子
+	# 头发：后脑压过来的半壳 + 刘海 + 大发髻 + 发饰
 	ArchGen.sphere(Vector3(0, 1.06, -0.05), 0.31, hair, Vector3(1.04, 0.95, 0.98), 7, 12)
 	ArchGen.sphere(Vector3(0, 1.17, 0.12), 0.2, hair, Vector3(1.3, 0.55, 0.9), 4, 10)
 	ArchGen.sphere(Vector3(0, 1.36, -0.06), 0.17, hair, Vector3(1.0, 0.9, 1.0), 5, 10)
