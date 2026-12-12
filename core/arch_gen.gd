@@ -88,6 +88,55 @@ static func mesh(kind: String, tier := 0) -> ArrayMesh:
 static var _gl_n := 0
 
 
+## v34：用同一套基本形体拼任意模型（弟子、飞剑等），fn 里直接调用 box / cyl / sphere。结果按 key 缓存。
+static func build(key: String, fn: Callable) -> ArrayMesh:
+	if _cache.has(key):
+		return _cache[key]
+	_st = SurfaceTool.new()
+	_st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	_gl = SurfaceTool.new()
+	_gl.begin(Mesh.PRIMITIVE_TRIANGLES)
+	_xf = Transform3D.IDENTITY
+	_gl_n = 0
+	fn.call()
+	_xf = Transform3D.IDENTITY
+	var am := _st.commit()
+	am.surface_set_material(0, material())
+	if _gl_n > 0:
+		_gl.commit(am)
+		am.surface_set_material(1, glow_material())
+	_cache[key] = am
+	return am
+
+
+## 设置后续形体的局部变换（用于斜放的部件），build 结束时自动复位
+static func set_xf(t: Transform3D) -> void:
+	_xf = t
+
+
+## 球（可压扁：k 为各轴缩放），lat 纬向段数，lon 经向段数
+static func sphere(c: Vector3, r: float, col: Color, k := Vector3.ONE, lat := 6, lon := 10, glow := false) -> void:
+	for j in lat:
+		var t0 := PI * j / lat
+		var t1 := PI * (j + 1) / lat
+		for i in lon:
+			var a0 := TAU * i / lon
+			var a1 := TAU * (i + 1) / lon
+			var p := [Vector3(sin(t0) * cos(a0), cos(t0), sin(t0) * sin(a0)), Vector3(sin(t0) * cos(a1), cos(t0), sin(t0) * sin(a1)),
+				Vector3(sin(t1) * cos(a1), cos(t1), sin(t1) * sin(a1)), Vector3(sin(t1) * cos(a0), cos(t1), sin(t1) * sin(a0))]
+			var m: Vector3 = (p[0] + p[1] + p[2] + p[3]).normalized()
+			var shade := col.darkened(0.10 * (0.5 - 0.5 * m.y))
+			var q: Array = []
+			for v in p:
+				q.append(c + Vector3(v.x * k.x, v.y * k.y, v.z * k.z) * r)
+			if j == 0:
+				_tri(glow, q[0], q[2], q[3], m, shade)
+			elif j == lat - 1:
+				_tri(glow, q[0], q[1], q[2], m, shade)
+			else:
+				_quad(glow, q[0], q[1], q[2], q[3], m, shade)
+
+
 # ------------------------------------------------------------------ 基本形体 ----
 static func _h(x: float, y: float) -> float:
 	var v := sin(x * 12.9898 + y * 78.233) * 43758.5453

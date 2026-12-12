@@ -1,0 +1,517 @@
+class_name DiscipleAnim
+extends Node3D
+## v34：弟子动起来。只读游戏状态（job / isl / away / rank / realm），不改存档、不用游戏随机数。
+## 每个弟子一个小「大脑」：按当前差事选目的地，走过去（一颠一颠、左右摆、转身），到了做对应动作：
+##   work 执役：走到所属建筑正门前弯腰干活（灵田、灵林蹲着干）
+##   cult 修炼：去练功场、演武场、聚灵阵、藏经阁、传功殿、洞府周围打坐（没有就在大殿前），身上冒灵光
+##   secl 闭关：在洞府（没有就在大殿）前打坐，灵光更浓
+##   idle 待命：在本岛空地上闲逛、停一停再走
+## 路太远、要跨岛、或直线会穿过建筑时，改为御剑飞行（离地前倾，脚下飞剑，身后拖蓝光）。
+## 绘制：三种弟子各一个 MultiMesh、飞剑一个、灵光点一个，共 5 次绘制，每帧只改实例变换。
+
+const WALK_SPEED := 1.7
+const FLY_SPEED := 9.0
+const FLY_RISE := 3.2
+const SCALE := 1.3          # 远景下看得清（建筑约 1.9 格宽）
+const FAR := 16.0
+const SPARK_MAX := 96
+const RANKS := ["disciple_outer", "disciple_inner", "disciple_true"]
+const CULT_TYPES := ["train", "arena", "array", "library", "chuangong", "cave", "resonance", "corridor"]
+const CROUCH_TYPES := ["field", "wood", "beast"]
+
+var sect: Node3D            # scenes/sect.gd：ground(x,z)、_isl_tiles、runtime
+var runtime: GameRuntime
+var brains: Dictionary = {}  # seed(float) -> Dictionary
+var _mm: Dictionary = {}     # rank model -> MultiMeshInstance3D
+var _sword: MultiMeshInstance3D
+var _spark: MultiMeshInstance3D
+var _sparks: Array = []      # [pos, vel, life, max, color]
+var _occ: Dictionary = {}
+var _bld_occ: Dictionary = {} # Vector2i -> building id
+var _land: Dictionary = {}    # 所有已拥有岛的格子（走路不出岛）
+var _plan_key := 0
+var _rng := RandomNumberGenerator.new()
+var paused := false          # 测试用：冻结
+var step_scale := 1.0        # 低画质时可降频
+var _acc := 0.0
+
+
+static func robe_mesh(rank: int) -> ArrayMesh:
+	return ArchGen.build("disciple#%d" % rank, func(): _build_disciple(rank))
+
+
+static func sword_mesh() -> ArrayMesh:
+	return ArchGen.build("flying_sword", func(): _build_sword())
+
+
+static func _build_sword() -> void:
+	ArchGen.box(Vector3(0, 0, 0.05), 0.05, 0.025, 0.62, Color(0.86, 0.90, 0.95))
+	ArchGen.box(Vector3(0, 0.025, 0.05), 0.012, 0.012, 0.6, Color(0.55, 1.0, 0.95), true)
+	ArchGen.box(Vector3(0, -0.01, -0.62), 0.13, 0.05, 0.03, ArchGen.C_GOLD)
+	ArchGen.box(Vector3(0, -0.005, -0.8), 0.03, 0.035, 0.16, ArchGen.C_WOOD)
+	ArchGen.sphere(Vector3(0, 0.01, -0.98), 0.045, ArchGen.C_GOLD, Vector3.ONE, 4, 6)
+
+
+## Q 版弟子：大头、大发髻、圆台道袍、腰带、袖子、背剑。正面 +Z，脚底 y=0，高约 1.5。
+static func _build_disciple(rank: int) -> void:
+	var robe: Color = [Color(0.62, 0.80, 0.93), Color(0.94, 0.95, 0.97), Color(0.97, 0.95, 0.90)][rank]
+	var trim: Color = [Color(0.36, 0.56, 0.74), Color(0.40, 0.62, 0.86), Color(0.86, 0.68, 0.28)][rank]
+	var sash: Color = [Color(0.42, 0.66, 0.46), Color(0.36, 0.56, 0.82), Color(0.80, 0.30, 0.22)][rank]
+	var skin := Color(0.98, 0.84, 0.72)
+	var hair := Color(0.16, 0.11, 0.08)
+	# 袍身（下宽上窄）+ 下摆滚边
+	ArchGen.cyl(Vector3(0, 0.0, 0), 0.40, 0.07, trim, 12, 0.39)
+	ArchGen.cyl(Vector3(0, 0.07, 0), 0.39, 0.66, robe, 12, 0.21)
+	# 交领
+	ArchGen.cyl(Vector3(0, 0.70, 0), 0.215, 0.06, trim, 10, 0.17)
+	ArchGen.box(Vector3(0.04, 0.42, 0.25), 0.025, 0.3, 0.02, trim)
+	# 腰带 + 垂下的带子
+	ArchGen.cyl(Vector3(0, 0.46, 0), 0.30, 0.07, sash, 12, 0.285)
+	ArchGen.box(Vector3(-0.08, 0.28, 0.30), 0.03, 0.18, 0.015, sash)
+	# 两袖 + 手（拢在身前）
+	for s in [-1.0, 1.0]:
+		ArchGen.sphere(Vector3(s * 0.25, 0.52, 0.04), 0.13, robe, Vector3(0.8, 1.35, 1.0), 4, 8)
+		ArchGen.sphere(Vector3(s * 0.21, 0.36, 0.13), 0.075, trim, Vector3.ONE, 3, 6)
+		ArchGen.sphere(Vector3(s * 0.17, 0.36, 0.18), 0.05, skin, Vector3.ONE, 3, 6)
+	# 头
+	ArchGen.sphere(Vector3(0, 1.0, 0.01), 0.30, skin, Vector3(1.0, 0.95, 0.95), 7, 12)
+	# 头发：后脑压过来的半壳 + 刘海 + 大发髻 + 簪子
+	ArchGen.sphere(Vector3(0, 1.06, -0.05), 0.31, hair, Vector3(1.04, 0.95, 0.98), 7, 12)
+	ArchGen.sphere(Vector3(0, 1.17, 0.12), 0.2, hair, Vector3(1.3, 0.55, 0.9), 4, 10)
+	ArchGen.sphere(Vector3(0, 1.36, -0.06), 0.17, hair, Vector3(1.0, 0.9, 1.0), 5, 10)
+	ArchGen.box(Vector3(0, 1.36, -0.06), 0.2, 0.025, 0.02, ArchGen.C_GOLD if rank > 0 else Color(0.85, 0.80, 0.70))
+	if rank == 2:
+		ArchGen.sphere(Vector3(0, 1.5, -0.06), 0.05, ArchGen.C_GOLD, Vector3.ONE, 3, 6)
+	# 五官：眼、腮红、嘴
+	for s in [-1.0, 1.0]:
+		ArchGen.box(Vector3(s * 0.095, 0.96, 0.275), 0.03, 0.06, 0.015, Color(0.07, 0.05, 0.05))
+		ArchGen.box(Vector3(s * 0.15, 0.91, 0.255), 0.035, 0.025, 0.01, Color(0.96, 0.62, 0.58))
+	ArchGen.box(Vector3(0, 0.875, 0.278), 0.025, 0.012, 0.01, Color(0.62, 0.22, 0.20))
+	# 背剑：斜放在背后
+	ArchGen.set_xf(Transform3D(Basis(Vector3.BACK, deg_to_rad(-38)), Vector3(0, 0.66, -0.3)))
+	ArchGen.box(Vector3(0, -0.05, 0), 0.03, 0.62, 0.012, Color(0.86, 0.88, 0.92))
+	ArchGen.box(Vector3(0, -0.06, 0), 0.08, 0.025, 0.025, ArchGen.C_GOLD)
+	ArchGen.box(Vector3(0, -0.24, 0), 0.025, 0.18, 0.02, ArchGen.C_WOOD)
+	ArchGen.set_xf(Transform3D.IDENTITY)
+
+
+func _ready() -> void:
+	_rng.seed = 20261212
+	for i in RANKS.size():
+		_mm[RANKS[i]] = _make_mm("Disciples_" + RANKS[i], robe_mesh(i), true)
+	_sword = _make_mm("DiscipleSwords", sword_mesh(), false)
+	var sm := SphereMesh.new()
+	sm.radius = 0.06
+	sm.height = 0.12
+	sm.radial_segments = 6
+	sm.rings = 3
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.vertex_color_use_as_albedo = true
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	sm.material = m
+	_spark = _make_mm("DiscipleSparks", sm, false)
+	_spark.multimesh.instance_count = SPARK_MAX
+	_spark.multimesh.visible_instance_count = 0
+
+
+func _make_mm(n: String, mesh: Mesh, shadow: bool) -> MultiMeshInstance3D:
+	var mi := MultiMeshInstance3D.new()
+	mi.name = n
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	if n == "DiscipleSparks":
+		mm.use_colors = true
+	mm.mesh = mesh
+	mm.custom_aabb = AABB(Vector3(-160, -80, -160), Vector3(320, 200, 320))
+	mi.multimesh = mm
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(mi)
+	return mi
+
+
+static func model_of(rank: int) -> String:
+	return RANKS[2] if rank >= 3 else (RANKS[1] if rank >= 2 else RANKS[0])
+
+
+## 游戏状态变了（弟子增减、差事、建筑、岛）就调用；只增删大脑和重排计划，不重置正在走的路。
+func sync() -> void:
+	if runtime == null or sect == null:
+		return
+	_occ = {}
+	_bld_occ = {}
+	var B: Dictionary = runtime.sim.B
+	for b in runtime.state["buildings"]:
+		var s := int(B.get(b["type"], {}).get("s", 1))
+		for i in s:
+			for j in s:
+				_occ[Vector2i(int(b["x"]) + i, int(b["z"]) + j)] = 1
+				_bld_occ[Vector2i(int(b["x"]) + i, int(b["z"]) + j)] = int(b["id"])
+	_land = {}
+	for isl in sect._isl_tiles:
+		for t in sect._isl_tiles[isl]:
+			_land[t] = 1
+	var plans := _assign()
+	var seen := {}
+	for d in runtime.state["disciples"]:
+		var key: float = float(d["seed"])
+		if d.get("away", false):
+			continue
+		seen[key] = true
+		var plan: Dictionary = plans.get(key, {"act": "idle"})
+		var br: Dictionary = brains.get(key, {})
+		if br.is_empty():
+			var p0: Vector3 = _spawn_pos(d)
+			br = {"pos": p0, "yaw": float(d["seed"]) * 3.0, "phase": absf(float(d["seed"])) * 10.0, "mode": "arrive",
+				"act": "", "plan": {}, "target": p0, "from": p0, "fly_t": 0.0, "fly_len": 1.0, "wait": 0.0, "isl": -1}
+			brains[key] = br
+		br["rank"] = int(d["rank"])
+		br["realm"] = int(d["realm"])
+		var isl := _island(d)
+		var changed: bool = str(plan.get("act")) != str(br["act"]) or int(plan.get("bid", -1)) != int(br["plan"].get("bid", -1)) or isl != int(br["isl"])
+		br["isl"] = isl
+		if changed:
+			br["act"] = plan["act"]
+			br["plan"] = plan
+			_go(br, _spot(br, plan, d))
+	for k in brains.keys():
+		if not seen.has(k):
+			brains.erase(k)
+	_write()
+
+
+func count() -> int:
+	return brains.size()
+
+
+func pos_of(seed: float) -> Vector3:
+	var br: Dictionary = brains.get(seed, {})
+	return br["pos"] if not br.is_empty() else Vector3.INF
+
+
+func _island(d: Dictionary) -> int:
+	var island: int = int(d.get("isl", 0))
+	if island < 0 or island >= runtime.state["owned"].size() or not runtime.state["owned"][island]:
+		island = 0
+	return island
+
+
+func _spawn_pos(d: Dictionary) -> Vector3:
+	var isl := _island(d)
+	var tl: Array = sect._isl_tiles.get(isl, [])
+	var free: Array = tl.filter(func(t): return not _occ.has(t))
+	if free.is_empty():
+		free = tl
+	if free.is_empty():
+		return Vector3(0, sect.ground(0, 0), 0)
+	var t: Vector2i = free[int(absf(float(d["seed"])) * 7919.0) % free.size()]
+	return _tile_pos(t, float(d["seed"]))
+
+
+func _tile_pos(t: Vector2i, s: float) -> Vector3:
+	var x := t.x * 2.0 + sin(s * 17.0) * 0.6
+	var z := t.y * 2.0 + cos(s * 13.0) * 0.6
+	return Vector3(x, sect.ground(x, z), z)
+
+
+## 按游戏结算的顺序把执役弟子分到有 workers 的建筑上，修炼弟子分到修炼场所
+func _assign() -> Dictionary:
+	var out := {}
+	var B: Dictionary = runtime.sim.B
+	var slots: Array = []
+	var cult_b: Array = []
+	var cave_b: Array = []
+	var hall_b: Dictionary = {}
+	for b in runtime.state["buildings"]:
+		var def: Dictionary = B.get(b["type"], {})
+		for q in int(def.get("workers", 0)):
+			slots.append([b, q])
+		if b["type"] in CULT_TYPES:
+			cult_b.append(b)
+		if b["type"] == "cave":
+			cave_b.append(b)
+		if b["type"] == "hall":
+			hall_b = b
+	var wi := 0
+	var ci := 0
+	var si := 0
+	for d in runtime.state["disciples"]:
+		if d.get("away", false):
+			continue
+		var key: float = float(d["seed"])
+		var job := str(d.get("job", "idle"))
+		if float(d.get("secl", 0)) > 0.0 or job == "secl":
+			var b: Dictionary = cave_b[si % cave_b.size()] if not cave_b.is_empty() else hall_b
+			out[key] = {"act": "secl", "bid": int(b.get("id", -1)), "slot": si}
+			si += 1
+		elif job == "work" and wi < slots.size():
+			out[key] = {"act": "work", "bid": int(slots[wi][0]["id"]), "slot": int(slots[wi][1])}
+			wi += 1
+		elif job == "cult":
+			var b2: Dictionary = cult_b[ci % cult_b.size()] if not cult_b.is_empty() else hall_b
+			out[key] = {"act": "cult", "bid": int(b2.get("id", -1)), "slot": int(floorf(float(ci) / float(maxi(1, cult_b.size()))))}
+			ci += 1
+		else:
+			out[key] = {"act": "idle"}
+	return out
+
+
+func _bld(id: int) -> Dictionary:
+	for b in runtime.state["buildings"]:
+		if int(b["id"]) == id:
+			return b
+	return {}
+
+
+## 建筑正门前（或周围一圈）的站位
+func _spot(br: Dictionary, plan: Dictionary, d: Dictionary) -> Vector3:
+	var b: Dictionary = _bld(int(plan.get("bid", -1)))
+	if b.is_empty():
+		var tl: Array = sect._isl_tiles.get(int(br["isl"]), [])
+		var here: Vector3 = br["pos"]
+		# 闲逛：就近（约 4 格内）找空地，大多走着去
+		var free: Array = tl.filter(func(t): return not _occ.has(t) and Vector2(t.x * 2.0 - here.x, t.y * 2.0 - here.z).length() < 8.0)
+		if free.is_empty():
+			free = tl.filter(func(t): return not _occ.has(t))
+		if free.is_empty():
+			return br["pos"]
+		return _tile_pos(free[_rng.randi() % free.size()], float(d["seed"]) + _rng.randf())
+	var s := float(runtime.sim.B.get(b["type"], {}).get("s", 1))
+	var c := Vector3((float(b["x"]) + (s - 1.0) * 0.5) * 2.0, 0, (float(b["z"]) + (s - 1.0) * 0.5) * 2.0)
+	var rot := deg_to_rad(float(b.get("rot", 0)) * 90.0)
+	var slot := int(plan.get("slot", 0))
+	var off: Vector3
+	if plan["act"] == "work":
+		off = Vector3((float(slot) - 0.5) * 1.15, 0, s * 1.05 + 0.95)
+	else:
+		# 修炼 / 闭关：围成一圈，面朝建筑
+		var a := PI + float(slot) * 0.95 + (0.5 if plan["act"] == "secl" else 0.0)
+		var r := s * 1.15 + 0.75 + 0.6 * floorf(float(slot) / 6.0)
+		off = Vector3(sin(a) * r, 0, -cos(a) * r)
+	var p := c + Basis(Vector3.UP, rot) * off
+	# 站位落在岛外或别的建筑上：依次换到左、右、后侧
+	for q in 4:
+		var pq := c + Basis(Vector3.UP, rot + q * PI * 0.5) * off
+		var tq := Vector2i(int(round(pq.x / 2.0)), int(round(pq.z / 2.0)))
+		if (_land.is_empty() or _land.has(tq)) and not _occ.has(tq):
+			p = pq
+			break
+	var tp := Vector2i(int(round(p.x / 2.0)), int(round(p.z / 2.0)))
+	if not _land.is_empty() and (not _land.has(tp) or _occ.has(tp)):
+		var best := Vector2i.ZERO
+		var bd := INF
+		for t in _land:
+			if _occ.has(t):
+				continue
+			var dd := Vector2(t.x * 2.0 - p.x, t.y * 2.0 - p.z).length_squared()
+			if dd < bd:
+				bd = dd
+				best = t
+		if bd < INF:
+			p = Vector3(best.x * 2.0, 0, best.y * 2.0).lerp(p, 0.25)
+	p.y = sect.ground(p.x, p.z)
+	br["face"] = c
+	return p
+
+
+func _go(br: Dictionary, target: Vector3) -> void:
+	br["target"] = target
+	br["from"] = br["pos"]
+	var p: Vector3 = br["pos"]
+	var dist := Vector2(target.x - p.x, target.z - p.z).length()
+	if dist < 0.15:
+		br["mode"] = "arrive"
+		return
+	if dist > FAR or absf(target.y - p.y) > 2.5 or _blocked(p, target):
+		br["mode"] = "fly"
+		br["fly_t"] = 0.0
+		br["fly_len"] = maxf(0.6, dist / FLY_SPEED + 0.8)
+	else:
+		br["mode"] = "walk"
+
+
+## 直线是否穿过建筑占地（目标建筑本身除外）
+func _blocked(a: Vector3, b: Vector3) -> bool:
+	var n := int(Vector2(b.x - a.x, b.z - a.z).length() / 0.6) + 1
+	for i in range(1, n):
+		var p := a.lerp(b, float(i) / n)
+		var t := Vector2i(int(round(p.x / 2.0)), int(round(p.z / 2.0)))
+		if _occ.has(t) or (not _land.is_empty() and not _land.has(t)):
+			return true
+	return false
+
+
+func _process(delta: float) -> void:
+	if paused or runtime == null:
+		return
+	_acc += delta
+	if _acc < 1.0 / 60.0 / step_scale:
+		return
+	advance(minf(_acc, 0.1))
+	_acc = 0.0
+
+
+## 推进 dt 秒（测试可直接调用）
+func advance(dt: float) -> void:
+	for k in brains:
+		_tick(brains[k], dt)
+	_tick_sparks(dt)
+	_write()
+
+
+func _tick(br: Dictionary, dt: float) -> void:
+	br["phase"] = float(br["phase"]) + dt * 6.0
+	var p: Vector3 = br["pos"]
+	var mode := str(br["mode"])
+	var tgt: Vector3 = br["target"]
+	if mode == "walk":
+		var dir := Vector3(tgt.x - p.x, 0, tgt.z - p.z)
+		var L := dir.length()
+		var stepv := WALK_SPEED * dt
+		if L <= stepv:
+			p = tgt
+			br["mode"] = "arrive"
+		else:
+			dir /= L
+			p += dir * stepv
+			p.y = sect.ground(p.x, p.z)
+			_turn(br, atan2(dir.x, dir.z), dt)
+	elif mode == "fly":
+		br["fly_t"] = float(br["fly_t"]) + dt
+		var u := clampf(float(br["fly_t"]) / float(br["fly_len"]), 0.0, 1.0)
+		var e := u * u * (3.0 - 2.0 * u)
+		var a: Vector3 = br["from"]
+		var top := maxf(a.y, tgt.y) + FLY_RISE + Vector2(tgt.x - a.x, tgt.z - a.z).length() * 0.06
+		var h := lerpf(a.y, tgt.y, e) + sin(u * PI) * (top - lerpf(a.y, tgt.y, 0.5))
+		var np := Vector3(lerpf(a.x, tgt.x, e), h, lerpf(a.z, tgt.z, e))
+		var dv := np - p
+		if Vector2(dv.x, dv.z).length() > 0.001:
+			_turn(br, atan2(dv.x, dv.z), dt)
+		p = np
+		if _rng.randf() < 0.7:
+			_emit(p + Vector3(0, 0.05, 0), Vector3(0, 0.2, 0) - dv.normalized() * 0.6, Color(0.6, 0.92, 1.0, 0.9), 0.55)
+		if u >= 1.0:
+			br["mode"] = "arrive"
+	else:
+		# 到达：看差事做动作
+		var act := str(br["act"])
+		if br.has("face") and act != "idle":
+			var f: Vector3 = br["face"]
+			_turn(br, atan2(f.x - p.x, f.z - p.z) if act == "work" else atan2(p.x - f.x, p.z - f.z), dt)
+		if act == "idle":
+			br["wait"] = float(br["wait"]) - dt
+			if float(br["wait"]) <= 0.0:
+				if br.get("idled", false):
+					br["idled"] = false
+					br.erase("face")
+					_go(br, _spot(br, {"act": "idle"}, {"seed": br["phase"]}))
+				else:
+					br["idled"] = true
+					br["wait"] = 1.5 + _rng.randf() * 3.5
+		elif act == "cult" or act == "secl":
+			var rate := 0.12 if act == "cult" else 0.3
+			if _rng.randf() < rate * dt * 60.0 * 0.25:
+				var col := Color(0.62, 0.95, 1.0, 0.9) if int(br["realm"]) < 2 else Color(1.0, 0.86, 0.5, 0.9)
+				_emit(p + Vector3(_rng.randf_range(-0.35, 0.35), 0.3 + _rng.randf() * 0.5, _rng.randf_range(-0.35, 0.35)), Vector3(0, 0.55, 0), col, 1.1)
+	br["pos"] = p
+
+
+func _turn(br: Dictionary, want: float, dt: float) -> void:
+	var y := float(br["yaw"])
+	var d := wrapf(want - y, -PI, PI)
+	br["yaw"] = y + d * minf(1.0, dt * 10.0)
+
+
+## 当前姿态 -> 变换（与参考一致：走路一颠一颠左右摆，干活弯腰，打坐压低浮起，御剑前倾）
+func pose(br: Dictionary) -> Transform3D:
+	var p: Vector3 = br["pos"]
+	var ph := float(br["phase"])
+	var yaw := float(br["yaw"])
+	var pitch := 0.0
+	var roll := 0.0
+	var sy := 1.0
+	var y := 0.0
+	var mode := str(br["mode"])
+	var act := str(br["act"])
+	if mode == "walk":
+		y = absf(sin(ph * 1.6)) * 0.08
+		roll = sin(ph * 1.6) * 0.07
+	elif mode == "fly":
+		y = 0.18 + sin(ph) * 0.06
+		pitch = 0.14
+	elif act == "work":
+		var crouch: bool = str(_bld(int(br["plan"].get("bid", -1))).get("type", "")) in CROUCH_TYPES
+		pitch = (0.25 + absf(sin(ph * 0.9)) * 0.25) if crouch else absf(sin(ph * 0.9)) * 0.22
+		sy = 0.88 if crouch else 1.0
+		y = absf(sin(ph * 0.9)) * 0.05
+	elif act == "cult" or act == "secl":
+		sy = 0.78
+		y = 0.15 + sin(ph * 0.3) * 0.08
+	else:
+		sy = 1.0 + sin(ph * 0.5) * 0.015
+	var basis := Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, pitch) * Basis(Vector3.BACK, roll)
+	return Transform3D(basis.scaled(Vector3(SCALE, sy * SCALE, SCALE)), p + Vector3(0, y, 0))
+
+
+func _write() -> void:
+	var lists := {}
+	for m in RANKS:
+		lists[m] = []
+	var swords: Array = []
+	for k in brains:
+		var br: Dictionary = brains[k]
+		var t := pose(br)
+		lists[model_of(int(br["rank"]))].append(t)
+		if str(br["mode"]) == "fly":
+			swords.append(Transform3D(Basis(Vector3.UP, float(br["yaw"])).scaled(Vector3.ONE * SCALE), t.origin + Vector3(0, -0.02, 0)))
+	for m in RANKS:
+		_fill(_mm[m], lists[m])
+	_fill(_sword, swords)
+
+
+func _fill(mi: MultiMeshInstance3D, arr: Array) -> void:
+	var mm := mi.multimesh
+	if mm.instance_count < arr.size():
+		mm.instance_count = maxi(arr.size(), mm.instance_count * 2 + 8)
+	for i in arr.size():
+		mm.set_instance_transform(i, arr[i])
+	mm.visible_instance_count = arr.size()
+	mi.visible = arr.size() > 0
+
+
+func visible_count() -> int:
+	var n := 0
+	for m in RANKS:
+		n += maxi(0, (_mm[m] as MultiMeshInstance3D).multimesh.visible_instance_count)
+	return n
+
+
+func flying_count() -> int:
+	return maxi(0, _sword.multimesh.visible_instance_count)
+
+
+func _emit(p: Vector3, v: Vector3, c: Color, life: float) -> void:
+	if _sparks.size() >= SPARK_MAX:
+		return
+	_sparks.append([p, v, life, life, c])
+
+
+func _tick_sparks(dt: float) -> void:
+	var mm := _spark.multimesh
+	var i := 0
+	while i < _sparks.size():
+		var s: Array = _sparks[i]
+		s[2] = float(s[2]) - dt
+		if float(s[2]) <= 0.0:
+			_sparks.remove_at(i)
+			continue
+		s[0] = (s[0] as Vector3) + (s[1] as Vector3) * dt
+		i += 1
+	for j in _sparks.size():
+		var s2: Array = _sparks[j]
+		var k := float(s2[2]) / float(s2[3])
+		mm.set_instance_transform(j, Transform3D(Basis().scaled(Vector3.ONE * (0.5 + k * 0.7)), s2[0]))
+		var c: Color = s2[4]
+		mm.set_instance_color(j, Color(c.r, c.g, c.b, c.a * k))
+	mm.visible_instance_count = _sparks.size()
+	_spark.visible = not _sparks.is_empty()

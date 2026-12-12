@@ -59,6 +59,7 @@ var _terrain_key := 0
 var _bld_key := 0
 var _orb_key := 0
 var _dis_key := 0
+var _bld_key_prev := 0
 var _bld_nodes: Dictionary = {}    # id -> [mesh, marker, hash]
 var _orb_nodes: Dictionary = {}    # uid -> MeshInstance3D
 var _terrain_nodes: Array = []
@@ -82,8 +83,8 @@ func _orb_sig() -> int:
 	return hash(a)
 func _dis_sig() -> int:
 	var a:=[]
-	for d in runtime.state["disciples"]:a.append([d["seed"],d.get("away",false),d["rank"],d.get("isl",0)])
-	return hash([a,runtime.state["owned"]])
+	for d in runtime.state["disciples"]:a.append([d["seed"],d.get("away",false),d["rank"],d.get("isl",0),d.get("job",""),d["realm"],float(d.get("secl",0))>0])
+	return hash([a,runtime.state["owned"],runtime.state["buildings"].size()])
 func refresh_state() -> void:
 	if runtime==null:return
 	if _data.is_empty():_data=SectSim.load_data()
@@ -105,7 +106,8 @@ func refresh_state() -> void:
 		_orb_key=ok_
 		_sync_orbs(terrain_changed)
 	var dk:=_dis_sig()
-	if terrain_changed or dk!=_dis_key:
+	if terrain_changed or dk!=_dis_key or bk!=_bld_key_prev:
+		_bld_key_prev=bk
 		_dis_key=dk
 		_sync_disciples()
 	_signature="%d|%d|%d|%d" % [tk,bk,ok_,dk]
@@ -210,9 +212,13 @@ func _sync_orbs(all:bool) -> void:
 			n.queue_free()
 			_orb_nodes.erase(uid)
 			_orb_points.erase(uid)
-## 弟子：每种模型一个 MultiMesh（共 3 个），增减弟子只改实例变换，不再重新合批网格。
-## v33：弟子在宗门里的站位（与 _sync_disciples 同一算法），特效用
+## v34：弟子由 DiscipleAnim 驱动（走路、干活、打坐、御剑），每种弟子仍是一个 MultiMesh。
+var anim: DiscipleAnim
+## 弟子当前位置（特效用）；还没生成时退回旧的站位算法
 func disciple_pos(d:Dictionary) -> Vector3:
+	if anim!=null:
+		var p:Vector3=anim.pos_of(float(d["seed"]))
+		if p!=Vector3.INF:return p
 	var island:int=int(d.get("isl",0))
 	if island<0 or island>=_data["islands"].size() or not runtime.state["owned"][island]:island=0
 	var tl: Array = _isl_tiles.get(island, [])
@@ -221,42 +227,17 @@ func disciple_pos(d:Dictionary) -> Vector3:
 	var z:float=tt.y*2+cos(d["seed"]*13)*0.6
 	return Vector3(x,ground(x,z),z)
 func _sync_disciples() -> void:
-	var xf:={"disciple_outer":[],"disciple_inner":[],"disciple_true":[]}
-	var count:=0
-	for d in runtime.state["disciples"]:
-		if d.get("away",false):continue
-		var island:int=int(d.get("isl",0))
-		if island<0 or island>=_data["islands"].size() or not runtime.state["owned"][island]:island=0
-		var tl: Array = _isl_tiles.get(island, [])
-		var tt: Vector2i = tl[int(absf(d["seed"]) * 7919.0) % tl.size()] if not tl.is_empty() else Vector2i(0, 0)
-		var x:float=tt.x*2+sin(d["seed"]*17)*0.6
-		var z:float=tt.y*2+cos(d["seed"]*13)*0.6
-		var model:String="disciple_true" if d["rank"]>=3 else ("disciple_inner" if d["rank"]>=2 else "disciple_outer")
-		xf[model].append(Prefab.place(model,1.5,Vector3(x,ground(x,z),z),d["seed"]*180))
-		count+=1
-	for model in xf:
-		var mi:MultiMeshInstance3D=_dis_mm.get(model)
-		if mi==null:
-			mi=MultiMeshInstance3D.new()
-			mi.name="Disciples_"+model
-			var mm:=MultiMesh.new()
-			mm.transform_format=MultiMesh.TRANSFORM_3D
-			mm.mesh=Prefab.get_mesh(model)
-			mi.multimesh=mm
-			add_child(mi)
-			_dis_mm[model]=mi
-		var arr:Array=xf[model]
-		var mm:MultiMesh=mi.multimesh
-		if mm.instance_count<arr.size():
-			mm.instance_count=maxi(arr.size(),mm.instance_count*2+8)
-		for i in arr.size():mm.set_instance_transform(i,arr[i])
-		mm.visible_instance_count=arr.size()
-		mi.visible=arr.size()>0
-	_live.set_meta("disciple_count",count)
+	if anim==null:
+		anim=DiscipleAnim.new()
+		anim.name="DiscipleAnim"
+		anim.runtime=runtime
+		anim.sect=self
+		add_child(anim)
+		_dis_mm=anim._mm
+	anim.sync()
+	_live.set_meta("disciple_count",anim.count())
 func disciple_instances() -> int:
-	var n:=0
-	for m in _dis_mm:n+=maxi(0,(_dis_mm[m] as MultiMeshInstance3D).multimesh.visible_instance_count)
-	return n
+	return anim.visible_count() if anim!=null else 0
 func _process(delta:float)->void:
 	_timer+=delta
 	_rise_tick(delta)
