@@ -311,11 +311,11 @@ func pending_events() -> Array:
 func _build_side() -> void:
 	side = VBoxContainer.new()
 	side.name = "SideBar"
-	side.add_theme_constant_override("separation", 8)
+	side.add_theme_constant_override("separation", 6)
 	add_child(side)
 	for s in SIDE:
 		var key: String = s[0]
-		var b := _btn(side, s[1] + "\n" + s[2], _side_cb(key), "side_" + key, 17, Vector2(72, 72))
+		var b := _btn(side, s[1] + "\n" + s[2], _side_cb(key), "side_" + key, 16, Vector2(72, 64))
 		b.add_theme_stylebox_override("normal", _style(C_PANEL, 14, UiTheme.GOLD_DIM))
 		side_btns[key] = b
 	badge = Label.new()

@@ -4,6 +4,7 @@ func _init()->void:call_deferred("run")
 func click(point:Vector2)->void:
 	var down:=InputEventMouseButton.new()
 	down.position=point;down.global_position=point;down.button_index=MOUSE_BUTTON_LEFT;down.pressed=true
+	if main.ui.hud!=null:main.ui.hud.side.visible=false  # v48：无头窗口里侧栏落在画面中间，点击测的是 3D 拾取，先藏侧栏
 	root.push_input(down,true)
 	var up:InputEventMouseButton=down.duplicate()
 	up.pressed=false
