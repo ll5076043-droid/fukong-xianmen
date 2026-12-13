@@ -39,5 +39,8 @@ func run() -> void:
 	main._cur._finish_setup()
 	ok(main._cur.find_children("*", "Orbit", true, false).size() == ncam, "finish_setup idempotent")
 	main._check_3d("sect")
+	ok(main.SECT != null and main.SECT.can_instantiate(), "sect script loaded at runtime")
+	ok(ErrorLog.text().contains("脚本自检：0 个有问题"), "script probe all ok")
+	ok(ErrorLog.full_text().contains("--- godot.log"), "full_text has godot.log part")
 	print("R47_DIAG_ALL_PASS" if fails == 0 else "R47_DIAG_FAIL %d" % fails)
 	quit()

@@ -30,5 +30,22 @@ static func text() -> String:
 	return "\n".join(_items)
 
 
+## v49：再附上引擎自己的日志（user://logs/godot.log，开启了文件日志）里的报错行，能看到日志装好之前的脚本编译错误。
+static func full_text() -> String:
+	var out := text()
+	var f := FileAccess.open("user://logs/godot.log", FileAccess.READ)
+	if f == null:
+		return out + "\n--- godot.log 不存在 ---"
+	var lines: Array = []
+	var take_next := false
+	while not f.eof_reached() and lines.size() < 120:
+		var l := f.get_line()
+		var hit := l.contains("ERROR") or l.contains("SCRIPT") or l.contains("Parse")
+		if hit or take_next:
+			lines.append(l.substr(0, 220))
+		take_next = hit
+	return out + "\n--- godot.log ---\n" + "\n".join(lines)
+
+
 static func clear() -> void:
 	_items.clear()

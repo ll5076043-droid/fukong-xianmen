@@ -1,8 +1,9 @@
 extends Node
 ## 样机入口：宗门 <-> 大地图。命令行参数（-- 之后）：--scene=map  --stats
 
-const SECT := preload("res://scenes/sect.gd")
-const MAP := preload("res://scenes/map.gd")
+## v49：不再 preload 场景脚本——那样脚本出错发生在日志装好之前，真机上看不到原因。改成装好日志后再加载并逐个自检。
+var SECT: GDScript = null
+var MAP: GDScript = null
 
 var runtime: GameRuntime
 var _cur: Node
@@ -14,6 +15,9 @@ func _ready() -> void:
 	EngineLogger.install()
 	get_tree().quit_on_go_back=false
 	ErrorLog.push("boot", "设备 %s · %s %s · GPU %s / %s · %s" % [OS.get_model_name(), OS.get_name(), OS.get_version(), RenderingServer.get_video_adapter_vendor(), RenderingServer.get_video_adapter_name(), RenderingServer.get_video_adapter_api_version()])
+	probe_scripts()
+	SECT = load("res://scenes/sect.gd") as GDScript
+	MAP = load("res://scenes/map.gd") as GDScript
 	var args := OS.get_cmdline_user_args()
 	runtime = GameRuntime.new()
 	add_child(runtime)
@@ -38,7 +42,11 @@ func go(which: String) -> void:
 	_which = which
 	AudioKit.scene("sect" if which == "sect" else "map")
 	var t0 := Time.get_ticks_msec()
-	_cur = SECT.new() if which == "sect" else MAP.new()
+	var scr: GDScript = SECT if which == "sect" else MAP
+	if scr == null or not scr.can_instantiate():
+		ErrorLog.push("scene", "%s 脚本无法实例化，跳过" % which)
+		return
+	_cur = scr.new()
 	_cur.runtime = runtime
 	if which == "sect":
 		_cur.ui = ui
@@ -142,7 +150,7 @@ func _check_3d(which: String) -> void:
 		diag_banner.anchor_right = 0.96
 		diag_banner.anchor_top = 0.30
 		diag_banner.pressed.connect(func() -> void:
-			DisplayServer.clipboard_set(ErrorLog.text())
+			DisplayServer.clipboard_set(ErrorLog.full_text())
 			diag_banner.text = "日志已复制（%d 条），直接粘贴发给我就行。再点一次关闭。" % ErrorLog.size()
 			diag_banner.pressed.connect(func() -> void: diag_banner.get_parent().queue_free(); diag_banner = null, CONNECT_ONE_SHOT), CONNECT_ONE_SHOT)
 		cl.add_child(diag_banner)
@@ -154,8 +162,29 @@ func _recent_errors(n: int) -> String:
 	var items := ErrorLog.entries()
 	for i in range(items.size() - 1, -1, -1):
 		var e := str(items[i])
-		if e.contains("[engine-script]") or e.contains("[engine-error]") or e.contains("[engine-shader]") or e.contains("[sect]"):
+		if e.contains("[engine-script]") or e.contains("[engine-error]") or e.contains("[engine-shader]") or e.contains("[sect]") or e.contains("[probe]"):
 			out.push_front(e.substr(0, 160))
 			if out.size() >= n:
 				break
 	return "\n".join(out) if out.size() > 0 else "（暂无报错记录）"
+
+
+## v49：开机把 core/ 和 scenes/ 下每个脚本都加载一遍，加载失败或不能实例化的记进错误日志（真机黑屏排查用）。
+static func probe_scripts() -> Array:
+	var bad: Array = []
+	for d: String in ["res://core", "res://scenes"]:
+		for f in DirAccess.get_files_at(d):
+			var fn := f.trim_suffix(".remap")
+			if not fn.ends_with(".gd"):
+				continue
+			var p: String = d + "/" + fn
+			var r: Resource = load(p)
+			var g := r as GDScript
+			if g == null:
+				bad.append(fn)
+				ErrorLog.push("probe", "%s 加载失败" % fn)
+			elif not g.can_instantiate() and not g.is_abstract():
+				bad.append(fn)
+				ErrorLog.push("probe", "%s 编译失败（不能实例化）" % fn)
+	ErrorLog.push("probe", "脚本自检：%d 个有问题 %s" % [bad.size(), str(bad)])
+	return bad

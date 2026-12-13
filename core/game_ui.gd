@@ -996,7 +996,7 @@ func settings_page() -> void:
 		label(ErrorLog.tail(30))
 		label("…仅显示最近30条，复制可得全部。")
 	begin_grid(2)
-	button(content, "一键复制日志", func(): DisplayServer.clipboard_set(ErrorLog.text()); status.text = "日志已复制（%d 条）" % ErrorLog.size(), "copy_errlog")
+	button(content, "一键复制日志", func(): DisplayServer.clipboard_set(ErrorLog.full_text()); status.text = "日志已复制（%d 条）" % ErrorLog.size(), "copy_errlog")
 	button(content, "清空日志", func(): ErrorLog.clear(); render(), "clear_errlog")
 	end_card()
 	end_card()
