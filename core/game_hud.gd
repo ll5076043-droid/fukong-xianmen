@@ -16,11 +16,16 @@ const GOAL_ORDER := ["b10", "d8", "isl3", "orb10", "r2", "exp3", "bg1", "ax1", "
 const SHICHEN := "子丑寅卯辰巳午未申酉戌亥"
 const WX := {"clear": "晴", "mist": "雾", "rain": "雨", "snow": "雪", "storm": "雷暴"}
 const SIDE := [["scene_switch", "州", "九州"], ["disciples", "弟", "弟子"], ["build", "营", "营造"], ["events", "事", "事件"], ["records", "鉴", "图鉴"], ["settings", "设", "设置"], ["menu", "单", "菜单"]]
+const SIDE_ICON := {"scene_switch": "map", "disciples": "disciples", "build": "build", "events": "events", "records": "records", "settings": "settings", "menu": "menu"}
 const C_PANEL := UiTheme.PANEL_SOFT
 const C_GOLD := UiTheme.GOLD
 const C_TEXT := UiTheme.TEXT
 const C_DIM := UiTheme.DIM
 const C_UP := Color("abd7b4")
+## R6 建造卡尺寸（竖屏 / 横屏）
+const CARD_W := 124
+const CARD_H := 156
+const CARD_H_LAND := 112
 const C_DOWN := Color("edba8c")
 
 var ui: Node
@@ -71,11 +76,46 @@ static func _style(c: Color, radius := 10, border := Color(0, 0, 0, 0)) -> Style
 
 
 ## v38：顶栏底部一条金线
-static func _top_style() -> StyleBoxFlat:
-	var s := _style(Color(0.06, 0.05, 0.04, 0.9), 0)
-	s.border_color = UiTheme.GOLD_DIM
-	s.border_width_bottom = 2
+static func _top_style() -> StyleBox:
+	var t := UiTheme.tex("res://art/ui/frames/topbar.png")
+	if t == null:
+		var f := _style(Color(0.06, 0.05, 0.04, 0.9), 0)
+		f.border_color = UiTheme.GOLD_DIM
+		f.border_width_bottom = 2
+		return f
+	var s := StyleBoxTexture.new()
+	s.texture = t
+	s.texture_margin_bottom = 16
+	s.texture_margin_top = 4
+	s.axis_stretch_horizontal = StyleBoxTexture.AXIS_STRETCH_MODE_TILE
+	s.content_margin_left = 10
+	s.content_margin_right = 10
+	s.content_margin_top = 6
+	s.content_margin_bottom = 14
 	return s
+
+
+## R6：红印章（贴图底 + 金白字）
+func _seal(parent: Node, ch: String, px: int, fs: int) -> Control:
+	var p := PanelContainer.new()
+	p.custom_minimum_size = Vector2(px, px)
+	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var t := UiTheme.tex("res://art/ui/frames/seal.png")
+	if t != null:
+		var sb := StyleBoxTexture.new()
+		sb.texture = t
+		sb.texture_margin_left = 10
+		sb.texture_margin_right = 10
+		sb.texture_margin_top = 10
+		sb.texture_margin_bottom = 10
+		p.add_theme_stylebox_override("panel", sb)
+	else:
+		p.add_theme_stylebox_override("panel", _style(UiTheme.SEAL, 8))
+	parent.add_child(p)
+	var l := _lbl(p, ch, fs, Color("fbe6b0"))
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	return p
 
 
 func _lbl(parent: Node, text: String, size: int, col := C_TEXT) -> Label:
@@ -98,6 +138,7 @@ func _btn(parent: Node, text: String, cb: Callable, key: String, size := 20, min
 	b.pressed.connect(func(): AudioKit.sfx("click"))
 	b.pressed.connect(cb)
 	parent.add_child(b)
+	UiTheme.press_pop(b)
 	return b
 
 
@@ -136,12 +177,14 @@ func _build_top() -> void:
 	var r1 := HBoxContainer.new()
 	r1.name = "Row1"
 	v.add_child(r1)
-	var seal := _lbl(r1, "仙", 24, Color("fbe6b0"))
-	seal.add_theme_stylebox_override("normal", _style(Color("9b3a2e"), 8))
+	var seal := _seal(r1, "仙", 40, 24)
+	seal.name = "BrandSeal"
 	brand = _lbl(r1, "", 21, C_GOLD)
 	brand.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	clock_label = _lbl(r1, "", 19, C_TEXT)
 	sound_btn = _btn(r1, "", _toggle_sound, "hud_sound", 17, Vector2(84, 44))
+	sound_btn.expand_icon = false
+	sound_btn.add_theme_constant_override("icon_max_width", 26)
 	var r2 := HBoxContainer.new()
 	r2.name = "Chips"
 	r2.add_theme_constant_override("separation", 6)
@@ -150,14 +193,22 @@ func _build_top() -> void:
 		var p := PanelContainer.new()
 		p.name = "chip_" + c[0]
 		p.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		p.add_theme_stylebox_override("panel", _style(Color(1, 1, 1, 0.06), 8))
+		p.add_theme_stylebox_override("panel", UiTheme.frame("chip", 8, 4, 3, Color(1, 1, 1, 0.06), Color(0, 0, 0, 0)))
 		p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		p.tooltip_text = c[1]
 		r2.add_child(p)
 		var cv := VBoxContainer.new()
-		cv.add_theme_constant_override("separation", 0)
+		cv.add_theme_constant_override("separation", -2)
 		p.add_child(cv)
-		var n := _lbl(cv, c[1], 14, C_DIM)
-		n.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		# R6：资源名换成图标（名字留作极小字，方便新手认）
+		var ih := HBoxContainer.new()
+		ih.alignment = BoxContainer.ALIGNMENT_CENTER
+		ih.add_theme_constant_override("separation", 2)
+		ih.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		cv.add_child(ih)
+		ih.add_child(UiTheme.icon_rect(c[0], 26))
+		var n := _lbl(ih, c[1], 12, C_DIM)
+		n.name = "name"
 		var val := _lbl(cv, "0", 19, C_TEXT)
 		val.name = "value"
 		val.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -179,9 +230,10 @@ func _build_goal() -> void:
 	goal.name = "GoalCard"
 	goal.custom_minimum_size = Vector2(280, 96)
 	goal.focus_mode = Control.FOCUS_NONE
-	goal.add_theme_stylebox_override("normal", _style(C_PANEL, 12, UiTheme.GOLD_DIM))
-	goal.add_theme_stylebox_override("hover", _style(Color(0.16, 0.12, 0.08, 0.92), 12, UiTheme.GOLD))
-	goal.add_theme_stylebox_override("pressed", _style(Color(0.16, 0.12, 0.08, 0.92), 12, UiTheme.GOLD))
+	goal.add_theme_stylebox_override("normal", UiTheme.frame("card", 12, 10, 6, C_PANEL, UiTheme.GOLD_DIM))
+	goal.add_theme_stylebox_override("hover", UiTheme.frame("card", 12, 10, 6, C_PANEL, UiTheme.GOLD))
+	goal.add_theme_stylebox_override("pressed", UiTheme.frame("card", 12, 10, 6, C_PANEL, UiTheme.GOLD))
+	UiTheme.press_pop(goal)
 	goal.pressed.connect(func(): AudioKit.sfx("click"); ui.open_page("records"))
 	add_child(goal)
 	var v := VBoxContainer.new()
@@ -193,7 +245,7 @@ func _build_goal() -> void:
 	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	v.add_child(h)
 	var tag := _lbl(h, "目标", 14, Color("1a130c"))
-	tag.add_theme_stylebox_override("normal", _style(C_GOLD, 6))
+	tag.add_theme_stylebox_override("normal", UiTheme.frame("tab_on", 8, 8, 2, C_GOLD, C_GOLD))
 	goal_title = _lbl(h, "", 18, C_GOLD)
 	goal_desc = _lbl(v, "", 15, C_TEXT)
 	goal_desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -273,9 +325,8 @@ func _build_banner() -> void:
 	h.name = "StripRow"
 	h.add_theme_constant_override("separation", 10)
 	banner.add_child(h)
-	var seal := _lbl(h, "急", 20, Color("fbe6b0"))
+	var seal := _seal(h, "急", 40, 22)
 	seal.name = "Seal"
-	seal.add_theme_stylebox_override("normal", _style(UiTheme.SEAL, 6))
 	seal.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 0)
@@ -315,8 +366,26 @@ func _build_side() -> void:
 	add_child(side)
 	for s in SIDE:
 		var key: String = s[0]
-		var b := _btn(side, s[1] + "\n" + s[2], _side_cb(key), "side_" + key, 16, Vector2(72, 64))
-		b.add_theme_stylebox_override("normal", _style(C_PANEL, 14, UiTheme.GOLD_DIM))
+		# R6：圆钮 + 图标 + 小字（原来是「字 + 两字名」两行纯文字）
+		var b := _btn(side, "", _side_cb(key), "side_" + key, 13, Vector2(72, 72))
+		b.add_theme_stylebox_override("normal", UiTheme.frame("round", 36, 0, 0, C_PANEL, UiTheme.GOLD_DIM))
+		b.add_theme_stylebox_override("hover", UiTheme.frame("round", 36, 0, 0, C_PANEL, UiTheme.GOLD))
+		b.add_theme_stylebox_override("pressed", UiTheme.frame("round", 36, 0, 0, C_PANEL, UiTheme.GOLD))
+		var bv := VBoxContainer.new()
+		bv.name = "Face"
+		bv.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		bv.alignment = BoxContainer.ALIGNMENT_CENTER
+		bv.add_theme_constant_override("separation", -2)
+		bv.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		b.add_child(bv)
+		var ic := UiTheme.icon_rect(SIDE_ICON.get(key, "menu"), 34)
+		ic.name = "Icon"
+		ic.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		bv.add_child(ic)
+		var cap := _lbl(bv, s[2], 14, C_TEXT)
+		cap.name = "Cap"
+		cap.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		b.tooltip_text = s[2]
 		side_btns[key] = b
 	badge = Label.new()
 	badge.name = "Badge"
@@ -325,7 +394,7 @@ func _build_side() -> void:
 	badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	badge.visible = false
 	side_btns["events"].add_child(badge)
-	badge.position = Vector2(44, -6)
+	badge.position = Vector2(48, -4)
 
 
 func _side_cb(key: String) -> Callable:
@@ -341,7 +410,7 @@ func _side_cb(key: String) -> Callable:
 func _build_buildbar() -> void:
 	buildbar = PanelContainer.new()
 	buildbar.name = "BuildBar"
-	buildbar.add_theme_stylebox_override("panel", _style(Color(0.06, 0.05, 0.04, 0.9), 14, UiTheme.GOLD_DIM))
+	buildbar.add_theme_stylebox_override("panel", UiTheme.frame("panel", 30, 14, 12, Color(0.06, 0.05, 0.04, 0.9), UiTheme.GOLD_DIM))
 	add_child(buildbar)
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 6)
@@ -354,12 +423,16 @@ func _build_buildbar() -> void:
 		var key: String = t[0]
 		var b := _btn(tabs, t[1], func(): tab = key; collapsed = false; _cards_sig = ""; refresh(), "btab_" + key, 18, Vector2(0, 46))
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.icon = UiTheme.icon(key)
+		b.expand_icon = false
+		b.add_theme_constant_override("icon_max_width", 26)
 		tab_btns[key] = b
 	collapse_btn = _btn(tabs, "", func(): collapsed = not collapsed; refresh(), "btab_collapse", 16, Vector2(72, 46))
 	cards_scroll = ScrollContainer.new()
 	cards_scroll.name = "CardsScroll"
 	cards_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	cards_scroll.custom_minimum_size = Vector2(0, 104)
+	cards_scroll.custom_minimum_size = Vector2(0, CARD_H)
+	cards_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
 	v.add_child(cards_scroll)
 	cards_box = HBoxContainer.new()
 	cards_box.add_theme_constant_override("separation", 8)
@@ -399,22 +472,69 @@ func _rebuild_cards() -> void:
 		var cost: Dictionary = d.get("cost", {})
 		var afford: bool = rt.sim.can_pay(cost)
 		var line2: String = ("%d 阶解锁" % int(d["lvl"])) if locked else ui.cost_text(cost)
-		var b := Button.new()
-		b.name = "card_" + k
-		b.text = str(d["name"]) + "\n" + line2
-		b.custom_minimum_size = Vector2(132, 64 if landscape else 96)
-		b.add_theme_font_size_override("font_size", 16)
-		b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		b.focus_mode = Control.FOCUS_NONE
+		var b := _card(k, str(d["name"]), cost, locked, afford, "%d 阶解锁" % int(d["lvl"]) if locked else "")
 		b.set_meta("kind", k)
 		b.set_meta("locked", locked)
 		b.set_meta("afford", afford)
-		if locked:
-			b.modulate = Color(1, 1, 1, 0.5)
-		elif not afford:
-			b.add_theme_color_override("font_color", C_DOWN)
+		b.set_meta("line2", line2)
 		b.pressed.connect(func(): AudioKit.sfx("click"); pick_kind(k))
 		cards_box.add_child(b)
+
+
+## R6 建造卡：缩略图 + 名字 + 费用（资源小图标 + 数字）。买不起 = 数字转橙；未解锁 = 暗框 + 锁字
+func _card(k: String, title: String, cost: Dictionary, locked: bool, afford: bool, lock_txt: String) -> Button:
+	var b := Button.new()
+	b.name = "card_" + k
+	b.tooltip_text = title
+	b.custom_minimum_size = Vector2(CARD_W, CARD_H_LAND if landscape else CARD_H)
+	b.focus_mode = Control.FOCUS_NONE
+	var fr := "bcard_lock" if locked else "bcard"
+	b.add_theme_stylebox_override("normal", UiTheme.frame(fr, 14, 6, 6))
+	b.add_theme_stylebox_override("hover", UiTheme.frame("bcard", 14, 6, 6))
+	b.add_theme_stylebox_override("pressed", UiTheme.frame("bcard", 14, 6, 6))
+	b.add_theme_stylebox_override("disabled", UiTheme.frame("bcard_lock", 14, 6, 6))
+	UiTheme.press_pop(b)
+	var v := VBoxContainer.new()
+	v.name = "Face"
+	v.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 6)
+	v.add_theme_constant_override("separation", 0)
+	v.alignment = BoxContainer.ALIGNMENT_CENTER
+	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	b.add_child(v)
+	var th := TextureRect.new()
+	th.name = "Thumb"
+	th.texture = UiTheme.thumb(k)
+	th.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	th.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	th.custom_minimum_size = Vector2(0, 52 if landscape else 84)
+	th.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	th.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if locked:
+		th.modulate = Color(0.45, 0.42, 0.38, 0.8)
+	v.add_child(th)
+	var nm := _lbl(v, title, 17, C_GOLD if not locked else C_DIM)
+	nm.name = "Name"
+	nm.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	nm.clip_text = true
+	nm.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	var row := HBoxContainer.new()
+	row.name = "Cost"
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 2)
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	v.add_child(row)
+	if locked:
+		_lbl(row, lock_txt, 14, C_DIM)
+	elif cost.is_empty():
+		_lbl(row, "免费", 14, C_UP)
+	else:
+		var keys := cost.keys()
+		for i in mini(keys.size(), 3):
+			var rk: String = keys[i]
+			row.add_child(UiTheme.icon_rect(rk, 18))
+			var have: float = float(ui.runtime.state["res"].get(rk, 0.0))
+			_lbl(row, fmt(float(cost[rk])), 14, C_TEXT if have >= float(cost[rk]) else C_DOWN)
+	return b
 
 
 ## 选建筑：转到营造页并选中该建筑（落点仍在营造页里选，v30 改为场景内虚影）
@@ -456,7 +576,11 @@ func refresh() -> void:
 	var S: Dictionary = rt.state
 	brand.text = " 浮空仙门 · %d 阶" % int(S["level"]) + ("" if rt.running else " · 已暂停")
 	clock_label.text = "第%d日 %s · %s " % [int(S["day"]), shichen(float(S["t"])), WX.get(S["wx"], S["wx"])]
-	sound_btn.text = "音·关" if AppSettings.get_b("muted") else "音·开"
+	var muted := AppSettings.get_b("muted")
+	sound_btn.text = "关" if muted else "开"
+	if sound_btn.get_meta("m", -1) != int(muted):
+		sound_btn.set_meta("m", int(muted))
+		sound_btn.icon = UiTheme.icon("sound_off" if muted else "sound_on")
 	var rates: Dictionary = S.get("rates", {})
 	for c in CHIPS:
 		var k: String = c[0]
@@ -505,11 +629,22 @@ func refresh() -> void:
 			banner.size = Vector2(banner.custom_minimum_size.x, strip_height())
 	badge.visible = not ev.is_empty()
 	badge.text = str(ev.size())
-	(side_btns["scene_switch"] as Button).text = ("宗\n宗门" if ui.is_map else "州\n九州")
+	var sw: Button = side_btns["scene_switch"]
+	var sw_cap: Label = sw.get_node("Face/Cap")
+	if sw_cap.text != ("宗门" if ui.is_map else "九州"):
+		sw_cap.text = "宗门" if ui.is_map else "九州"
+		(sw.get_node("Face/Icon") as TextureRect).texture = UiTheme.icon("sect" if ui.is_map else "map")
 	side.visible = not _sheet_open()
 	buildbar.visible = not _sheet_open() and not ui.is_map and not ui.placing
 	for k in tab_btns:
-		(tab_btns[k] as Button).modulate = Color(1, 0.92, 0.7) if k == tab and not collapsed else Color(1, 1, 1, 0.8)
+		var on: bool = k == tab and not collapsed
+		var tb: Button = tab_btns[k]
+		if tb.get_meta("on", -1) != int(on):
+			tb.set_meta("on", int(on))
+			tb.add_theme_stylebox_override("normal", UiTheme.tab_box(on))
+			tb.add_theme_stylebox_override("hover", UiTheme.tab_box(on))
+			tb.add_theme_color_override("font_color", Color("1a130c") if on else C_TEXT)
+			tb.add_theme_color_override("font_hover_color", Color("1a130c") if on else UiTheme.TEXT_HI)
 	collapse_btn.text = "展开" if collapsed else "收起"
 	cards_scroll.visible = not collapsed
 	if not collapsed:
@@ -574,9 +709,8 @@ func layout(is_land: bool, si: Vector4) -> void:
 	_place_goal()
 	side.position = Vector2(W - 72 - pad - si.z, top_h + si.y + 10)
 	var bb_h := 134.0 if is_land else 170.0
-	cards_scroll.custom_minimum_size = Vector2(0, 70 if is_land else 104)
-	for c in cards_box.get_children():
-		(c as Control).custom_minimum_size = Vector2(132, 64 if is_land else 96)
+	cards_scroll.custom_minimum_size = Vector2(0, CARD_H_LAND if is_land else CARD_H)
+	_cards_sig = ""
 	buildbar.custom_minimum_size = Vector2(W - pad * 2 - si.x - si.z - (90 if is_land else 0), 0)
 	buildbar.size = Vector2(buildbar.custom_minimum_size.x, 0)
 	buildbar.reset_size()
@@ -601,7 +735,7 @@ func top_height() -> float:
 
 ## 界面上会显示的所有固定汉字（测试用：检查字体子集里都有）
 static func fixed_text() -> String:
-	var s := "仙浮空门阶已暂停第日时音关开目标前往处理宗门有事待决等件生产修炼宗门景致收起展开解锁万秒" + SHICHEN
+	var s := "仙浮空门阶已暂停第日时音关开目标前往处理宗门有事待决等件生产修炼宗门景致收起展开解锁万秒急免费" + SHICHEN
 	for c in CHIPS:
 		s += c[1]
 	for k in WX:
@@ -630,10 +764,20 @@ func _isle_card() -> void:
 	var i := next_isle()
 	var b := Button.new()
 	b.name = "card_isle"
-	b.custom_minimum_size = Vector2(150, 64 if landscape else 96)
+	b.custom_minimum_size = Vector2(150, CARD_H_LAND if landscape else CARD_H)
 	b.add_theme_font_size_override("font_size", 16)
 	b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	b.focus_mode = Control.FOCUS_NONE
+	b.add_theme_stylebox_override("normal", UiTheme.frame("bcard", 14, 8, 8))
+	b.add_theme_stylebox_override("hover", UiTheme.frame("bcard", 14, 8, 8))
+	b.add_theme_stylebox_override("pressed", UiTheme.frame("bcard", 14, 8, 8))
+	b.add_theme_stylebox_override("disabled", UiTheme.frame("bcard_lock", 14, 8, 8))
+	b.icon = UiTheme.icon("sect")
+	b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	b.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
+	b.expand_icon = false
+	b.add_theme_constant_override("icon_max_width", 56)
+	UiTheme.press_pop(b)
 	if i < 0:
 		b.text = "召唤浮岛\n五岛已齐"
 		b.disabled = true

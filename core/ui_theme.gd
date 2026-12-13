@@ -40,11 +40,8 @@ static func box(bg: Color, border := Color(0, 0, 0, 0), bw := 1, radius := 6, mx
 
 
 ## 面板外框：金色双线感（2 像素描边 + 阴影）
-static func sheet_box() -> StyleBoxFlat:
-	var s := box(PANEL, GOLD_DIM, 2, 12, 14, 12)
-	s.shadow_color = Color(0, 0, 0, 0.45)
-	s.shadow_size = 8
-	return s
+static func sheet_box() -> StyleBox:
+	return frame("panel", 30, 18, 16, PANEL, GOLD_DIM)
 
 
 ## 分节标题：金字，下方一条细金线
@@ -57,10 +54,10 @@ static func heading_box() -> StyleBoxFlat:
 
 
 ## 分页标签：选中 = 金底深字；未选 = 透明底
-static func tab_box(active: bool) -> StyleBoxFlat:
+static func tab_box(active: bool) -> StyleBox:
 	if active:
-		return box(GOLD, GOLD, 1, 6, 12, 8)
-	return box(Color(0, 0, 0, 0.18), GOLD_DIM.darkened(0.2), 1, 6, 12, 8)
+		return frame("tab_on", 10, 12, 8, GOLD, GOLD)
+	return frame("tab_off", 10, 12, 8, Color(0, 0, 0, 0.18), GOLD_DIM.darkened(0.2))
 
 
 static func build(font_scale: float, colorblind: bool) -> Theme:
@@ -69,10 +66,10 @@ static func build(font_scale: float, colorblind: bool) -> Theme:
 	t.default_font_size = int(round(22.0 * font_scale))
 	var text := Color.WHITE if colorblind else TEXT
 	# 按钮
-	var normal := box(WOOD, GOLD_DIM)
-	var hover := box(WOOD_HI, GOLD)
-	var pressed := box(GOLD.darkened(0.45), GOLD)
-	var disabled := box(Color(0.12, 0.10, 0.085, 0.9), Color(0.3, 0.26, 0.2))
+	var normal := frame("button", 12, 14, 10, WOOD, GOLD_DIM)
+	var hover := frame("button_hi", 12, 14, 10, WOOD_HI, GOLD)
+	var pressed := frame("button_down", 12, 14, 11, GOLD.darkened(0.45), GOLD)
+	var disabled := frame("button_off", 12, 14, 10, Color(0.12, 0.10, 0.085, 0.9), Color(0.3, 0.26, 0.2))
 	for cls in ["Button", "OptionButton", "MenuButton"]:
 		t.set_stylebox("normal", cls, normal)
 		t.set_stylebox("hover", cls, hover)
@@ -113,7 +110,7 @@ static func build(font_scale: float, colorblind: bool) -> Theme:
 	t.set_color("font_color", "RichTextLabel", text)
 	t.set_color("default_color", "RichTextLabel", text)
 	# 容器与面板
-	t.set_stylebox("panel", "PanelContainer", box(PANEL_SOFT, GOLD_DIM, 1, 10, 12, 10))
+	t.set_stylebox("panel", "PanelContainer", frame("card", 12, 12, 10, PANEL_SOFT, GOLD_DIM))
 	t.set_constant("separation", "VBoxContainer", GAP_M)
 	t.set_constant("separation", "HBoxContainer", GAP_S + 2)
 	t.set_constant("h_separation", "GridContainer", GAP_S + 2)
@@ -127,7 +124,7 @@ static func build(font_scale: float, colorblind: bool) -> Theme:
 	t.set_color("font_disabled_color", "PopupMenu", OFF)
 	t.set_constant("v_separation", "PopupMenu", 14)
 	# 弹窗
-	var win := box(PANEL, GOLD, 2, 12, 16, 14)
+	var win := frame("panel", 30, 18, 16, PANEL, GOLD)
 	t.set_stylebox("embedded_border", "Window", win)
 	t.set_stylebox("embedded_unfocused_border", "Window", win)
 	t.set_stylebox("panel", "AcceptDialog", box(PANEL, Color(0, 0, 0, 0), 0, 0, 16, 14))
@@ -182,8 +179,11 @@ static func check_icon(on: bool, n := 24) -> ImageTexture:
 
 
 static func card_box(accent: Color) -> StyleBoxFlat:
-	var s := box(Color(0.11, 0.09, 0.07, 0.92), Color(accent, 0.8), 1, 10, 14, 10)
+	var s := box(Color(0.12, 0.095, 0.07, 0.94), Color(accent, 0.8), 1, 10, 14, 10)
 	s.border_width_left = 4
+	s.shadow_color = Color(0, 0, 0, 0.35)
+	s.shadow_size = 3
+	s.shadow_offset = Vector2(0, 2)
 	s.content_margin_left = 16
 	return s
 
@@ -204,3 +204,76 @@ static func danger(b: Button) -> void:
 const RANK_COL := [Color("a39a88"), Color("d8ccb0"), Color("7fae92"), Color("d9b56a")]
 const ACCENT_EVENT := Color("d9824f")
 const ACCENT_WORLD := Color("8fa8c8")
+
+
+# ---------------------------------------------------------- R6 贴图框体 ----
+## 框体贴图（art/ui/frames，本作自制，tools/ui/make_frames.py 生成）。缺图时退回纯色框，绝不返回 null。
+static var _tex_cache: Dictionary = {}
+
+
+static func tex(path: String) -> Texture2D:
+	if _tex_cache.has(path):
+		return _tex_cache[path]
+	var t: Texture2D = null
+	if ResourceLoader.exists(path):
+		t = load(path) as Texture2D
+	_tex_cache[path] = t
+	return t
+
+
+static func frame(name: String, margin := 12, mx := 14, my := 10, fallback_bg := PANEL, fallback_border := GOLD_DIM) -> StyleBox:
+	var t := tex("res://art/ui/frames/%s.png" % name)
+	if t == null:
+		return box(fallback_bg, fallback_border, 1, 8, mx, my)
+	var s := StyleBoxTexture.new()
+	s.texture = t
+	s.texture_margin_left = margin
+	s.texture_margin_right = margin
+	s.texture_margin_top = margin
+	s.texture_margin_bottom = margin
+	s.content_margin_left = mx
+	s.content_margin_right = mx
+	s.content_margin_top = my
+	s.content_margin_bottom = my
+	return s
+
+
+## 图标（art/ui/icons，game-icons.net CC BY 3.0，署名见 models/CREDITS.txt）；缺图返回 null，调用方要判空
+static func icon(name: String) -> Texture2D:
+	return tex("res://art/ui/icons/%s.png" % name)
+
+
+## 建筑缩略图（art/ui/thumbs，用场景同款模型离线渲染）
+static func thumb(kind: String) -> Texture2D:
+	return tex("res://art/ui/thumbs/%s.png" % kind)
+
+
+static func icon_rect(name: String, px: int) -> TextureRect:
+	var r := TextureRect.new()
+	r.texture = icon(name)
+	r.custom_minimum_size = Vector2(px, px)
+	r.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	r.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return r
+
+
+## 按下回弹（轻微缩放），只动 scale，不影响布局
+static func press_pop(b: Control) -> void:
+	b.button_down.connect(func():
+		b.pivot_offset = b.size * 0.5
+		var tw := b.create_tween()
+		tw.tween_property(b, "scale", Vector2(0.94, 0.94), 0.06))
+	b.button_up.connect(func():
+		var tw := b.create_tween()
+		tw.tween_property(b, "scale", Vector2.ONE, 0.16).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT))
+
+
+## 面板弹出：淡入 + 上移
+static func pop_in(c: Control, dy := 24.0) -> void:
+	var y0 := c.position.y
+	c.modulate.a = 0.0
+	c.position.y = y0 + dy
+	var tw := c.create_tween().set_parallel(true)
+	tw.tween_property(c, "modulate:a", 1.0, 0.18)
+	tw.tween_property(c, "position:y", y0, 0.24).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)

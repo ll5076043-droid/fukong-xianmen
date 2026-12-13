@@ -190,7 +190,13 @@ func _sync_buildings(all:bool) -> void:
 		var size: float = float(def["s"])*1.9*(1+0.08*(b["lvl"]-1))
 		var entity:=MeshInstance3D.new()
 		entity.name="BuildingMesh_"+str(id)
-		if ArchGen.has(b["type"]):
+		var fk := flora_kind(b["type"])
+		if fk >= 0:
+			# R6：灵林、灵树改用自制枝叶树（原来的低模方块树太粗）
+			entity.mesh=Flora.tree_mesh(fk, id % 3)
+			var kf:=0.92*(1.0+0.08*(float(b["lvl"])-1.0))
+			entity.transform=Transform3D(Basis(Vector3.UP,deg_to_rad(float(b["rot"])*90+float(id%7)*20)).scaled(Vector3.ONE*kf),pos)
+		elif ArchGen.has(b["type"]):
 			# v32：程序化古建筑，每种建筑一个模型；等级分三档（屋下灯笼、加层等）
 			entity.mesh=ArchGen.mesh(b["type"],ArchGen.tier_of(int(b["lvl"])))
 			var k:=1.0+0.08*(float(b["lvl"])-1.0)
@@ -581,7 +587,19 @@ func building_info(id: int) -> Dictionary:
 
 
 ## 某种建筑的模型和局部变换（虚影用），和正式摆放一致
+## R6：用自制树模型的建筑（灵林 = 绿树，灵树 = 花树）；其余返回 -1
+static func flora_kind(kind: String) -> int:
+	match kind:
+		"wood": return Flora.GREEN
+		"tree": return Flora.BLOSSOM
+	return -1
+
+
 func mesh_for(kind: String, lvl: int) -> Dictionary:
+	var fk := flora_kind(kind)
+	if fk >= 0:
+		var kf := 0.92 * (1.0 + 0.08 * (float(lvl) - 1.0))
+		return {"mesh": Flora.tree_mesh(fk, 0), "xf": Transform3D(Basis().scaled(Vector3.ONE * kf), Vector3.ZERO)}
 	if ArchGen.has(kind):
 		var k := 1.0 + 0.08 * (float(lvl) - 1.0)
 		return {"mesh": ArchGen.mesh(kind, ArchGen.tier_of(lvl)), "xf": Transform3D(Basis().scaled(Vector3.ONE * k), Vector3.ZERO)}

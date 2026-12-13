@@ -233,6 +233,7 @@ func button(parent: Node, text: String, callback: Callable, key := "") -> Button
 	b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	b.name = key if not key.is_empty() else "Action"
 	parent.add_child(b)
+	UiTheme.press_pop(b)
 	b.pressed.connect(func(): AudioKit.sfx("click"))
 	b.pressed.connect(callback)
 	return b
@@ -295,7 +296,11 @@ func close() -> void:
 	if hud != null: hud.refresh()
 func open_page(key: String) -> void:
 	page = key
+	var was_open := sheet.visible
 	sheet.show()
+	# R6：从无到有时淡入上滑；页内切换不动
+	if not was_open and sheet.is_inside_tree():
+		UiTheme.pop_in(sheet, 28.0)
 	if hud != null: hud.refresh()
 	scroll.scroll_vertical = 0
 	render()
@@ -461,6 +466,18 @@ func build_page() -> void:
 		var c := card(bg, UiTheme.GOLD if int(b["id"]) == focused_building else UiTheme.GOLD_DIM, "Building_" + str(int(b["id"])))
 		var h := card_head(c, str(runtime.sim.B[b["type"]]["name"]), 21)
 		h.get_child(0).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		# R6：卡片标题左侧放建筑缩略图
+		var th_tex := UiTheme.thumb(str(b["type"]))
+		if th_tex != null:
+			var th := TextureRect.new()
+			th.name = "Thumb"
+			th.texture = th_tex
+			th.custom_minimum_size = Vector2(44, 44)
+			th.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			th.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			th.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			h.add_child(th)
+			h.move_child(th, 0)
 		pips(h, int(b["lvl"]))
 		lab(c, "#%d · 坐标 (%d,%d)" % [b["id"], b["x"], b["z"]], 16, UiTheme.DIM)
 		action("升级 · " + cost_text(runtime.sim.up_cost(b["type"], b["lvl"])) if b["lvl"] < 5 else "已满级", "upgrade", {"id": b["id"]}, b["lvl"] < 5, "", c)

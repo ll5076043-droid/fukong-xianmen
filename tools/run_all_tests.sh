@@ -57,6 +57,12 @@ gtest r2_glb         tests/r2_glb_test.gd         R2_GLB_ALL_PASS
 gtest r3_chars       tests/r3_chars_test.gd       R3_CHARS_ALL_PASS
 gtest r4_defense     tests/r4_defense_test.gd     R4_DEFENSE_ALL_PASS
 gtest r47_diag       tests/r47_diag_test.gd       R47_DIAG_ALL_PASS
+gtest r6_ui          tests/r6_ui_test.gd          R6_UI_ALL_PASS
+# R6：真引擎编译检查全部 .gd（EL4CTEO/godot-skills 的 gd_check，MIT）（弃用接口另由 r47_diag 检查）
+echo "== gd_check =="
+# 检查器脚本放在项目里跑会卡住（runner 被当成项目脚本），先拷到 /tmp 再对本项目检查
+rm -rf /tmp/fk_gdc && cp -r tools/gd_check /tmp/fk_gdc
+if GODOT_EXE="$G" timeout 600 python3 /tmp/fk_gdc/gd_check.py --project . > build/rat_gd_check.log 2>&1 && grep -q '"error_count": *0' build/rat_gd_check.log; then ok gd_check; else bad gd_check; tail -8 build/rat_gd_check.log; fi
 # v23 新增测试（任务9/8）
 for t in tests/v23_*_test.gd tests/v25_*_test.gd tests/v26_*_test.gd tests/v27_*_test.gd tests/v29_*_test.gd tests/v30_*_test.gd tests/v31_*_test.gd tests/v32_*_test.gd tests/v33_*_test.gd tests/v34_*_test.gd tests/v35_*_test.gd tests/v36_*_test.gd tests/v37_*_test.gd tests/v38_*_test.gd tests/v39_*_test.gd tests/v40_*_test.gd; do
   [ -f "$t" ] || continue

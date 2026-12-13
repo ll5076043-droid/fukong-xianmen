@@ -19,3 +19,10 @@
 
 · 守山灵兽、妖王赤焰狼（models/beasts/wolf.glb）：Quaternius《Ultimate Animated Animal Pack》Wolf，CC0 1.0
   灵兽着色器（毛发、灵纹、受击泛白）为本作自制。
+
+【界面图标（CC BY 3.0，需署名）】
+· 资源与按钮图标：game-icons.net，作者 Lorc（crystal-growth、vortex、laurel-crown、mountains、meditation、scroll-unfurled、cog、lotus）
+  与 Delapouite（log、herbs-bundle、pagoda、book-cover、hamburger-menu、sound-on、sound-off、yin-yang、temple-gate）
+  https://game-icons.net  许可：Creative Commons Attribution 3.0（https://creativecommons.org/licenses/by/3.0/）
+  游戏内已重新上色、加描边与投影。
+· 界面框体、云纹角花、回纹顶栏、印章、灵丹图标、建筑缩略图为本作自制。
