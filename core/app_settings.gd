@@ -110,6 +110,6 @@ static func aligned_fps(cap: int, hz: float) -> int:
 	return best if best_d <= cap * 0.3 else cap
 
 
+## v57：撤回 v56 的刷新率对齐（实机反馈更卡），直接用设置里的上限；aligned_fps 只留作参考
 static func engine_fps() -> int:
-	var hz := DisplayServer.screen_get_refresh_rate() if DisplayServer.get_name() != "headless" else -1.0
-	return aligned_fps(fps_cap(), hz)
+	return fps_cap()

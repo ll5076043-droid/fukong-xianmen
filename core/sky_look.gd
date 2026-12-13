@@ -448,9 +448,9 @@ func apply_quality(q: String) -> void:
 	Engine.max_fps = AppSettings.engine_fps()
 
 
-## 与设置页文字一致：流畅 0.6 · 均衡 0.8 · 精致 原生
+## v57：恢复 v55 的分辨率（流畅 0.75，均衡/精致 原生）；v56 降到 0.6/0.8 实机反馈更差
 static func scale_for(q: String) -> float:
-	return 0.6 if q == "low" else (0.8 if q == "medium" else 1.0)
+	return 0.75 if q == "low" else 1.0
 
 
 func current_quality() -> String:
@@ -459,8 +459,8 @@ func current_quality() -> String:
 
 ## 帧率自动降档的判定（纯函数）：平均帧率低于 28 且不是最低档就降一档
 ## v56：门槛跟帧率上限走（上限 60 时低于 48、上限 30 时低于 24 才降档），原来固定 24，60 帧上限下掉到 30 也不降
-static func downgrade_target(cur: String, avg_fps: float, cap := 30) -> String:
-	if avg_fps >= float(cap) * 0.8:
+static func downgrade_target(cur: String, avg_fps: float, _cap := 30) -> String:
+	if avg_fps >= 24.0:   # v57：恢复 v55 的固定门槛（v56 跟上限走会在 60 帧上限下频繁降档）
 		return ""
 	if cur == "high":
 		return "medium"

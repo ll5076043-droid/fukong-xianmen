@@ -1171,7 +1171,8 @@ func _bad_color() -> Color:
 	return Color("ffb26b") if AppSettings.get_b("colorblind") else Color("edba8c")
 
 
-const WHATS_NEW := """· 修卡顿：帧率上限对齐屏幕刷新率（144Hz 屏 60→48、30→36），进场预编特效着色器，均衡/流畅画质按标注降低 3D 分辨率，帧率低于上限八成时自动降档
+const WHATS_NEW := """· 撤回 8.18.1 里影响画面的改动（帧率对齐、降分辨率、更激进的自动降档），画面与流畅度回到 8.18.0
+· 保留：进场预编特效着色器；性能浮窗“上次卡顿”来源
 · 性能浮窗新增“上次卡顿”来源，错误日志里记最近的慢帧
 · 画风切换：经典 / 水墨 / 青绿山水 / 暖金（本页“画风”）
 · 天劫落雷、妖王现身与伏诛、宗门升阶、灵潮涌起时震屏 + 冲击波，可在本页关闭
@@ -1213,7 +1214,7 @@ func settings_page() -> void:
 	q.selected = maxi(0, AppSettings.QUALITIES.find(AppSettings.get_s("quality")))
 	q.item_selected.connect(func(i: int): AppSettings.setv("quality", AppSettings.QUALITIES[mini(i, AppSettings.QUALITIES.size() - 1)]); apply_settings())
 	content.add_child(q)
-	label("帧率上限（高刷屏封顶可减少发热降频；会自动对齐屏幕刷新率，避免一顿一顿）")
+	label("帧率上限（高刷屏封顶可减少发热降频）")
 	var fpsb := OptionButton.new()
 	fpsb.name = "fps_cap"
 	for ft in ["30 帧（省电）", "60 帧"]:
@@ -1281,7 +1282,7 @@ func settings_page() -> void:
 		label("摘要（重复的合并，脚本自检排前面）：")
 		label(ErrorLog.summary(30))
 	end_card()
-	begin_card("本版更新 8.18.1", UiTheme.GOLD_DIM, "WhatsNewCard")
+	begin_card("本版更新 8.18.2", UiTheme.GOLD_DIM, "WhatsNewCard")
 	lab(content, WHATS_NEW, 17, UiTheme.TEXT)
 	end_card()
 	begin_card("隐私政策与用户协议", UiTheme.GOLD_DIM, "PrivacyCard")

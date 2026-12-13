@@ -42,10 +42,10 @@ func run() -> void:
 	ok(Prof.last_slow.contains("渲染"), "slow frame with no script time blamed on render: " + Prof.last_slow)
 	Prof.on = false
 	# ---- 降档 / 缩放 ----
-	ok(SkyLook.downgrade_target("high", 40.0, 60) == "medium", "cap 60: 40 fps downgrades")
-	ok(SkyLook.downgrade_target("high", 40.0, 30) == "", "cap 30: 40 fps fine")
-	ok(SkyLook.downgrade_target("medium", 20.0, 30) == "low", "cap 30: 20 fps downgrades")
-	ok(is_equal_approx(SkyLook.scale_for("low"), 0.6) and is_equal_approx(SkyLook.scale_for("medium"), 0.8) and is_equal_approx(SkyLook.scale_for("high"), 1.0), "scale matches settings text")
+	ok(SkyLook.downgrade_target("high", 40.0, 60) == "", "v57: 40 fps never downgrades (v55 rule)")
+	ok(SkyLook.downgrade_target("medium", 20.0, 30) == "low", "20 fps downgrades")
+	ok(is_equal_approx(SkyLook.scale_for("low"), 0.75) and is_equal_approx(SkyLook.scale_for("medium"), 1.0) and is_equal_approx(SkyLook.scale_for("high"), 1.0), "v57: v55 scales restored")
+	ok(AppSettings.engine_fps() == AppSettings.fps_cap(), "v57: engine fps = plain cap")
 	# ---- 帧率对齐刷新率 ----
 	ok(AppSettings.aligned_fps(60, 144.0) == 48, "144Hz cap60 -> 48: %d" % AppSettings.aligned_fps(60, 144.0))
 	ok(AppSettings.aligned_fps(30, 144.0) == 36, "144Hz cap30 -> 36: %d" % AppSettings.aligned_fps(30, 144.0))
