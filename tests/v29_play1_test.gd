@@ -114,7 +114,7 @@ func run() -> void:
 	var card: Button = hud.cards_box.get_child(0)
 	ok("isle_card_first", card.name == "card_isle")
 	ok("isle_card_next", int(card.get_meta("isle")) == hud.next_isle())
-	ok("sidebar_six_buttons", hud.side.get_child_count() == 6)
+	ok("sidebar_seven_buttons", hud.side.get_child_count() == 7)  # v48 加了设置
 	# 3 天气与秘境画面
 	var fx: SectFx = sect.fx
 	rt.state["wx"] = "rain"
