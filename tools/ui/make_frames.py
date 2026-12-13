@@ -151,6 +151,40 @@ def pill_icon():
     img.save(os.path.join(OUT, "..", "icons", "pill.png"))
 
 
+def head_cloud():
+    """R6c 标题云纹：左侧一朵如意云卷 + 向右渐隐的金线（右侧由引擎水平翻转复用）。"""
+    w, h = 160, 40
+    W, H = w * SS, h * SS
+    img = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    cy = H * 0.5
+    # 渐隐金线（两条，上粗下细）
+    for x in range(int(W * 0.30), W):
+        t = (x - W * 0.30) / (W * 0.70)
+        a = int(230 * (1 - t) ** 1.4)
+        d.line([(x, cy - SS), (x, cy + SS)], fill=GOLD + (a,))
+        d.point((x, cy + SS * 4), fill=GOLD_DIM + (int(a * 0.7),))
+    # 云卷：外旋 + 内旋 + 尾钩
+    def spiral(ox, oy, r0, r1, a0, turns, sgn, wd, col):
+        pts = []
+        n = 80
+        for i in range(n + 1):
+            t = i / n
+            a = a0 + sgn * turns * 2 * math.pi * t
+            r = r0 + (r1 - r0) * t
+            pts.append((ox + r * math.cos(a), oy + r * math.sin(a)))
+        d.line(pts, fill=col, width=wd, joint="curve")
+    s = H * 0.42
+    spiral(W * 0.16, cy, s, s * 0.18, math.pi * 0.5, 0.95, 1, SS * 2 + 1, GOLD + (255,))
+    spiral(W * 0.27, cy + s * 0.25, s * 0.55, s * 0.12, -math.pi * 0.5, 0.85, -1, SS * 2, GOLD + (240,))
+    d.line([(W * 0.16, cy + s), (W * 0.30, cy + s * 0.8), (W * 0.32, cy)], fill=GOLD + (220,), width=SS + 1, joint="curve")
+    # 一点高光宝珠
+    r = SS * 2.5
+    d.ellipse([W * 0.16 - r, cy - r, W * 0.16 + r, cy + r], fill=GOLD_HI + (255,))
+    img = img.filter(ImageFilter.GaussianBlur(0.6)).resize((w, h), Image.LANCZOS)
+    img.save(os.path.join(OUT, "head_cloud.png"))
+
+
 def main():
     os.makedirs(OUT, exist_ok=True)
     # 大面板（弹出页）
@@ -173,6 +207,7 @@ def main():
     # 资源格
     frame("chip", 64, 64, 9, (12, 10, 8), (24, 19, 15), 180, (GOLD_DIM + (120,), 1), None, 0)
     topbar()
+    head_cloud()
     seal()
     pill_icon()
     print("frames ok")

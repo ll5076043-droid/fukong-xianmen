@@ -65,12 +65,18 @@ func run() -> void:
 	var joined := "\n".join(texts)
 	ok("jobs_localized", not joined.contains("idle") and not joined.contains("work ·") and joined.contains("待命") or joined.contains("执役") or joined.contains("修炼"))
 	ok("mentor_none", not joined.contains("师承：\n") and not joined.ends_with("师承："))
-	var hd: Label = null
-	for c in ui.content.get_children():
-		if c is Label and (c as Label).has_theme_stylebox_override("normal"):
-			hd = c
-			break
-	ok("heading_styled", hd != null and (hd.get_theme_stylebox("normal") as StyleBoxFlat).border_width_bottom == 1)
+	# 8.19.0 起标题是 Heading 容器（两侧云纹）；缺图时退回带下划线的 Label
+	var hn: Node = ui.content.find_child("Heading", false, false)
+	var styled := false
+	if hn != null:
+		var cl: Node = hn.find_child("CloudL", true, false)
+		styled = cl != null and cl is TextureRect and (cl as TextureRect).texture != null and hn.find_child("HeadingText", true, false) != null
+	else:
+		for c in ui.content.get_children():
+			if c is Label and (c as Label).has_theme_stylebox_override("normal"):
+				styled = ((c as Label).get_theme_stylebox("normal") as StyleBoxFlat).border_width_bottom == 1
+				break
+	ok("heading_styled", styled)
 	# 竖屏半屏 / 展开
 	var portrait := root.size.y >= root.size.x
 	ui.sheet_full = false

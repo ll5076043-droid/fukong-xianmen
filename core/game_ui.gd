@@ -251,11 +251,41 @@ func label(text: String) -> Label:
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	content.add_child(l)
 	return l
+## R6c：标题两侧云纹（art/ui/frames/head_cloud.png 自制，右侧水平翻转）；缺图时退回下划线
 func heading(text: String) -> void:
-	var l := label(text)
-	l.add_theme_stylebox_override("normal", UiTheme.heading_box())
+	var t := UiTheme.tex("res://art/ui/frames/head_cloud.png")
+	if t == null:
+		var l0 := label(text)
+		l0.add_theme_stylebox_override("normal", UiTheme.heading_box())
+		l0.add_theme_color_override("font_color", UiTheme.GOLD)
+		l0.add_theme_font_size_override("font_size", int(round(26.0 * AppSettings.get_f("font_scale"))))
+		return
+	var h := HBoxContainer.new()
+	h.name = "Heading"
+	h.alignment = BoxContainer.ALIGNMENT_CENTER
+	h.add_theme_constant_override("separation", 6)
+	content.add_child(h)
+	h.add_child(_cloud(t, false))
+	var l := Label.new()
+	l.text = text
+	l.name = "HeadingText"
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	l.add_theme_color_override("font_color", UiTheme.GOLD)
 	l.add_theme_font_size_override("font_size", int(round(26.0 * AppSettings.get_f("font_scale"))))
+	h.add_child(l)
+	h.add_child(_cloud(t, true))
+func _cloud(t: Texture2D, flip: bool) -> TextureRect:
+	var r := TextureRect.new()
+	r.name = "CloudR" if flip else "CloudL"
+	r.texture = t
+	r.flip_h = not flip   # 贴图云卷在左、金线向右；标题左侧要线朝外，所以左侧翻转
+	r.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	r.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	r.custom_minimum_size = Vector2(0, 30)
+	r.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	r.size_flags_stretch_ratio = 1.0
+	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return r
 func row() -> HBoxContainer:
 	var h := HBoxContainer.new()
 	content.add_child(h)
@@ -507,13 +537,18 @@ func overview_stats() -> Array:
 
 func _stat_grid() -> void:
 	_ov_vals.clear()
+	stat_strip(overview_stats(), "StatGrid", 3, _ov_vals)
+
+
+## R6c：事务 / 九州 / 任务 / 坊市 页顶部的图标数据格（与宗门总览同款）
+func stat_strip(rows: Array, key: String, cols := 3, vals: Dictionary = {}) -> void:
 	var g := GridContainer.new()
-	g.name = "StatGrid"
-	g.columns = 3
+	g.name = key
+	g.columns = cols
 	g.add_theme_constant_override("h_separation", 8)
 	g.add_theme_constant_override("v_separation", 8)
 	content.add_child(g)
-	for st in overview_stats():
+	for st in rows:
 		var pc := PanelContainer.new()
 		pc.name = "Stat_" + str(st[1])
 		pc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -530,7 +565,7 @@ func _stat_grid() -> void:
 		var val := lab(v, str(st[2]), 21, UiTheme.TEXT_HI)
 		val.autowrap_mode = TextServer.AUTOWRAP_OFF
 		lab(v, str(st[1]), 14, UiTheme.DIM).autowrap_mode = TextServer.AUTOWRAP_OFF
-		_ov_vals[st[1]] = val
+		vals[st[1]] = val
 
 
 func _refresh_stats() -> void:
@@ -757,33 +792,79 @@ func disciples_page() -> void:
 		if d["rank"] >= 2:
 			var islands: Array = SectSim.load_data()["islands"]
 			choose(c, ["不任峰主"] + islands.map(func(isl):return isl["name"]), int(d["peak"])+1, func(j): execute("lord", {"index":i,"island":j-1}), "lord_"+str(i))
+func operations_stats() -> Array:
+	var st := runtime.state
+	var free := 0
+	for d in st["disciples"]:
+		if not d.get("away", false) and d["secl"] <= 0: free += 1
+	return [
+		["alchemy", "丹方", ["基础炼丹","聚灵炼丹","凝元炼丹"][clampi(int(st["recipe"]), 0, 2)]],
+		["qi", "律令灵机", "%d%%" % int(st["edict"]["charge"])],
+		["explore", "探险", "空闲" if st["exp"] == null else "余 %.0f 秒" % st["exp"]["t"]],
+		["disciples", "空闲弟子", "%d / %d" % [free, st["disciples"].size()]],
+		["contract", "功勋委托", str(runtime.actions.commissions().size())],
+		["pill", "灵丹", str(int(st["res"]["pill"]))],
+	]
 func operations_page() -> void:
 	heading("宗门事务")
+	stat_strip(operations_stats(), "OpsStats")
+	begin_card("丹房与律令", UiTheme.GOLD_DIM, "AlchemyCard", [], "alchemy")
 	choose(content,["基础炼丹","聚灵炼丹","凝元炼丹"],int(runtime.state["recipe"]),func(i):execute("recipe",{"index":i}),"recipe")
 	var modes := ["growth","insight","ward"]
 	choose(content,["生发律","问道律","镇域律"],modes.find(runtime.state["edict"]["mode"]),func(i):execute("edict",{"mode":modes[i]}),"edict")
+	var pb := ProgressBar.new()
+	pb.name = "EdictBar"
+	pb.max_value = 100.0
+	pb.value = float(runtime.state["edict"]["charge"])
+	pb.show_percentage = false
+	pb.custom_minimum_size = Vector2(0, 12)
+	content.add_child(pb)
+	begin_grid(2)
 	action("发动天衍共鸣 · 灵机 %d%%" % runtime.state["edict"]["charge"],"pulse",{},runtime.state["edict"]["charge"]>=100)
 	action("举行门内大比", "competition",{},runtime.state["disciples"].size()>=2)
-	heading("宗门探险 · 选择一至三名弟子")
+	end_card()
+	end_card()
+	begin_card("宗门探险 · 选一至三名弟子", UiTheme.ACCENT_WORLD, "ExploreCard", [["进行中", UiTheme.JADE]] if runtime.state["exp"] != null else [], "explore")
 	team_select()
 	action("派出探险（60 秒）","explore",{"indices":team.duplicate()},runtime.state["exp"]==null and not team.is_empty())
-	if runtime.state["exp"]!=null: label("探险剩余 %.0f 秒" % runtime.state["exp"]["t"])
+	if runtime.state["exp"]!=null: lab(content, "探险剩余 %.0f 秒" % runtime.state["exp"]["t"], 18, UiTheme.DIM)
+	end_card()
 	heading("功勋委托")
 	var list := runtime.actions.commissions()
-	if list.is_empty(): label("建造功勋堂后可接取委托。")
+	if list.is_empty(): lab(content, "建造功勋堂后可接取委托。", 18, UiTheme.DIM)
 	for i in list.size():
 		var c:Dictionary=list[i]
-		action(c["name"]+" · 交付 "+RES.get(c["k"],c["k"])+str(c["a"])+" → "+cost_text(c["rew"])+(" · 已完成" if c["done"] else ""),"commission",{"index":i},not c["done"])
+		begin_card(str(c["name"]), UiTheme.JADE if c["done"] else UiTheme.GOLD_DIM, "Commission_" + str(i), [["已完成", UiTheme.JADE]] if c["done"] else [], "contract")
+		lab(content, "交付 %s %s → %s" % [RES.get(c["k"],c["k"]), str(c["a"]), cost_text(c["rew"])], 18, UiTheme.DIM)
+		action("交付" if not c["done"] else "已完成","commission",{"index":i},not c["done"])
+		end_card()
+## R6c：探险选人改成头像卡（点卡片切换选中），名字仍在 CheckButton 上，测试和读屏都能找到
 func team_select() -> void:
 	team = team.filter(func(i): return i>=0 and i<runtime.state["disciples"].size() and not runtime.state["disciples"][i].get("away",false) and runtime.state["disciples"][i]["secl"]<=0)
+	var g := choice_grid(content, 2)
+	g.name = "TeamGrid"
 	for i in runtime.state["disciples"].size():
 		var d:Dictionary=runtime.state["disciples"][i]
+		var pc := PanelContainer.new()
+		pc.name = "Team_" + str(i)
+		pc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		pc.add_theme_stylebox_override("panel", UiTheme.frame("bcard" if i in team else "chip", 10, 6, 4))
+		g.add_child(pc)
+		var h := HBoxContainer.new()
+		h.add_theme_constant_override("separation", 6)
+		pc.add_child(h)
+		var por := portrait(d, clampi(int(d.get("rank", 0)), 0, 3))
+		if por != null:
+			por.custom_minimum_size = Vector2(48, 48)
+			(por.get_child(0) as Control).custom_minimum_size = Vector2(42, 42)
+			h.add_child(por)
 		var b:=CheckButton.new()
-		b.text=d["name"]+" · "+str(int(d["realm"]))+"境"
+		b.text=d["name"]+" · "+str(int(d["realm"]))+"境"+(" · 外出" if d.get("away",false) else (" · 闭关" if d["secl"]>0 else ""))
 		b.custom_minimum_size.y=52
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.button_pressed=i in team
 		b.disabled=d.get("away",false) or d["secl"]>0
-		content.add_child(b)
+		h.add_child(b)
 		b.toggled.connect(func(on):
 			if on and not i in team: team.append(i)
 			elif not on: team.erase(i)
@@ -792,11 +873,30 @@ func region_picker() -> void:
 	choose(content,runtime.world.defs["REG"].map(func(r):return r["name"]),selected_region,func(i):selected_region=i;render(),"region_picker")
 func world_action(text:String,name:String,p:Dictionary,enabled:=true,warning:="") -> void:
 	action(text,"world_act",{"name":name,"params":p},enabled,warning)
+func world_stats() -> Array:
+	var w := runtime.world
+	var own := 0
+	var branches := 0
+	var allies := 0
+	for r in w.W["regions"].size():
+		if WorldCore.is_player(w.W["regions"][r]["own"]): own += 1
+	branches = w.ensure()["br"].size()
+	for i in w.W["fac"].size():
+		if not w.treaty("ally","P",i).is_empty(): allies += 1
+	return [
+		["territory", "领地", str(own)],
+		["build", "分舵", str(branches)],
+		["ally", "盟友", str(allies)],
+		["war", "战事", str(w.W["wars"].size())],
+		["mission", "外出弟子", str(w.W["missions"].size())],
+		["siege", "战力", str(w.player_power())],
+	]
 func world_page() -> void:
 	var w:=runtime.world
 	heading("九州 · 领地与外交")
+	stat_strip(world_stats(), "WorldStats")
 	var info:=w.region_info(selected_region)
-	begin_card(str(info["name"]) + " · " + str(info["ownName"]), UiTheme.ACCENT_WORLD, "RegionCard", [["战火中", UiTheme.ACCENT_EVENT] if info["war"] else ["安宁", UiTheme.JADE]])
+	begin_card(str(info["name"]) + " · " + str(info["ownName"]), UiTheme.ACCENT_WORLD, "RegionCard", [["战火中", UiTheme.ACCENT_EVENT] if info["war"] else ["安宁", UiTheme.JADE]], "territory")
 	region_picker()
 	lab(content, "繁荣 %d · 战局 %.1f" % [info["pros"], info["score"]], 18, UiTheme.DIM)
 	begin_grid(2)
@@ -817,7 +917,7 @@ func world_page() -> void:
 		var at_war := not w.war_of("P",i).is_empty()
 		var ally := not w.treaty("ally","P",i).is_empty()
 		var tag: Array = ["已覆灭", UiTheme.OFF] if not f["alive"] else (["交战中", UiTheme.ACCENT_EVENT] if at_war else (["盟友", UiTheme.JADE] if ally else ["未结盟", UiTheme.DIM]))
-		begin_card(w.fname(i), tag[1], "Faction_" + str(i), [tag])
+		begin_card(w.fname(i), tag[1], "Faction_" + str(i), [tag], "war" if at_war else "ally")
 		lab(content, "好感 %.0f · 实力 %.0f · 财富 %.0f" % [w.relation(i,"P"),f["pow"],f["wealth"]], 18, UiTheme.DIM)
 		begin_grid(2)
 		action("赠礼 · %d 灵石" % [150+runtime.state["level"]*50],"diplomacy",{"kind":"gift","f":i},f["alive"] and not at_war)
@@ -838,9 +938,13 @@ func world_action2(text:String,name:String,p:Dictionary,enabled:=true,warning:="
 func missions_page() -> void:
 	var w:=runtime.world
 	heading("派遣弟子")
-	begin_card("选地点、弟子与货物", UiTheme.ACCENT_WORLD, "DispatchCard")
-	region_picker()
 	var ds:Array=runtime.state["disciples"]
+	var idle := 0
+	for d0 in ds:
+		if not d0.get("away", false) and d0["secl"] <= 0: idle += 1
+	stat_strip([["mission", "外出", str(w.W["missions"].size())], ["disciples", "空闲弟子", str(idle)], ["stone", "灵石", str(int(runtime.state["res"]["stone"]))]], "MissionStats")
+	begin_card("选地点、弟子与货物", UiTheme.ACCENT_WORLD, "DispatchCard", [], "mission")
+	region_picker()
 	var names:=[]
 	var selected:=0
 	for i in ds.size():
@@ -848,7 +952,15 @@ func missions_page() -> void:
 		if ds[i]["seed"]==selected_seed: selected=i
 	if not ds.is_empty():
 		selected_seed=ds[selected]["seed"]
-		choose(content,names,selected,func(i):selected_seed=ds[i]["seed"];render(),"mission_disciple")
+		var ph := HBoxContainer.new()
+		ph.name = "DispatchWho"
+		ph.add_theme_constant_override("separation", 8)
+		content.add_child(ph)
+		var por := portrait(ds[selected], clampi(int(ds[selected].get("rank", 0)), 0, 3))
+		if por != null: ph.add_child(por)
+		var dd := choose(ph,names,selected,func(i):selected_seed=ds[i]["seed"];render(),"mission_disciple")
+		dd.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		dd.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	goods_picker()
 	begin_grid(2)
 	for kind in ["trade","train","explore","garrison","envoy","hostage","support"]:
@@ -861,7 +973,7 @@ func missions_page() -> void:
 	if w.W["missions"].is_empty(): lab(content, "眼下没有外出的弟子。", 18, UiTheme.DIM)
 	for m in w.W["missions"].duplicate():
 		var ph: String = {"go":"去程","stay":"执行中","back":"返程"}.get(m["ph"],"")
-		begin_card(str(m["dn"])+" · "+w.defs["MKIND"].get(m["k"],{"n":"支援盟友"})["n"], UiTheme.ACCENT_WORLD, "Mission", [[ph, UiTheme.JADE if m["ph"] == "stay" else UiTheme.ACCENT_WORLD]])
+		begin_card(str(m["dn"])+" · "+w.defs["MKIND"].get(m["k"],{"n":"支援盟友"})["n"], UiTheme.ACCENT_WORLD, "Mission", [[ph, UiTheme.JADE if m["ph"] == "stay" else UiTheme.ACCENT_WORLD]], "mission")
 		var pb := ProgressBar.new()
 		pb.name = "MissionBar"
 		pb.max_value = 1.0
@@ -884,9 +996,10 @@ func goods_picker() -> void:
 func market_page() -> void:
 	var w:=runtime.world
 	heading("豫州坊市")
+	stat_strip([["stone", "灵石", str(int(runtime.state["res"]["stone"]))], ["rep", "声望", str(int(runtime.state["rep"]))], ["contract", "供货契约", str(w.W["contracts"].size())]], "MarketStats")
 	var keep := lab(content, "坊市自动换货时保留灵石 %d 不动（声望够升下一阶时，保留升阶所需灵石）；灵药、灵木存到仓库八成以上会自动卖出溢出部分。" % int(runtime.sim.mkt_keep()), 17, UiTheme.DIM)
 	keep.name = "MarketKeep"
-	begin_card("买卖", UiTheme.GOLD_DIM, "TradeCard")
+	begin_card("买卖", UiTheme.GOLD_DIM, "TradeCard", [], "market")
 	goods_picker()
 	quote_label=label("持有 %s %.0f · 买入 %d / 卖出 %d 灵石（当前数量 %d）" % [w.defs["GOODS"][selected_good]["n"],w.have(selected_good),w.quote(4,selected_good,quantity,false),w.quote(4,selected_good,quantity,true),quantity])
 	begin_grid(3)
@@ -898,7 +1011,7 @@ func market_page() -> void:
 	var c:Variant=w.W["auc"].get("cur")
 	if c!=null:
 		var item:=w.auction_item()
-		begin_card("万宝拍卖 · " + str(item["n"]), UiTheme.GOLD, "AuctionCard", [["进行中", UiTheme.GOLD]])
+		begin_card("万宝拍卖 · " + str(item["n"]), UiTheme.GOLD, "AuctionCard", [["进行中", UiTheme.GOLD]], "auction")
 		lab(content, str(item["d"]), 18)
 		lab(content, "当前价 %.0f · 领先 %s" % [c["price"],"无人" if w.same(c["lead"],-1) else w.fname(c["lead"])], 18, UiTheme.DIM)
 		begin_grid(2)
@@ -906,17 +1019,17 @@ func market_page() -> void:
 		action("落槌结算","auction_close",{},true,"确认按当前竞价落槌？若你领先，将支付灵石。")
 		end_card()
 	else:
-		begin_card("万宝拍卖", UiTheme.GOLD_DIM, "AuctionCard")
+		begin_card("万宝拍卖", UiTheme.GOLD_DIM, "AuctionCard", [], "auction")
 		lab(content, "下一场拍卖：世界第 %d 日" % w.W["auc"]["next"], 18, UiTheme.DIM)
 	end_card()
-	begin_card("黑市", Color("a8503a"), "BlackCard", [["有被骗风险", Color("d9704f")]])
+	begin_card("黑市", Color("a8503a"), "BlackCard", [["有被骗风险", Color("d9704f")]], "black")
 	region_picker()
 	var offers:=w.black_offers(selected_region)
 	for i in offers.size(): UiTheme.danger(action(offers[i]["n"]+" · %d 灵石 · 风险 %.0f%% / 业力 %d" % [offers[i]["cost"],offers[i]["risk"]*100,offers[i]["karma"]],"black",{"r":selected_region,"index":i},true,"黑市交易可能被骗，并增加恶业。继续？"))
 	end_card()
 	heading("供货契约 · %d" % w.W["contracts"].size())
 	for c0 in w.W["contracts"].duplicate():
-		begin_card(w.fname(c0["f"]), UiTheme.JADE, "Contract", [["已履约 %d 次" % c0["done"], UiTheme.JADE]])
+		begin_card(w.fname(c0["f"]), UiTheme.JADE, "Contract", [["已履约 %d 次" % c0["done"], UiTheme.JADE]], "contract")
 		lab(content, "每 %d 日交 %s ×%d，收 %d 灵石" % [c0["every"],w.defs["GOODS"][c0["good"]]["n"],c0["qty"],c0["pay"]], 18)
 		UiTheme.danger(action("解除契约","break_contract",{"id":c0["id"]},true,"解约会损失关系与声望，确认？"))
 		end_card()
@@ -927,8 +1040,8 @@ func events_page() -> void:
 	if runtime.sim.event_payloads.is_empty(): lab(content, "眼下宗门无事。", 18, UiTheme.DIM)
 	for event in runtime.sim.event_payloads.duplicate():
 		var c := card(content, UiTheme.ACCENT_EVENT, "SectEvent")
-		var h := card_head(c, {"ausp":"天降祥瑞","beast":"灵兽潮","wander":"游方散修","realm":"秘境现世","merchant":"云游商人"}.get(event["id"],event["id"]))
-		h.get_child(0).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var h := card_head(c, {"ausp":"天降祥瑞","beast":"灵兽潮","wander":"游方散修","realm":"秘境现世","merchant":"云游商人"}.get(event["id"],event["id"]), 23, "events")
+		h.get_node("HeadText").size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		chip(h, "宗门", UiTheme.ACCENT_EVENT)
 		var g1:=choice_grid(c)
 		for ch in commands.sect_event_choices(event):action(ch["label"],"sect_event",{"uid":event["uid"],"mode":ch["mode"]},true,"",g1)
@@ -936,9 +1049,9 @@ func events_page() -> void:
 	if w.W["evq"].is_empty(): lab(content, "暂无待处理事件。时间推进时，九州局势会带来新的因果。", 18, UiTheme.DIM)
 	for ev in w.W["evq"].duplicate():
 		var c := card(content, UiTheme.ACCENT_WORLD, "WorldEvent")
-		var h := card_head(c, str(ev["t"]))
-		h.get_child(0).size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		h.get_child(0).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		var h := card_head(c, plain(str(ev["t"])), 23, "map")
+		h.get_node("HeadText").size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		(h.get_node("HeadText") as Label).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		chip(h, "第 %d 日" % ev["d"], UiTheme.ACCENT_WORLD)
 		lab(c, str(ev["txt"]), 19)
 		if not w.bodies.has(int(ev["uid"])):
@@ -960,90 +1073,174 @@ func events_page() -> void:
 func war_page() -> void:
 	var report:=runtime.world.war_report()
 	heading("战争 · 当前与历史")
+	stat_strip([["war", "进行中", str(report["active"].size())], ["records", "已归档", str(report["past"].size())], ["siege", "我方战力", str(runtime.world.player_power())]], "WarStats")
 	for key in ["active","past"]:
 		heading("进行中" if key=="active" else "历史归档")
-		if report[key].is_empty():label("暂无战事")
+		if report[key].is_empty(): lab(content, "暂无战事", 18, UiTheme.DIM)
 		for w in report[key]:
-			label(w["an"]+" ⚔ "+w["bn"]+"\n第 %d 日起 · 战局 %.1f · %s" % [w["since"],w["score"],w["why"]])
-			label("趋势："+str(w["tr"]))
+			var mine := int(w["mine"]) == 0
+			var tags: Array = [["我方", UiTheme.ACCENT_EVENT]] if mine else ([["盟友", UiTheme.JADE]] if int(w["mine"]) == 1 else [])
+			if key == "past": tags.append(["已结束", UiTheme.DIM])
+			begin_card(str(w["an"]) + " 对 " + str(w["bn"]), UiTheme.ACCENT_EVENT if key == "active" else UiTheme.GOLD_DIM, "War", tags, "war")
+			lab(content, "第 %d 日起 · 战局 %.1f%s" % [w["since"], w["score"], (" · " + str(w["why"])) if str(w["why"]) != "" else ""], 18, UiTheme.DIM)
+			_war_bar(float(w["score"]))
+			var tr: Array = w["tr"]
+			if not tr.is_empty(): lab(content, "趋势：" + " ".join(tr.map(func(v): return str(v))), 16, UiTheme.DIM)
 			var lg:Array=w["lg"]
 			var from:int=0 if war_expanded else maxi(0,lg.size()-3)
-			if from>0:label("（已折叠较早的 %d 条战报）" % from)
-			for ei in range(from,lg.size()):label("%d 日 · %s" % [lg[ei]["d"],lg[ei]["t"]])
+			if from>0: lab(content, "（已折叠较早的 %d 条战报）" % from, 16, UiTheme.DIM)
+			for ei in range(from,lg.size()): lab(content, "%d 日 · %s" % [lg[ei]["d"],lg[ei]["t"]], 18)
+			end_card()
 	button(content,"收起战报" if war_expanded else "展开全部战报",func(): war_expanded=not war_expanded; render(),"war_fold")
+## 战局条：中间为势均力敌，偏左 = 后者占优，偏右 = 前者占优（战局 ±10 封顶显示）
+func _war_bar(score: float) -> void:
+	var pb := ProgressBar.new()
+	pb.name = "WarBar"
+	pb.min_value = -10.0
+	pb.max_value = 10.0
+	pb.value = clampf(score, -10.0, 10.0)
+	pb.show_percentage = false
+	pb.custom_minimum_size = Vector2(0, 10)
+	content.add_child(pb)
 func expedition_page() -> void:
 	var w:=runtime.world
 	var state:Variant=w.exp_state()
 	heading("多层秘境远征")
 	if state==null:
-		label("路资 60 灵石，选择 1～3 名弟子。远征不同于宗门 60 秒探险。")
+		begin_card("组队出发", UiTheme.ACCENT_WORLD, "ExpTeamCard", [["困难", UiTheme.ACCENT_EVENT]] if w.ensure()["hard"] else [], "explore")
+		lab(content, "路资 60 灵石，选择 1～3 名弟子。远征不同于宗门 60 秒探险。", 18, UiTheme.DIM)
 		team_select()
 		var seeds:=[]
 		for i in team:seeds.append(runtime.state["disciples"][i]["seed"])
+		begin_grid(2)
 		action("组队出发","exp_start",{"seeds":seeds},not seeds.is_empty() and seeds.size()<=3)
 		action("困难模式："+("开" if w.ensure()["hard"] else "关"),"hard",{"value":not w.ensure()["hard"]},true,"困难模式中，远征败退可能有弟子陨落。确认切换？")
+		end_card()
+		end_card()
 	else:
-		label("第 %d / %d 层 · 体力 %d\n%s · %s\n收获：%s" % [state["floor"],state["max"],state["hp"],"、".join(state["party"]),state["enc"]["n"],cost_text(state["loot"])])
-		for text in state["log"]:label(text)
+		stat_strip([["map", "层数", "%d / %d" % [state["floor"], state["max"]]], ["herb", "体力", str(state["hp"])], ["disciples", "队伍", str(state["party"].size())]], "ExpStats")
+		begin_card("第 %d 层 · %s" % [state["floor"], state["enc"]["n"]], UiTheme.ACCENT_EVENT, "ExpFloorCard", [], "war")
+		lab(content, "、".join(state["party"]), 18)
+		lab(content, "收获：" + cost_text(state["loot"]), 18, UiTheme.GOLD)
+		for text in state["log"]: lab(content, str(text), 17, UiTheme.DIM)
+		begin_grid(2)
 		for mode in ["fight","wit","skip","retreat"]:
 			var text:String={"fight":"力战 · 胜算 %d%%" % state["pFight"],"wit":"智取 · 胜算 %d%%" % state["pWit"],"skip":"绕行（守护者无法绕开）","retreat":"撤回并结算"}[mode]
 			action(text,"exp_choose",{"mode":mode})
+		end_card()
+		end_card()
+## 典籍里的一行：左边勾 / 圈换成小章（字体缺 ✓○ 等字形）
+## 去掉字体里没有的符号（表情、变体选择符、⚔ 等），避免显示成方块
+static func plain(t: String) -> String:
+	var out := ""
+	for i in t.length():
+		var c := t.unicode_at(i)
+		if c >= 0x10000 or c == 0xFE0F or (c >= 0x2600 and c <= 0x27BF) or c == 0x23F3 or c == 0x2705:
+			continue
+		out += char(c)
+	return out.strip_edges()
+func _rec_row(done: bool, text: String) -> void:
+	text = plain(text)
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 8)
+	content.add_child(h)
+	chip(h, "已得" if done else "未得", UiTheme.JADE if done else UiTheme.OFF)
+	lab(h, text, 18, UiTheme.TEXT if done else UiTheme.DIM)
 func records_page() -> void:
 	var w:=runtime.world
+	var cx := Codex.build(runtime)
 	heading("九州天骄榜")
 	var tour:=w.tour_state()
-	label("第 %d 届 · 冠军次数 %d · 下届 %d 日\n%s" % [tour["n"],tour["champ"],tour["next"],tour["last"]])
-	for entry in tour["rank"]:label("%d · %s · %s · 战力 %d" % [entry["i"],entry["n"],w.fname(entry["f"]),entry["p"]])
-	heading("天道剧本")
+	stat_strip([["compete", "届数", str(tour["n"])], ["rep", "夺冠", str(tour["champ"])], ["records", "下届", "%d 日" % tour["next"]], ["build", "图鉴建筑", "%d" % cx["buildings"].filter(func(b): return b["built"]).size()], ["disciples", "在宗弟子", str(cx["disciples"].size())], ["events", "宗门成就", "%d / 15" % cx["ach_count"]]], "RecStats")
+	begin_card("天骄榜", UiTheme.GOLD, "TourCard", [], "compete")
+	if str(tour["last"]) != "": lab(content, str(tour["last"]), 18, UiTheme.DIM)
+	if tour["rank"].is_empty() and str(tour["last"]) == "": lab(content, "首届天骄榜尚未开赛，%d 日后揭榜。" % tour["next"], 18, UiTheme.DIM)
+	for entry in tour["rank"]: lab(content, "%d · %s · %s · 战力 %d" % [entry["i"],entry["n"],w.fname(entry["f"]),entry["p"]], 18)
+	end_card()
 	var sc:=w.script_state()
-	label("暂无剧本在演" if sc["id"]=="" else sc["name"]+" · 第 %d 幕 · 下幕 %d 日" % [sc["stage"]+1,sc["next"]])
-	label("已落幕："+"、".join(sc["done"]))
+	begin_card("天道剧本", UiTheme.ACCENT_WORLD, "ScriptCard", [], "events")
+	lab(content, "暂无剧本在演" if sc["id"]=="" else sc["name"]+" · 第 %d 幕 · 下幕 %d 日" % [sc["stage"]+1,sc["next"]], 18)
+	lab(content, "已落幕："+("、".join(sc["done"]) if not sc["done"].is_empty() else "无"), 17, UiTheme.DIM)
+	end_card()
 	heading("成就")
-	for a in w.achievement_list():label(("✓ " if a["at"] else "○ ")+a["n"]+" · "+a["d"]+(" · 第 %d 日" % a["at"] if a["at"] else ""))
+	begin_card("", UiTheme.GOLD_DIM, "WorldAch")
+	for a in w.achievement_list(): _rec_row(bool(a["at"]), a["n"]+" · "+a["d"]+(" · 第 %d 日" % a["at"] if a["at"] else ""))
+	end_card()
 	heading("九州编年史")
+	begin_card("", UiTheme.GOLD_DIM, "Chron")
 	var entries:Array=w.W["chron"].duplicate()
 	entries.reverse()
-	for e in entries:label("%d 日 · %s" % [e["d"],e["t"]])
-	# ---- 4b：宗门成就 / 图鉴（建筑·弟子·法宝·事件）/ 宗门志（按年） ----
-	var cx := Codex.build(runtime)
+	if entries.is_empty(): lab(content, "暂无记载", 18, UiTheme.DIM)
+	for e in entries: lab(content, "%d 日 · %s" % [e["d"],e["t"]], 17)
+	end_card()
 	heading("宗门成就（%d/15）" % cx["ach_count"])
-	for a in cx["achievements"]:
-		label(("✓ " if a["got"] else "○ ") + a["name"] + " · " + a["desc"])
+	begin_card("", UiTheme.GOLD_DIM, "SectAch")
+	for a in cx["achievements"]: _rec_row(bool(a["got"]), a["name"] + " · " + a["desc"])
+	end_card()
 	heading("图鉴 · 建筑（%d）" % cx["buildings"].size())
+	var bg := choice_grid(content, 2)
+	bg.name = "CodexBuildings"
 	for b in cx["buildings"]:
-		var bst: String = "未建" if not b["built"] else "已建 ×%d · 最高 %d 级" % [b["n"], b["lvl"]]
-		label(("✓ " if b["built"] else "○ ") + b["name"] + " · " + bst + (" · 唯一" if b["unique"] else ""))
+		var c := card(bg, UiTheme.GOLD if b["built"] else UiTheme.OFF, "Codex_" + str(b["id"]))
+		var h := HBoxContainer.new()
+		h.add_theme_constant_override("separation", 6)
+		c.add_child(h)
+		var th_tex := UiTheme.thumb(str(b["id"]))
+		if th_tex != null:
+			var th := TextureRect.new()
+			th.texture = th_tex
+			th.custom_minimum_size = Vector2(44, 44)
+			th.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			th.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			th.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			if not b["built"]: th.modulate = Color(0.45, 0.45, 0.45, 0.8)
+			h.add_child(th)
+		var v := VBoxContainer.new()
+		v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		v.add_theme_constant_override("separation", -2)
+		h.add_child(v)
+		lab(v, str(b["name"]) + (" · 唯一" if b["unique"] else ""), 18, UiTheme.GOLD if b["built"] else UiTheme.DIM)
+		lab(v, "未建" if not b["built"] else "已建 ×%d · 最高 %d 级" % [b["n"], b["lvl"]], 15, UiTheme.DIM)
 	heading("图鉴 · 弟子（在宗 %d）" % cx["disciples"].size())
-	for d in cx["disciples"]:
-		label("· %s · %s · %s" % [d["name"], Codex.REALM_NAMES[d["realm"]], d["status"]])
+	begin_card("", UiTheme.GOLD_DIM, "CodexDisciples")
+	for d in cx["disciples"]: lab(content, "%s · %s · %s" % [d["name"], Codex.REALM_NAMES[d["realm"]], d["status"]], 18)
+	end_card()
 	heading("陨落与出走（%d）" % cx["departed"].size())
-	if cx["departed"].is_empty():
-		label("尚无陨落或叛离的弟子")
+	begin_card("", UiTheme.OFF, "Departed")
+	if cx["departed"].is_empty(): lab(content, "尚无陨落或叛离的弟子", 18, UiTheme.DIM)
 	for p in cx["departed"]:
+		var h2 := HBoxContainer.new()
+		h2.add_theme_constant_override("separation", 8)
+		content.add_child(h2)
 		if p["kind"] == "fallen":
-			label("🕯 %s · 陨落于第 %d 日" % [p["name"], p["day"]])
+			chip(h2, "陨落", UiTheme.OFF)
+			lab(h2, "%s · 第 %d 日" % [p["name"], p["day"]], 18)
 		else:
-			label("🗡 %s · 第 %d 日叛离，投奔%s" % [p["name"], p["day"], p["to"]])
-	heading("图鉴 · 法宝")
-	label("法宝系统尚未在本版本实现（原版亦无此系统），此栏随版本规划预留。")
+			chip(h2, "叛离", UiTheme.ACCENT_EVENT)
+			lab(h2, "%s · 第 %d 日投奔%s" % [p["name"], p["day"], p["to"]], 18)
+	end_card()
 	heading("图鉴 · 宗门事件（%d）" % cx["sevents"].size())
-	for e in cx["sevents"]:
-		label(("✓ " if e["st"] == "待处理" else "○ ") + e["t"] + " · " + e["st"])
+	begin_card("", UiTheme.GOLD_DIM, "CodexSEvents")
+	for e in cx["sevents"]: _rec_row(e["st"] == "待处理", e["t"] + " · " + e["st"])
+	end_card()
 	heading("图鉴 · 九州事件（%d）" % cx["wevents"].size())
-	for e in cx["wevents"]:
-		label(("✓ " if e["st"] != "未触发" else "○ ") + e["t"] + " · " + e["st"])
+	begin_card("", UiTheme.GOLD_DIM, "CodexWEvents")
+	for e in cx["wevents"]: _rec_row(e["st"] != "未触发", e["t"] + " · " + e["st"])
+	end_card()
 	heading("宗门志 · 按年（编年史共 %d 条，仅存最近 150 条）" % cx["chron_total"])
-	if cx["years"].is_empty():
-		label("暂无记载")
+	if cx["years"].is_empty(): lab(content, "暂无记载", 18, UiTheme.DIM)
 	for y in cx["years"]:
 		var yn := int(y["y"])
-		heading("第 %d 年（第 %d–%d 日）" % [yn, (yn - 1) * Codex.YEAR_DAYS + 1, yn * Codex.YEAR_DAYS])
-		for e in y["entries"]:
-			label("第 %d 日 · %s" % [int(e.get("d", 0)), str(e.get("t", ""))])
+		begin_card("第 %d 年（第 %d–%d 日）" % [yn, (yn - 1) * Codex.YEAR_DAYS + 1, yn * Codex.YEAR_DAYS], UiTheme.GOLD_DIM, "Year_" + str(yn), [], "records")
+		for e in y["entries"]: lab(content, "第 %d 日 · %s" % [int(e.get("d", 0)), str(e.get("t", ""))], 17)
+		end_card()
 func save_page() -> void:
 	heading("存档 · 本地保存与旧版 JSON 互通")
-	label("每 30 秒自动保存；导入会替换当前进度。请先复制导出内容备份。此处不包含云端 AI 密钥。")
+	begin_card("当前进度", UiTheme.GOLD_DIM, "SaveNowCard", [], "records")
+	lab(content, "每 30 秒自动保存；导入会替换当前进度。请先复制导出内容备份。此处不包含云端 AI 密钥。", 17, UiTheme.DIM)
 	action("立即保存","save")
+	end_card()
+	begin_card("文本存档（与旧版 JSON 互通）", UiTheme.GOLD_DIM, "SaveJsonCard", [], "contract")
 	import_box=TextEdit.new()
 	import_box.name="save_json"
 	import_box.custom_minimum_size.y=320
@@ -1060,6 +1257,7 @@ func save_page() -> void:
 		confirmation.dialog_text="确认载入此存档并替换当前进度？请先导出备份。"
 		_popup(confirmation,Vector2i(520,220))
 	,"import_json")
+	end_card()
 	heading("多存档位（槽1 = 当前进度，每30秒自动保存）")
 	for n in range(1, SaveData.SLOT_N + 1):
 		var info := SaveData.slot_info(n)
@@ -1068,16 +1266,17 @@ func save_page() -> void:
 			desc = "损坏（可先导出到文本框再删除）"
 		elif not info.is_empty():
 			desc = "第 %d 日 · 弟子 %d · 等级 %d" % [int(info["day"]), int(info["disc"]), int(info["level"])]
-		label("槽%d · %s" % [n, desc])
-		var row := HBoxContainer.new()
-		content.add_child(row)
+		begin_card("槽%d" % n, UiTheme.GOLD if n == 1 else UiTheme.GOLD_DIM, "Slot_" + str(n), [["当前", UiTheme.JADE]] if n == 1 else ([["损坏", UiTheme.ACCENT_EVENT]] if info.get("corrupt", false) else []), "build")
+		lab(content, "槽%d · %s" % [n, desc], 18, UiTheme.DIM)
+		var row := choice_grid(content, 2)
 		button(row, "存入", _slot_save.bind(n), "slot_save%d" % n)
 		button(row, "读取", _slot_load.bind(n), "slot_load%d" % n)
 		button(row, "导出到文本框", _slot_export.bind(n), "slot_export%d" % n)
 		if n > 1:
-			button(row, "删除", _slot_del.bind(n), "slot_del%d" % n)
+			UiTheme.danger(button(row, "删除", _slot_del.bind(n), "slot_del%d" % n))
+		end_card()
 	heading("导出与分享（不申请任何存储权限）")
-	label("安卓：系统分享 / 保存到「下载」（MediaStore，API29+）；桌面：剪贴板 / 导出到文件。")
+	lab(content, "安卓：系统分享 / 保存到「下载」（MediaStore，API29+）；桌面：剪贴板 / 导出到文件。", 17, UiTheme.DIM)
 	button(content, "分享当前存档", _share_current, "share_save")
 	button(content, "保存当前存档到下载", _save_downloads, "save_dl")
 	if OS.get_name() != "Android":
@@ -1171,13 +1370,12 @@ func _bad_color() -> Color:
 	return Color("ffb26b") if AppSettings.get_b("colorblind") else Color("edba8c")
 
 
-const WHATS_NEW := """· 撤回 8.18.1 里影响画面的改动（帧率对齐、降分辨率、更激进的自动降档），画面与流畅度回到 8.18.0
-· 保留：进场预编特效着色器；性能浮窗“上次卡顿”来源
-· 性能浮窗新增“上次卡顿”来源，错误日志里记最近的慢帧
-· 画风切换：经典 / 水墨 / 青绿山水 / 暖金（本页“画风”）
-· 天劫落雷、妖王现身与伏诛、宗门升阶、灵潮涌起时震屏 + 冲击波，可在本页关闭
-· 夜里贴地萤火，晴夜与灵潮时宗门上空升起天灯
-· 上一版：灵光连击、灵晶聚气、灵潮极光、一键布局、新手引导"""
+const WHATS_NEW := """· 事务、九州、任务、坊市四页换新：顶部图标数据格，卡片标题带图标
+· 探险选人、派遣弟子显示弟子头像
+· 事件、战报、远征、典籍、存档也换成卡片样式；典籍图鉴带建筑缩略图，战报带战局条
+· 页面标题两侧加云纹
+· 新图标：坊市、丹炉、交战、盟友、拍卖、领地、黑市、契约、探险、外出、大比、攻城
+· 上一版：撤回 8.18.1 的画面改动，保留进场预编特效与性能浮窗“上次卡顿”"""
 
 
 func settings_page() -> void:
@@ -1282,7 +1480,7 @@ func settings_page() -> void:
 		label("摘要（重复的合并，脚本自检排前面）：")
 		label(ErrorLog.summary(30))
 	end_card()
-	begin_card("本版更新 8.18.2", UiTheme.GOLD_DIM, "WhatsNewCard")
+	begin_card("本版更新 8.19.0", UiTheme.GOLD_DIM, "WhatsNewCard")
 	lab(content, WHATS_NEW, 17, UiTheme.TEXT)
 	end_card()
 	begin_card("隐私政策与用户协议", UiTheme.GOLD_DIM, "PrivacyCard")
@@ -1419,12 +1617,13 @@ func pips(parent: Node, lvl: int, mx := 5) -> HBoxContainer:
 var _content_stack: Array = []
 
 
-func begin_card(title: String, accent := UiTheme.GOLD_DIM, key := "", chips: Array = []) -> VBoxContainer:
+func begin_card(title: String, accent := UiTheme.GOLD_DIM, key := "", chips: Array = [], icon := "") -> VBoxContainer:
 	var c := card(content, accent, key)
 	if title != "":
-		var h := card_head(c, title)
-		h.get_child(0).size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		(h.get_child(0) as Label).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		var h := card_head(c, title, 23, icon)
+		var hl := h.get_node("HeadText") as Label
+		hl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		hl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		for ch in chips:
 			chip(h, str(ch[0]), ch[1])
 	_content_stack.push_back(content)
@@ -1444,11 +1643,18 @@ func end_card() -> void:
 		content = _content_stack.pop_back()
 
 
-func card_head(parent: Node, text: String, size := 23) -> HBoxContainer:
+func card_head(parent: Node, text: String, size := 23, icon := "") -> HBoxContainer:
 	var h := HBoxContainer.new()
 	h.add_theme_constant_override("separation", UiTheme.GAP_S)
 	parent.add_child(h)
-	lab(h, text, size, UiTheme.GOLD).autowrap_mode = TextServer.AUTOWRAP_OFF
+	if icon != "" and UiTheme.icon(icon) != null:
+		var ir := UiTheme.icon_rect(icon, 34)
+		ir.name = "HeadIcon"
+		ir.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		h.add_child(ir)
+	var l := lab(h, text, size, UiTheme.GOLD)
+	l.name = "HeadText"
+	l.autowrap_mode = TextServer.AUTOWRAP_OFF
 	return h
 
 

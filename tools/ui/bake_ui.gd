@@ -27,6 +27,19 @@ const ICONS := [
 	["prod", "herbs-bundle", "f4e6c4", "c8a868"],
 	["cult", "lotus", "f4e6c4", "c8a868"],
 	["view", "yin-yang", "f4e6c4", "c8a868"],
+	# R6c 事务 / 九州 / 任务 / 坊市 页
+	["market", "shop", "f4e6c4", "c8a868"],
+	["alchemy", "cauldron", "ffd9a8", "c86a2e"],
+	["war", "crossed-swords", "ffd0c0", "b8503a"],
+	["ally", "shaking-hands", "d8f5c8", "5f9f5a"],
+	["auction", "gavel", "fff0b0", "c8962e"],
+	["territory", "flying-flag", "f4e6c4", "c8a868"],
+	["black", "hood", "d8c8e8", "6a4a8a"],
+	["contract", "scroll-quill", "f4e6c4", "c8a868"],
+	["explore", "compass", "d8f0ff", "5f8fbf"],
+	["mission", "footprint", "f4e6c4", "c8a868"],
+	["compete", "trophy-cup", "fff0b0", "c8962e"],
+	["siege", "castle", "e8d8c8", "8a6a4a"],
 ]
 const THUMB_PX := 192
 
