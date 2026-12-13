@@ -60,6 +60,7 @@ gtest r47_diag       tests/r47_diag_test.gd       R47_DIAG_ALL_PASS
 gtest r6_ui          tests/r6_ui_test.gd          R6_UI_ALL_PASS
 gtest r5_play        tests/r5_play_test.gd        R5_PLAY_ALL_PASS
 gtest r5b_fx         tests/r5b_fx_test.gd         R5B_FX_ALL_PASS
+gtest v56_perf       tests/v56_perf_test.gd       V56_PERF_ALL_PASS
 # R6：真引擎编译检查全部 .gd（EL4CTEO/godot-skills 的 gd_check，MIT）（弃用接口另由 r47_diag 检查）
 echo "== gd_check =="
 # 检查器脚本放在项目里跑会卡住（runner 被当成项目脚本），先拷到 /tmp 再对本项目检查

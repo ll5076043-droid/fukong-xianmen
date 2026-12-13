@@ -130,17 +130,35 @@ func shock_world(cam: Camera3D, p: Vector3, k := 1.0, dur := 0.9) -> void:
 	shock(cam.unproject_position(p), k, dur)
 
 
+var _warm_frames := 0
+
+
+## v56：画一帧（经典模式下也画），让全屏后处理的管线在进场时就编好
+func warm() -> void:
+	_warm_frames = 2
+	rect.visible = true
+
+
 func _sync_visible() -> void:
-	rect.visible = style != "classic" or not shocks.is_empty()
+	rect.visible = style != "classic" or not shocks.is_empty() or _warm_frames > 0
 
 
 func _process(delta: float) -> void:
+	var _p0 := Prof.t0()
+	_process_body(delta)
+	Prof.add("后处理", _p0)
+
+
+func _process_body(delta: float) -> void:
 	_poll -= delta
 	if _poll <= 0.0:
 		_poll = 0.5   # 设置页改了画风：半秒内生效（AppSettings 在内存里，开销可忽略）
 		var st := AppSettings.get_s("style")
 		if st != style:
 			set_style(st)
+	if _warm_frames > 0:
+		_warm_frames -= 1
+		_sync_visible()
 	if shocks.is_empty():
 		return
 	var vr := get_viewport().get_visible_rect().size

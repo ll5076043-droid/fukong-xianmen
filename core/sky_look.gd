@@ -443,9 +443,14 @@ func apply_quality(q: String) -> void:
 	if vp != null:
 		vp.msaa_3d = Viewport.MSAA_DISABLED if q == "low" else (Viewport.MSAA_2X if q == "medium" else Viewport.MSAA_4X)
 		# v31：手机屏原生分辨率很高，3D 不必按原生渲染；UI 仍是原生清晰度
-		vp.scaling_3d_scale = 0.75 if q == "low" else 1.0
+		vp.scaling_3d_scale = scale_for(q)
 		vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR
-	Engine.max_fps = AppSettings.fps_cap()
+	Engine.max_fps = AppSettings.engine_fps()
+
+
+## 与设置页文字一致：流畅 0.6 · 均衡 0.8 · 精致 原生
+static func scale_for(q: String) -> float:
+	return 0.6 if q == "low" else (0.8 if q == "medium" else 1.0)
 
 
 func current_quality() -> String:
@@ -453,8 +458,9 @@ func current_quality() -> String:
 
 
 ## 帧率自动降档的判定（纯函数）：平均帧率低于 28 且不是最低档就降一档
-static func downgrade_target(cur: String, avg_fps: float) -> String:
-	if avg_fps >= 24.0:
+## v56：门槛跟帧率上限走（上限 60 时低于 48、上限 30 时低于 24 才降档），原来固定 24，60 帧上限下掉到 30 也不降
+static func downgrade_target(cur: String, avg_fps: float, cap := 30) -> String:
+	if avg_fps >= float(cap) * 0.8:
 		return ""
 	if cur == "high":
 		return "medium"
@@ -481,6 +487,12 @@ func weather_tick(dt: float) -> void:
 
 
 func _process(delta: float) -> void:
+	var _p0 := Prof.t0()
+	_process_body(delta)
+	Prof.add("天空", _p0)
+
+
+func _process_body(delta: float) -> void:
 	if _dome != null:
 		var cam := get_viewport().get_camera_3d()
 		if cam != null:
@@ -514,7 +526,7 @@ func _process(delta: float) -> void:
 		var avg := float(_fps_n) / _fps_sum
 		_fps_sum = 0.0
 		_fps_n = 0
-		var nq := downgrade_target(_quality, avg)
+		var nq := downgrade_target(_quality, avg, AppSettings.fps_cap())
 		if nq != "":
 			AppSettings.setv("quality", nq)
 			apply_quality(nq)

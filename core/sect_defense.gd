@@ -682,6 +682,12 @@ func _cam() -> Camera3D:
 
 # ---------------------------------------------------------------- 每帧 ----
 func _process(delta: float) -> void:
+	var _p0 := Prof.t0()
+	_process_body(delta)
+	Prof.add("守山", _p0)
+
+
+func _process_body(delta: float) -> void:
 	if paused:
 		return
 	# 命中停顿：真实时间里冻结一小会儿

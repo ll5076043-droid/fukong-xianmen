@@ -58,13 +58,21 @@ func start(seed := 2024, supplied: Dictionary = {}) -> void:
 	if saved_at > 0:
 		offline_summary = OfflineSettle.settle(self, saved_at)
 func _process(delta: float) -> void:
+	var _p0 := Prof.t0()
+	_process_body(delta)
+	Prof.add("模拟", _p0)
+
+
+func _process_body(delta: float) -> void:
 	if not running or world == null: return
 	var speed: float = state.get("speed", 1)
 	seconds += delta * speed
 	var dirty := false
 	while seconds >= 1.0:
 		seconds -= 1.0
+		var _s0 := Prof.t0()
 		sim.step()
+		Prof.add("宗门结算", _s0)
 		dirty = true
 	var expired := false
 	for orb in sim.orb_payloads:
@@ -77,15 +85,21 @@ func _process(delta: float) -> void:
 				sim.orb_payloads.erase(orb)
 				state["_orbs"] = maxi(0, int(state["_orbs"]) - 1)
 		dirty = true
+	var _w0 := Prof.t0()
 	world.frame(delta, speed)
+	Prof.add("九州世界", _w0)
 	if ai != null: ai.tick()
 	autosave += delta
 	if autosave >= 30:
 		autosave = 0
+		var _v0 := Prof.t0()
 		save_game()
+		Prof.add("自动存档", _v0)
 	# v31：只在模拟真的推进了（每游戏秒一次）或灵光过期时通知界面；原来每帧都发，界面每帧重排一次中文文字
 	if dirty:
+		var _e0 := Prof.t0()
 		state_changed.emit()
+		Prof.add("刷新通知", _e0)
 func save_game() -> bool:
 	if world == null: return false
 	state["_world"] = world.serialize()

@@ -135,6 +135,12 @@ var _tint_acc := 99.0
 
 
 func _process(delta: float) -> void:
+	var _p0 := Prof.t0()
+	_process_body(delta)
+	Prof.add("景物", _p0)
+
+
+func _process_body(delta: float) -> void:
 	_t += delta
 	_tint_acc += delta
 	if _tint_acc >= 1.0:

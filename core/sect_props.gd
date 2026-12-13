@@ -408,6 +408,12 @@ func apply_quality(q: String) -> void:
 
 
 func _process(_d: float) -> void:
+	var _p0 := Prof.t0()
+	_process_body(_d)
+	Prof.add("摆件", _p0)
+
+
+func _process_body(_d: float) -> void:
 	var q := AppSettings.get_s("quality")
 	if q != _q:
 		apply_quality(q)

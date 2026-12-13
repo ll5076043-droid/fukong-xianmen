@@ -90,3 +90,26 @@ static func get_b(k: String) -> bool:
 ## v31：帧率上限（30 / 60）。高刷屏不封顶会一直满速渲染，发热后降频反而更卡
 static func fps_cap() -> int:
 	return 30 if int(getv("fps")) == 30 else 60
+
+
+## v56：实际写进 Engine.max_fps 的帧率——对齐到屏幕刷新率的整数分频。
+## 例：144Hz 屏上 60 帧会出现 14/21 ms 交替（看着一顿一顿），改成 48；30 帧改成 36。60/120Hz 屏不变。
+static func aligned_fps(cap: int, hz: float) -> int:
+	if hz <= 0.0 or hz < cap * 1.05:
+		return cap
+	var best := cap
+	var best_d := 1e9
+	for k in range(1, 9):
+		var f := hz / k
+		if absf(f - roundf(f)) > 0.05:
+			continue
+		var d := absf(f - cap)
+		if d < best_d - 0.01 or (absf(d - best_d) <= 0.01 and ((f < best and f >= 40.0) or (f > best and best < 40.0))):   # 打平时：都够 40 帧取低的省电，否则取高的
+			best_d = d
+			best = int(roundf(f))
+	return best if best_d <= cap * 0.3 else cap
+
+
+static func engine_fps() -> int:
+	var hz := DisplayServer.screen_get_refresh_rate() if DisplayServer.get_name() != "headless" else -1.0
+	return aligned_fps(fps_cap(), hz)

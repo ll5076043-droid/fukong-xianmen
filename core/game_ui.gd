@@ -375,6 +375,12 @@ func refresh_header() -> void:
 	var s := runtime.state
 	header.text = "浮空仙门 · %d 阶 · 世界第 %d 日%s\n灵石 %d  灵木 %d  灵药 %d  灵丹 %d  灵气 %d · 声望 %d" % [s["level"], runtime.world.day(), " · 已暂停" if not runtime.running else "", s["res"]["stone"], s["res"]["wood"], s["res"]["herb"], s["res"]["pill"], s["res"]["qi"], s["rep"]]
 func _process(delta: float) -> void:
+	var _p0 := Prof.t0()
+	_process_body(delta)
+	Prof.add("界面", _p0)
+
+
+func _process_body(delta: float) -> void:
 	clock += delta
 	if clock >= 1:
 		clock = 0
@@ -1165,7 +1171,9 @@ func _bad_color() -> Color:
 	return Color("ffb26b") if AppSettings.get_b("colorblind") else Color("edba8c")
 
 
-const WHATS_NEW := """· 画风切换：经典 / 水墨 / 青绿山水 / 暖金（本页“画风”）
+const WHATS_NEW := """· 修卡顿：帧率上限对齐屏幕刷新率（144Hz 屏 60→48、30→36），进场预编特效着色器，均衡/流畅画质按标注降低 3D 分辨率，帧率低于上限八成时自动降档
+· 性能浮窗新增“上次卡顿”来源，错误日志里记最近的慢帧
+· 画风切换：经典 / 水墨 / 青绿山水 / 暖金（本页“画风”）
 · 天劫落雷、妖王现身与伏诛、宗门升阶、灵潮涌起时震屏 + 冲击波，可在本页关闭
 · 夜里贴地萤火，晴夜与灵潮时宗门上空升起天灯
 · 上一版：灵光连击、灵晶聚气、灵潮极光、一键布局、新手引导"""
@@ -1205,13 +1213,13 @@ func settings_page() -> void:
 	q.selected = maxi(0, AppSettings.QUALITIES.find(AppSettings.get_s("quality")))
 	q.item_selected.connect(func(i: int): AppSettings.setv("quality", AppSettings.QUALITIES[mini(i, AppSettings.QUALITIES.size() - 1)]); apply_settings())
 	content.add_child(q)
-	label("帧率上限（高刷屏封顶可减少发热降频）")
+	label("帧率上限（高刷屏封顶可减少发热降频；会自动对齐屏幕刷新率，避免一顿一顿）")
 	var fpsb := OptionButton.new()
 	fpsb.name = "fps_cap"
 	for ft in ["30 帧（省电）", "60 帧"]:
 		fpsb.add_item(ft)
 	fpsb.selected = 0 if AppSettings.fps_cap() == 30 else 1
-	fpsb.item_selected.connect(func(i: int): AppSettings.setv("fps", 30 if i == 0 else 60); Engine.max_fps = AppSettings.fps_cap())
+	fpsb.item_selected.connect(func(i: int): AppSettings.setv("fps", 30 if i == 0 else 60); Engine.max_fps = AppSettings.engine_fps())
 	content.add_child(fpsb)
 	var phb := CheckBox.new()
 	phb.name = "perf_hud"
@@ -1273,7 +1281,7 @@ func settings_page() -> void:
 		label("摘要（重复的合并，脚本自检排前面）：")
 		label(ErrorLog.summary(30))
 	end_card()
-	begin_card("本版更新 8.18.0", UiTheme.GOLD_DIM, "WhatsNewCard")
+	begin_card("本版更新 8.18.1", UiTheme.GOLD_DIM, "WhatsNewCard")
 	lab(content, WHATS_NEW, 17, UiTheme.TEXT)
 	end_card()
 	begin_card("隐私政策与用户协议", UiTheme.GOLD_DIM, "PrivacyCard")

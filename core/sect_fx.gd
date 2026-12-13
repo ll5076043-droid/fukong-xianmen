@@ -105,6 +105,12 @@ func update_state() -> void:
 
 
 func _process(delta: float) -> void:
+	var _p0 := Prof.t0()
+	_process_body(delta)
+	Prof.add("旧特效", _p0)
+
+
+func _process_body(delta: float) -> void:
 	_t += delta
 	if portal.visible:
 		_pmat.set_shader_parameter("t", _t)

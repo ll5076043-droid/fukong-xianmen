@@ -33,7 +33,7 @@ func _ready() -> void:
 	var ph := PerfHud.new()
 	ph.name = "PerfHud"
 	add_child(ph)
-	Engine.max_fps = AppSettings.fps_cap()
+	Engine.max_fps = AppSettings.engine_fps()
 	if "--stats" in args:
 		_run_stats()
 

@@ -8,10 +8,12 @@ var _acc := 0.0
 var _worst := 0.0
 var _frames := 0
 var _hitch := 0
+var _force := OS.get_environment("FUKONG_PROF") == "1"
 
 
 func _ready() -> void:
 	layer = 90
+	process_priority = 1000   # 最后跑：Prof.end_frame 收齐这一帧所有模块的耗时
 	label = Label.new()
 	label.name = "PerfLabel"
 	label.add_theme_font_size_override("font_size", 15)
@@ -26,12 +28,14 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	visible = AppSettings.get_b("perf_hud")
+	Prof.on = visible or _force
+	Prof.end_frame(delta * 1000.0)
 	if not visible:
 		return
 	_acc += delta
 	_frames += 1
 	_worst = maxf(_worst, delta)
-	if delta > 0.034:
+	if delta > 1.5 / float(AppSettings.fps_cap()):   # v56：超过 1.5 个帧间隔才算卡顿（30 帧上限时每帧都 33 ms，原来几乎每帧都记卡顿）
 		_hitch += 1
 	if _acc < 2.0:
 		return
@@ -46,9 +50,9 @@ func _process(delta: float) -> void:
 	label.position = Vector2(sz.x - 250.0, sz.y * 0.42)
 	label.size = Vector2(240, 0)
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	label.text = "%d 帧/秒 · 最慢 %.0f ms · 卡顿 %d\n脚本 %.1f ms\n绘制 %d + 阴影 %d\n三角形 %d 千 · 3D %.2f · 重建 %d" % [
-		roundi(_frames / _acc), _worst * 1000.0, _hitch, Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0,
-		draws, shadow, prims / 1000, vp.scaling_3d_scale, rb]
+	label.text = "%d 帧/秒（上限 %d · 屏幕 %dHz）· 最慢 %.0f ms · 卡顿 %d\n脚本 %.1f ms\n绘制 %d + 阴影 %d\n三角形 %d 千 · 3D %.2f · 重建 %d\n%s" % [
+		roundi(_frames / _acc), Engine.max_fps, roundi(DisplayServer.screen_get_refresh_rate()), _worst * 1000.0, _hitch, Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0,
+		draws, shadow, prims / 1000, vp.scaling_3d_scale, rb, ("上次卡顿 " + Prof.last_slow) if Prof.last_slow != "" else "暂无卡顿"]
 	_acc = 0.0
 	_frames = 0
 	_worst = 0.0

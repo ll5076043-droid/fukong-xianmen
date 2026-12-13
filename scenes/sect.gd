@@ -137,21 +137,31 @@ func refresh_state() -> void:
 	var terrain_changed:=tk!=_terrain_key
 	if terrain_changed:
 		_terrain_key=tk
+		var _a:=Prof.t0()
 		_rebuild_terrain()
+		Prof.add("重建地形",_a)
 	var bk:=_bld_sig()
 	if terrain_changed or bk!=_bld_key:
 		_bld_key=bk
+		var _b:=Prof.t0()
 		_sync_buildings(terrain_changed)
+		Prof.add("重建建筑",_b)
+		var _c:=Prof.t0()
 		if props!=null:props.rebuild(_rims,_cens)
+		Prof.add("重建摆件",_c)
 	var ok_:=_orb_sig()
 	if terrain_changed or ok_!=_orb_key:
 		_orb_key=ok_
+		var _d:=Prof.t0()
 		_sync_orbs(terrain_changed)
+		Prof.add("灵光",_d)
 	var dk:=_dis_sig()
 	if terrain_changed or dk!=_dis_key or bk!=_bld_key_prev:
 		_bld_key_prev=bk
 		_dis_key=dk
+		var _e:=Prof.t0()
 		_sync_disciples()
+		Prof.add("重建弟子",_e)
 	_signature="%d|%d|%d|%d" % [tk,bk,ok_,dk]
 	if vfx!=null:vfx.observe()
 func _rebuild_terrain() -> void:
@@ -290,6 +300,10 @@ func _sync_disciples() -> void:
 func disciple_instances() -> int:
 	return anim.visible_count() if anim!=null else 0
 func _process(delta:float)->void:
+	var _p0:=Prof.t0()
+	_process_body(delta)
+	Prof.add("宗门场景",_p0)
+func _process_body(delta:float)->void:
 	_timer+=delta
 	_rise_tick(delta)
 	if runtime!=null and runtime.has_meta("defend_req") and defense!=null:

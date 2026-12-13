@@ -676,6 +676,12 @@ func show_toast(t: String) -> void:
 
 
 func _process(delta: float) -> void:
+	var _p0 := Prof.t0()
+	_process_body(delta)
+	Prof.add("界面HUD", _p0)
+
+
+func _process_body(delta: float) -> void:
 	_t += delta
 	if _toast_t > 0.0:
 		_toast_t -= delta

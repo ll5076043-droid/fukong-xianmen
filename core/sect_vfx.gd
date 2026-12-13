@@ -108,6 +108,7 @@ var _rune_tex: Texture2D
 var post: PostFx                 # R5b：冲击波 / 画风（sect 建好后挂进来）
 var lanterns: CPUParticles3D     # R5b：夜里 / 灵潮时升起的天灯
 var fireflies: CPUParticles3D    # R5b：夜里贴地的萤火
+var warmed := false              # v56：进场后第一帧把各类特效材料各画一次，避免第一次放特效时现编着色器卡一下
 
 
 func _ready() -> void:
@@ -517,6 +518,33 @@ func fx_sect_level() -> void:
 	shock(c, 1.4, 1.2)
 
 
+# ------------------------------------------------------------ v56 着色器预热 ----
+## 在镜头焦点放一组极小、极短的特效（环、柱、粒子、法阵、雷光、飘字、闪光），让手机在进场时就把管线编好。
+## 不计入 fired（测试看的是“进场不放特效”）。
+func warmup() -> void:
+	var c := cam()
+	if c == null:
+		return
+	warmed = true
+	var f0 := fired.duplicate()
+	var p: Vector3 = c.target
+	ring(p, 0.05, C_QI, 0.12)
+	pillar(p, 0.02, 0.05, C_QI, 0.12)
+	burst(p, C_QI, 1, 0.05, 0.02, 0.12, 0.1)
+	var d := burst(p, C_DUST, 1, 0.05, 0.02, 0.12, 0.1)
+	if d != null:
+		(d.mesh.material as StandardMaterial3D).blend_mode = BaseMaterial3D.BLEND_MODE_MIX
+	rune(p, 0.05, C_QI, 0.12)
+	bolt(p, p + Vector3.UP * 0.05, C_BOLT, 0.1, 0.01)
+	var l := float_text(p, "灵", Color(1, 1, 1, 0.01))
+	if l != null:
+		l.scale = Vector3.ONE * 0.01
+	flash(p, C_QI, 0.01, 0.5, 0.1)
+	if post != null:
+		post.warm()
+	fired = f0
+
+
 # ------------------------------------------------------------ R5b 夜景 / 震屏 / 冲击波 ----
 func _make_night_fx() -> void:
 	fireflies = _particles("Fireflies", 0.16, Color(0.85, 1.0, 0.45), 5.0)
@@ -726,6 +754,14 @@ func ambient_bolt() -> void:
 
 
 func _process(delta: float) -> void:
+	var _p0 := Prof.t0()
+	_process_body(delta)
+	Prof.add("特效", _p0)
+
+
+func _process_body(delta: float) -> void:
+	if not warmed and _t > 0.2:
+		warmup()
 	_t += delta
 	_tide_update(delta)
 	if fmod(_t, 1.0) < delta:

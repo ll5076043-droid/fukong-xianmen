@@ -475,6 +475,12 @@ func _blocked(a: Vector3, b: Vector3) -> bool:
 
 
 func _process(delta: float) -> void:
+	var _p0 := Prof.t0()
+	_process_body(delta)
+	Prof.add("弟子动画", _p0)
+
+
+func _process_body(delta: float) -> void:
 	if paused or runtime == null:
 		return
 	_acc += delta

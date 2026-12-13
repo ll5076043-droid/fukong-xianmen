@@ -104,6 +104,12 @@ func _auto_pitch() -> void:
 
 
 func _process(delta: float) -> void:
+	var _p0 := Prof.t0()
+	_process_body(delta)
+	Prof.add("镜头", _p0)
+
+
+func _process_body(delta: float) -> void:
 	# 外部（测试、旧代码）直接改了当前值：当作新的目标
 	if _seen.size() == 4 and (target != _seen[0] or yaw != _seen[1] or pitch != _seen[2] or dist != _seen[3]):
 		snap_goals()

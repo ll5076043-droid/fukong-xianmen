@@ -158,6 +158,12 @@ func _release(pos: Vector2) -> void:
 
 
 func _process(delta: float) -> void:
+	var _p0 := Prof.t0()
+	_process_body(delta)
+	Prof.add("交互", _p0)
+
+
+func _process_body(delta: float) -> void:
 	if _down and not _moved and not _long_done and _touch_n <= 1 and (Time.get_ticks_msec() - _down_ms) > LONG_SEC * 1000.0:
 		_long_done = true
 		long_press(_down_pos)

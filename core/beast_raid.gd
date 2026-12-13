@@ -78,6 +78,12 @@ func step(delta: float) -> void:
 
 
 func _process(delta: float) -> void:
+	var _p0 := Prof.t0()
+	_process_body(delta)
+	Prof.add("兽潮", _p0)
+
+
+func _process_body(delta: float) -> void:
 	step(delta)
 
 
