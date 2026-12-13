@@ -4,7 +4,7 @@ extends RefCounted
 ## 键：volume 音量 / quality 画质 / vibrate 振动 / font_scale 字体 / colorblind 色弱友好。
 
 const PATH := "user://settings.json"
-const KEYS := ["volume", "quality", "vibrate", "font_scale", "colorblind", "muted", "fps", "perf_hud", "qchars"]
+const KEYS := ["volume", "quality", "vibrate", "font_scale", "colorblind", "muted", "fps", "perf_hud", "qchars", "onboard", "consent"]
 const QUALITIES := ["low", "medium", "high"]
 
 static var _d: Dictionary = {}
@@ -12,7 +12,7 @@ static var _loaded := false
 
 
 static func defaults() -> Dictionary:
-	return {"volume": 0.8, "quality": "high", "vibrate": true, "font_scale": 1.0, "colorblind": false, "muted": false, "fps": 60, "perf_hud": false, "qchars": false}
+	return {"volume": 0.8, "quality": "high", "vibrate": true, "font_scale": 1.0, "colorblind": false, "muted": false, "fps": 60, "perf_hud": false, "qchars": false, "onboard": 0, "consent": 0}
 
 
 static func load_settings() -> void:
@@ -34,6 +34,8 @@ static func load_settings() -> void:
 	_d["fps"] = 30 if int(_d.get("fps", 60)) == 30 else 60
 	_d["perf_hud"] = bool(_d.get("perf_hud", false))
 	_d["qchars"] = bool(_d.get("qchars", false))
+	_d["onboard"] = int(_d.get("onboard", 0))
+	_d["consent"] = int(_d.get("consent", 0))
 
 
 static func _persist() -> void:
@@ -62,6 +64,8 @@ static func setv(k: String, v: Variant) -> void:
 			v = bool(v)
 		"fps":
 			v = 30 if int(v) == 30 else 60
+		"onboard", "consent":
+			v = int(v)
 	_d[k] = v
 	_persist()
 

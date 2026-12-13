@@ -100,6 +100,11 @@ var mist: CPUParticles3D
 var _bolt_t := 3.0
 var _t := 0.0
 var _q := ""
+## R5：灵潮极光 + 法阵
+var tide_k := 0.0
+var _aur_last := 0.0
+var _tide_was := -1
+var _rune_tex: Texture2D
 
 
 func _ready() -> void:
@@ -131,6 +136,8 @@ func _ready() -> void:
 	mist.initial_velocity_max = 0.6
 	mist.emitting = false
 	_apply_quality()
+	_rune_tex = UiTheme.tex("res://art/fx/rune_circle.png")
+	_tide_was = 1 if tide_on() else 0
 
 
 static func amount_for(q: String, base: int) -> int:
@@ -491,11 +498,122 @@ func fx_sect_level() -> void:
 	_count("sect_level")
 	var c := Vector3(0, sect.ground(0, 0) if sect != null else 0.0, 0)
 	ring(c, 9.0, C_GOLD, 2.4)
+	rune(c, 7.0, Color(1.0, 0.82, 0.4), 3.0)
 	for i in 4:
 		var a := TAU * (i + 0.5) / 4.0
 		pillar(c + Vector3(cos(a) * 6.0, 0, sin(a) * 6.0), 0.6, 16.0, C_GOLD, 2.2)
 	var p := burst(c + Vector3.UP * 12.0, Color(1.0, 0.6, 0.75), 60, 1.5, 0.55, 4.0, 1.0, 180.0, -1.2)
 	p.emission_sphere_radius = 9.0
+
+
+# ------------------------------------------------------------ R5 新特效 ----
+## 法阵：地面上旋转展开、再淡去的阵盘（自绘贴图 art/fx/rune_circle.png）
+func rune(pos: Vector3, radius: float, col: Color, secs := 2.4, spin := 1.4) -> MeshInstance3D:
+	_count("rune")
+	if _rune_tex == null or not _room(1):
+		return null
+	var mi := MeshInstance3D.new()
+	mi.name = "Rune"
+	var pm := PlaneMesh.new()
+	pm.size = Vector2(radius * 2.0, radius * 2.0)
+	mi.mesh = pm
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	m.albedo_texture = _rune_tex
+	m.albedo_color = Color(col.r, col.g, col.b, 0.0)
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	m.no_depth_test = false
+	m.disable_fog = true
+	mi.material_override = m
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.position = pos + Vector3.UP * 0.18
+	mi.scale = Vector3(0.3, 1.0, 0.3)
+	add_child(mi)
+	var tw := create_tween().set_parallel(true)
+	tw.tween_property(mi, "scale", Vector3.ONE, secs * 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(m, "albedo_color:a", 1.0, secs * 0.2)
+	tw.tween_property(mi, "rotation:y", spin * secs, secs)
+	tw.tween_property(m, "albedo_color:a", 0.0, secs * 0.35).set_delay(secs * 0.65)
+	_life(mi, secs)
+	return mi
+
+
+## 飘字（灵光、聚气等）
+func float_text(p: Vector3, t: String, col: Color, big := false) -> Label3D:
+	_count("text")
+	var l := Label3D.new()
+	l.text = t
+	l.modulate = col
+	l.outline_modulate = Color(0, 0, 0, 0.8)
+	l.outline_size = 10
+	l.font_size = 72 if big else 48
+	l.pixel_size = 0.006
+	l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	l.no_depth_test = true
+	add_child(l)
+	l.position = p
+	var tw := create_tween().set_parallel(true)
+	tw.tween_property(l, "position:y", p.y + 1.6, 1.1).set_ease(Tween.EASE_OUT)
+	tw.tween_property(l, "modulate:a", 0.0, 0.4).set_delay(0.8)
+	tw.chain().tween_callback(l.queue_free)
+	return l
+
+
+## 拾取灵光：连击越高越亮
+func fx_orb(p: Vector3, gain: int, combo: int) -> void:
+	_count("orb")
+	var c := Color(1.0, 0.91, 0.63)
+	burst(p, c, 24 + 4 * mini(combo, 8), 3.2, 0.35, 0.9, 3.0, 80.0, -2.0)
+	ring(p + Vector3.DOWN * 0.45, 1.6 + 0.2 * mini(combo, 8), Color(1.0, 0.84, 0.42), 0.8)
+	var t := ("连击×%d  " % combo if combo > 1 else "") + "灵气 +%d" % gain
+	float_text(p + Vector3.UP * 0.4, t, c, combo >= 4)
+
+
+## 晶簇聚气
+func fx_crystal(p: Vector3, gain: int) -> void:
+	_count("crystal")
+	burst(p + Vector3.UP * 0.8, Color(0.62, 0.95, 1.0), 40, 3.0, 0.4, 1.1, 3.0, 70.0, -1.0)
+	ring(p, 2.6, Color(0.56, 0.94, 1.0), 0.9)
+	pillar(p, 0.5, 5.0, Color(0.56, 0.94, 1.0), 1.2)
+	rune(p, 2.4, Color(0.56, 0.94, 1.0), 1.6, 2.5)
+	float_text(p + Vector3.UP * 2.2, "聚气 +%d" % gain, Color(0.68, 0.96, 1.0), true)
+
+
+## 灵潮涌起：大殿前法阵 + 光柱 + 上升灵光
+func fx_tide() -> void:
+	_count("tide")
+	var c := Vector3(0, sect.ground(0, 0) if sect != null else 0.0, 0)
+	if runtime != null:
+		for b in runtime.state["buildings"]:
+			if str(b["type"]) == "hall":
+				c = building_pos(b)
+				break
+	rune(c, 8.0, Color(0.56, 0.94, 1.0), 4.0, 0.8)
+	ring(c, 13.0, Color(0.56, 0.94, 1.0), 2.6)
+	pillar(c, 1.2, 18.0, Color(0.62, 0.97, 1.0), 2.4)
+	var p := burst(c + Vector3.UP * 1.0, Color(0.62, 0.97, 1.0), 70, 2.0, 0.35, 3.0, 5.0, 25.0, 0.6)
+	if p != null:
+		p.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+		p.emission_sphere_radius = 6.0
+
+
+func tide_on() -> bool:
+	return runtime != null and runtime.state != null and int(runtime.state.get("_tide", {}).get("on", 0)) == 1
+
+
+## 每帧：极光淡入淡出、跟着镜头走；灵潮开始的那一刻放一次特效
+func _tide_update(delta: float) -> void:
+	var on := tide_on()
+	if _tide_was == 0 and on:
+		fx_tide()
+	_tide_was = 1 if on else 0
+	tide_k = move_toward(tide_k, 1.0 if on else 0.0, delta * 0.5)
+	if sky != null and (tide_k > 0.0 or _aur_last > 0.0):
+		var night := 1.0 if SkyLook.sample(sky.day_frac())["is_night"] else 0.0
+		sky.set_aurora(tide_k * (0.55 + night * 0.6), _t)
+	_aur_last = tide_k
 
 
 ## 雷雨天远处的落雷（不打在岛上）
@@ -510,6 +628,7 @@ func ambient_bolt() -> void:
 
 func _process(delta: float) -> void:
 	_t += delta
+	_tide_update(delta)
 	if fmod(_t, 1.0) < delta:
 		_apply_quality()
 		var f := sky.day_frac() if sky != null else 0.45

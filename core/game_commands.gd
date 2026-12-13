@@ -41,11 +41,39 @@ func run(id: String, p: Dictionary = {}) -> Dictionary:
 			runtime.sim.orb_payloads.erase(found)
 			s["_orbs"]=maxi(0,int(s["_orbs"])-1)
 			var amount:=12+4*int(s["level"])
+			# R5 灵光连击：3.5 秒内接连拾取，每连一次额外 +25%（最多 8 连）；灵潮中再加
+			var now:=float(p.get("now", Time.get_ticks_msec()/1000.0))
+			var cb:Dictionary=runtime.combo
+			cb["n"]=int(cb["n"])+1 if now-float(cb["t"])<3.5 else 0
+			cb["t"]=now
+			var extra:=int(round(amount*0.25*mini(int(cb["n"]),8))) if int(cb["n"])>0 else 0
+			if int(s["_tide"].get("on",0))==1:extra+=8+2*int(s["level"])
+			amount+=extra
 			s["res"]["qi"]=minf(runtime.sim.qi_cap(),s["res"]["qi"]+amount)
 			s["stats"]["orb"]=s["stats"].get("orb",0)+1
 			var bonus:=runtime.sim.rnd()<0.3
 			if bonus:s["res"]["pill"]+=1
-			return result(true,"拾得灵光：灵气 +%d%s" % [amount,"、灵丹 +1" if bonus else ""])
+			var r:=result(true,"%s拾得灵光：灵气 +%d%s" % ["连击×%d · " % (int(cb["n"])+1) if int(cb["n"])>0 else "",amount,"、灵丹 +1" if bonus else ""])
+			r["gain"]=amount
+			r["combo"]=int(cb["n"])+1
+			return r
+		"crystal":
+			# R5 灵晶簇：轻触聚气，30 秒冷却
+			var cbd:Dictionary=a.find_building(int(p["id"]))
+			if cbd.is_empty() or str(cbd["type"])!="crystal":return result(false,"不是灵晶簇")
+			var now2:=float(p.get("now", Time.get_ticks_msec()/1000.0))
+			var ready:=float(runtime.crystal_cd.get(int(cbd["id"]),0.0))
+			if now2<ready:return result(false,"晶簇还在回气（%d 秒）" % int(ceil(ready-now2)))
+			runtime.crystal_cd[int(cbd["id"])]=now2+30.0
+			var q:=int(round((30.0+15.0*float(s["level"]))*SectSim.mult(float(cbd["lvl"]))))
+			s["res"]["qi"]=minf(runtime.sim.qi_cap(),s["res"]["qi"]+q)
+			var r2:=result(true,"晶簇汇聚灵气 +%d（30 秒后可再聚）" % q)
+			r2["gain"]=q
+			r2["id"]=int(cbd["id"])
+			return r2
+		"layout":
+			var lr:Dictionary=a.auto_layout()
+			return result(bool(lr["ok"]),str(lr["txt"]))
 		"ascend":
 			if s["ascended"] or a.count_building("gate")==0 or s["rep"]<5000 or s["res"]["pill"]<300:return result(false,"需飞升台、声望5000、灵丹300")
 			s["res"]["pill"]-=300;s["ascended"]=true

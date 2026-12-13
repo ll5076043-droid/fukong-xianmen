@@ -277,3 +277,99 @@ func complete_commission(index: int) -> bool:
 	q["done"] = true
 	S["stats"]["comm"] = S["stats"].get("comm", 0) + 1
 	return true
+
+
+## R5：一键布局（v6.9.6 C.autoLayout）：把主峰上的大殿、山门、钟鼓楼、灵官殿、藏经阁移到中轴推荐位，
+## 挡路的建筑就近挪开，实在放不下的拆掉并全额退还材料。返回 {ok, txt, moved, placed, lost}
+const AXIS_TPL := [{"type": "hall", "x": -1, "z": -1}, {"type": "shanmen", "x": -1, "z": 6}, {"type": "bell", "x": -4, "z": 4},
+	{"type": "bell", "x": 3, "z": 4}, {"type": "lingguan", "x": -1, "z": 3}, {"type": "library", "x": -1, "z": -4}]
+
+
+func _foot(t: String, x: int, z: int) -> Array:
+	var sz := int(simulator.B[t]["s"])
+	var r: Array = []
+	for i in sz:
+		for j in sz:
+			r.append(Vector2i(x + i, z + j))
+	return r
+
+
+func auto_layout() -> Dictionary:
+	var isl := 0
+	var used: Array = []
+	var plan: Array = []
+	for tp in AXIS_TPL:
+		for b in S["buildings"]:
+			if str(b["type"]) == tp["type"] and simulator.isl_of(b) == isl and not used.has(b):
+				used.append(b)
+				plan.append({"b": b, "s": tp})
+				break
+	if plan.is_empty():
+		return {"ok": false, "txt": "主峰上还没有可归位的中轴建筑"}
+	var res := {}
+	for p in plan:
+		for t in _foot(p["s"]["type"], p["s"]["x"], p["s"]["z"]):
+			res[t] = true
+	for t in res:
+		if not simulator.tile_isl.has(t) or int(simulator.tile_isl[t]) != isl:
+			return {"ok": false, "txt": "布局失败：主峰地形不足"}
+	var occ := {}
+	var blockers: Array = []
+	for b in S["buildings"]:
+		if used.has(b):
+			continue
+		var f := _foot(str(b["type"]), int(b["x"]), int(b["z"]))
+		var hit := false
+		for t in f:
+			if res.has(t):
+				hit = true
+		if hit and simulator.isl_of(b) == isl:
+			blockers.append(b)
+		else:
+			for t in f:
+				occ[t] = true
+	for p in plan:
+		p["b"]["x"] = p["s"]["x"]
+		p["b"]["z"] = p["s"]["z"]
+		p["b"]["rot"] = 0
+		for t in _foot(p["s"]["type"], p["s"]["x"], p["s"]["z"]):
+			occ[t] = true
+	var moved := 0
+	var lost: Array = []
+	for b in blockers:
+		var ox := int(b["x"])
+		var oz := int(b["z"])
+		var cand: Array = (simulator.isl_tiles[isl] as Array).duplicate()
+		cand.sort_custom(func(a, c): return Vector2(a.x - ox, a.y - oz).length() < Vector2(c.x - ox, c.y - oz).length())
+		var ok := false
+		for t in cand:
+			var good := true
+			var f := _foot(str(b["type"]), t.x, t.y)
+			for q in f:
+				if not simulator.tile_isl.has(q) or int(simulator.tile_isl[q]) != isl or occ.has(q) or res.has(q):
+					good = false
+					break
+			if good:
+				b["x"] = t.x
+				b["z"] = t.y
+				for q in f:
+					occ[q] = true
+				ok = true
+				break
+		if ok:
+			moved += 1
+		else:
+			lost.append(b)
+			var cost: Dictionary = simulator.B[b["type"]].get("cost", {})
+			for k in cost:
+				S["res"][k] += float(cost[k])
+	if not lost.is_empty():
+		S["buildings"] = S["buildings"].filter(func(q): return not lost.has(q))
+	var a: Dictionary = simulator.axis()
+	var txt := "已按中轴归位 %d 座建筑" % plan.size()
+	if moved > 0:
+		txt += "，让出位置的 %d 座就近安置" % moved
+	if not lost.is_empty():
+		txt += "，%d 座无处安置已全额退还材料" % lost.size()
+	txt += "。中轴 %d/4" % int(a["score"])
+	return {"ok": true, "txt": txt, "placed": plan.size(), "moved": moved, "lost": lost.size()}

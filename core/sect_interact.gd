@@ -186,6 +186,7 @@ func tap(pos: Vector2) -> void:
 			_close_menu()
 		"building":
 			select_building(int(hit["id"]))
+			tap_crystal(int(hit["id"]))
 		"disciple":
 			start_follow(float(hit["seed"]))
 		_:
@@ -748,3 +749,20 @@ func _cost_short(c: Dictionary) -> String:
 func _vibrate(ms: int) -> void:
 	if AppSettings.get_b("vibrate") and OS.has_feature("mobile"):
 		Input.vibrate_handheld(ms)
+
+
+## R5：轻触灵晶簇即聚气（冷却中只弹菜单，不报错）
+func tap_crystal(id: int) -> bool:
+	var b: Dictionary = runtime.actions.find_building(id)
+	if b.is_empty() or str(b["type"]) != "crystal":
+		return false
+	if Time.get_ticks_msec() / 1000.0 < float(runtime.crystal_cd.get(id, 0.0)):
+		return false
+	var r: Dictionary = _exec("crystal", {"id": id})
+	if r.get("ok", false):
+		var vfx: Variant = sect.get("vfx")
+		if vfx != null:
+			(vfx as SectVfx).fx_crystal((vfx as SectVfx).building_pos(b), int(r.get("gain", 0)))
+		_vibrate(15)
+		return true
+	return false

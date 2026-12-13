@@ -295,6 +295,20 @@ func _process(delta:float)->void:
 	if _timer>=0.5:
 		_timer=0
 		refresh_state()
+var _last_orb_pos:=Vector3.ZERO
+## R5：拾取灵光后的飘字与连击光效（main 执行 orb 命令后调用）
+func on_orb(id:int, r:Dictionary)->void:
+	if vfx==null or not r.get("ok",false):return
+	var p:Vector3=_orb_points.get(id, _last_orb_pos)
+	vfx.fx_orb(p, int(r.get("gain",0)), int(r.get("combo",1)))
+	if int(r.get("combo",1))>=2 and AppSettings.get_b("vibrate") and Input.has_method("vibrate_handheld"):
+		Input.vibrate_handheld(10)
+## R5：一键布局后在中轴放法阵
+func on_layout()->void:
+	if vfx==null:return
+	var c:=Vector3(0, ground(0,0), 0)
+	vfx.rune(c, 7.0, Color(1.0,0.85,0.5), 3.0)
+	vfx.ring(c, 12.0, Color(1.0,0.85,0.5), 2.2)
 ## R1：灵兽 / 灵光的点击仍走原逻辑；建筑选中改由 SectInteract 弹场景菜单
 func handle_tap(pos:Vector2)->void:
 	_pick_building(pos)
@@ -307,6 +321,7 @@ func _pick_building(pos:Vector2)->void:
 		return
 	for id in _orb_points:
 		if not cam.is_position_behind(_orb_points[id]) and cam.unproject_position(_orb_points[id]).distance_to(pos)<38:
+			_last_orb_pos=_orb_points[id]
 			orb_selected.emit(id)
 			return
 	var closest:=-1

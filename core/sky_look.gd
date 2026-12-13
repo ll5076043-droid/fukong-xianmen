@@ -23,9 +23,30 @@ vec3 pano(sampler2D t, vec3 d, float rot) {
 	vec2 uv = vec2(fract(0.5 + th / 6.2831853), acos(clamp(d.y, -1.0, 1.0)) / 3.1415927);
 	return textureLod(t, uv, 0.0).rgb;
 }
+uniform float aur_k = 0.0;
+uniform float aur_t = 0.0;
+float aur_h(vec2 p) { return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5); }
+float aur_n(vec2 p) {
+	vec2 i = floor(p);
+	vec2 f = fract(p);
+	f = f * f * (3.0 - 2.0 * f);
+	return mix(mix(aur_h(i), aur_h(i + vec2(1.0, 0.0)), f.x), mix(aur_h(i + vec2(0.0, 1.0)), aur_h(i + vec2(1.0, 1.0)), f.x), f.y);
+}
+// R5 灵潮极光：天边流动光帘（青绿到淡紫），aur_k 为强度
+vec3 aurora(vec3 d) {
+	float a = atan(d.z, d.x);
+	float y = d.y;
+	float c = aur_n(vec2(a * 6.0 + aur_t * 0.05, aur_t * 0.1)) * 0.6 + aur_n(vec2(a * 17.0 - aur_t * 0.08, aur_t * 0.2)) * 0.4;
+	float band = smoothstep(-0.5, -0.22, y) * (1.0 - smoothstep(0.25, 0.65, y));
+	float rays = 0.55 + 0.45 * aur_n(vec2(a * 40.0, y * 3.0 - aur_t * 0.4));
+	float m = pow(c, 2.2) * band * rays;
+	vec3 col = mix(vec3(0.35, 1.0, 0.75), vec3(0.65, 0.5, 1.0), smoothstep(0.02, 0.5, y + 0.15 * c));
+	return col * m * aur_k * 2.2;
+}
 vec3 sky_at(vec3 d) {
 	vec3 c = mix(pano(tex_a, d, rot_a) * exp_a, pano(tex_b, d, rot_b) * exp_b, k);
 	if (wx > 0.001) { c = mix(c, pano(tex_c, d, rot_b) * exp_c, wx); }
+	if (aur_k > 0.001) { c += aurora(d); }
 	return min(c, vec3(hdr_cap));
 }
 """
@@ -93,6 +114,8 @@ uniform vec3 light_col : source_color = vec3(1.0, 0.95, 0.85);
 uniform float glint = 0.5;
 uniform float t = 0.0;
 uniform int octaves = 3;
+uniform float aur_k = 0.0;
+uniform float aur_t = 0.0;
 varying vec3 wp;
 uniform sampler2D noise_tex : filter_linear_mipmap, repeat_enable;
 // v31：值噪声改为查一张可平铺的噪声贴图（原来每像素 2×octaves 次 sin 哈希，全屏云海是最大的像素开销）
@@ -115,6 +138,14 @@ void fragment() {
 	c += light_col * sp * glint;
 	float dist = length(wp.xz - CAMERA_POSITION_WORLD.xz);
 	c = mix(c, hor, smoothstep(260.0, 640.0, dist) * 0.85);
+	// R5 灵潮：云海上映出流动的极光带
+	if (aur_k > 0.001) {
+		float rib = vnoise(vec2(wp.x * 0.07 + aur_t * 0.25, wp.z * 0.014 - aur_t * 0.08));
+		float rib2 = vnoise(vec2(wp.x * 0.2 - aur_t * 0.4, wp.z * 0.03));
+		float m = pow(smoothstep(0.35, 0.85, rib), 1.5) * (0.5 + 0.5 * rib2) * (0.35 + 0.65 * v);
+		vec3 ac = mix(vec3(0.3, 1.0, 0.72), vec3(0.62, 0.5, 1.0), smoothstep(0.3, 0.8, rib2));
+		c += ac * m * aur_k * 3.0;
+	}
 	ALBEDO = c;
 }
 """
@@ -495,3 +526,13 @@ func show_toast(text: String) -> void:
 	_toast.text = text
 	_toast.visible = true
 	_toast_t = 3.0
+
+
+## R5：灵潮极光强度（0 关）；t 为动画时间
+func set_aurora(k: float, t: float) -> void:
+	if _sea_mat != null:
+		_sea_mat.set_shader_parameter("aur_k", k)
+		_sea_mat.set_shader_parameter("aur_t", t)
+	if _sky_mat != null:
+		_sky_mat.set_shader_parameter("aur_k", k)
+		_sky_mat.set_shader_parameter("aur_t", t)

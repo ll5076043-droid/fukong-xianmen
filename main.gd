@@ -28,6 +28,8 @@ func _ready() -> void:
 	ui.scene_requested.connect(go)
 	ui.changed.connect(_sync_scene)
 	go("map" if "--scene=map" in args else "sect")
+	if GameUI.should_onboard():
+		ui.call_deferred("open_page", "guide")
 	var ph := PerfHud.new()
 	ph.name = "PerfHud"
 	add_child(ph)
@@ -59,10 +61,15 @@ func go(which: String) -> void:
 		ui.place_hook = _cur.interact.begin_place
 		_cur.raid.commands=ui.commands
 		_cur.raid_resolved.connect(_on_raid)
-		_cur.orb_selected.connect(func(id): ui.execute("orb", {"uid":id}))
+		_cur.orb_selected.connect(func(id):
+			var r: Dictionary = ui.execute("orb", {"uid":id})
+			if is_instance_valid(_cur) and _cur.has_method("on_orb"):
+				_cur.on_orb(id, r))
+		ui.layout_hook = _cur.on_layout
 	else:
 		_cur.region_selected.connect(_region_selected)
 		ui.place_hook = Callable()
+		ui.layout_hook = Callable()
 		ui.placing = false
 	print("SCENE %s built_ms=%d" % [which, Time.get_ticks_msec() - t0])
 	ErrorLog.push("scene", "%s 建好 %d ms · 镜头 %s" % [which, Time.get_ticks_msec() - t0, "有" if get_viewport().get_camera_3d() != null else "无"])

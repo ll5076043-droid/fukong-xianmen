@@ -14,6 +14,9 @@ var ai: AiController
 var ai_transport: AiTransport
 var ai_gen := 0
 var offline_summary := {}
+## R5：灵光连击与晶簇冷却（不进存档）
+var combo := {"n": 0, "t": -9.0}
+var crystal_cd: Dictionary = {}
 func ensure_ai() -> void:
 	if ai_transport == null:
 		ai_transport = AiTransport.new()

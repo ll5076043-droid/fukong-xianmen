@@ -27,6 +27,11 @@ var _ov_vals: Dictionary = {}
 var focused_building := -1
 var placing := false               # R1：场景里正在摆放虚影
 var place_hook: Callable = Callable()
+## R5：一键布局后通知场景放法阵
+var layout_hook: Callable = Callable()
+const CONSENT_VER := 1
+const ONBOARD_VER := 1
+const PRIVACY := "本游戏离线可玩，不收集、不上传任何个人信息，进度只保存在本机；卸载即删除全部数据。\nAI 天道是可选功能：只有你自己填入模型服务的密钥并开启后，你输入的对话和必要的局势摘要才会发往你选择的服务商。AI 生成的文字可能不准确，不代表开发者观点，请勿输入个人敏感信息。\n本游戏内容纯属虚构，适合 12 岁以上用户，无付费内容。请合理安排游戏时间。"
 var selected_seed := -1.0
 var selected_good := "herb"
 var quantity := 10
@@ -56,7 +61,7 @@ var old_top: Control
 const PAGES := {"overview": "宗门", "build": "营造", "disciples": "弟子", "operations": "事务", "world": "九州", "missions": "任务", "market": "坊市", "events": "事件", "war": "战报", "expedition": "远征", "records": "典籍", "ai": "天机", "talk": "交谈", "save": "存档", "settings": "设置"}
 ## 任务8：命令 → 音效（成功时播放；成就解锁优先 ach）
 const CMD_SFX := {"place": "build", "move": "build", "undo": "click", "demolish": "build", "upgrade": "upgrade", "level": "upgrade", "ascend": "breakthrough", "promote": "breakthrough",
-	"trade": "trade", "bid": "trade", "black": "trade", "contract": "trade", "siege": "war", "diplomacy": "war", "dispatch": "open", "event": "event", "sect_event": "event"}
+	"trade": "trade", "bid": "trade", "black": "trade", "contract": "trade", "siege": "war", "diplomacy": "war", "dispatch": "open", "event": "event", "sect_event": "event", "orb": "trade", "crystal": "upgrade", "layout": "build"}
 const RES := {"stone": "灵石", "wood": "灵木", "herb": "灵药", "pill": "灵丹", "qi": "灵气", "rep": "声望"}
 func bind(value: GameRuntime) -> void:
 	runtime = value
@@ -288,6 +293,8 @@ func execute(id: String, p: Dictionary = {}) -> Dictionary:
 		pending=execute.bind("diplomacy",{"kind":"peace","f":p["f"],"compensate":true})
 		confirmation.dialog_text="对方占据优势，确认赔偿400灵石以停战10日？"
 		_popup(confirmation,Vector2i(520,220))
+	if id == "layout" and result.get("ok", false) and layout_hook.is_valid():
+		layout_hook.call()
 	changed.emit()
 	runtime.state_changed.emit()
 	refresh_header()
@@ -355,6 +362,9 @@ func render() -> void:
 		"talk": talk_page()
 		"save": save_page()
 		"settings": settings_page()
+		"guide":
+			title.text = "欢迎来到浮空仙门"
+			guide_page()
 var _last_pending := -1
 func refresh_header() -> void:
 	if runtime == null or not is_instance_valid(header): return
@@ -400,6 +410,10 @@ func overview_page() -> void:
 	if next != null: action("宗门升阶 · 需声望 %d / %s" % [next["rep"], cost_text(next["cost"])], "level", {}, runtime.state["rep"] >= next["rep"] and runtime.sim.can_pay(next["cost"]))
 	else: label("宗门已至最高阶")
 	action("⚔ 守山试炼（灵兽来袭，亲自坐镇）", "defend", {"from": "menu"}, runtime.state["disciples"].size() > 0)
+	var td: Dictionary = runtime.state.get("_tide", {})
+	if int(td.get("on", 0)) == 1:
+		var tl := lab(content, "灵潮涌动 · 修炼 ×2 · 灵光大量涌现，拾取另有加成（还剩 %d 秒）" % int(td.get("t", 0)), 19, Color(0.62, 0.95, 1.0))
+		tl.name = "TideLine"
 	var tr := HBoxContainer.new()
 	tr.name = "TimeRow"
 	content.add_child(tr)
@@ -412,11 +426,63 @@ func overview_page() -> void:
 			sb.add_theme_color_override("font_color", Color("1a130c"))
 	for orb in runtime.sim.orb_payloads:action("拾取灵光 · 灵气 +%d" % [12+4*int(runtime.state["level"])],"orb",{"uid":orb["uid"]})
 	action("举宗飞升 · 声望5000 / 灵丹300","ascend",{},not runtime.state["ascended"],"确认举宗飞升？消耗300灵丹，产出永久提高50%。")
+	layout_card()
 	heading("峰脉拓展")
 	for i in range(1, 5):
 		var name: String = SectSim.load_data()["islands"][i]["name"]
 		if runtime.state["owned"][i]: label(name + " · 已并入")
 		else: action("购入" + name + " · 灵石 %d / 声望 %d" % [[0,600,1500,3500,8000][i], [0,150,600,1600,3500][i]], "island", {"index": i})
+## R5：宗门布局（中轴清单 + 一键布局）
+func layout_card() -> void:
+	var a: Dictionary = runtime.sim.axis()
+	begin_card("宗门布局 · 主峰中轴", UiTheme.GOLD_DIM, "LayoutCard", [["%d/4" % int(a["score"]), UiTheme.GOLD if a["full"] else UiTheme.DIM]])
+	lab(content, "坐北朝南：山门牌坊在最前，灵官殿居殿前，钟鼓楼左右对称，藏经阁居殿后。每齐一项全宗产出 +3%%，四项齐备「中轴成势」再 +5%%、修炼 +10%%。".replace("%%", "%"), 17, UiTheme.DIM)
+	action("一键布局（主峰中轴归位）", "layout", {}, true, "把主峰上已建的大殿、山门、钟鼓楼、灵官殿、藏经阁移到中轴推荐位，挡路的建筑就近挪开，放不下的全额退还材料。此操作无法撤销，确定吗？")
+	end_card()
+
+
+## R5：首次启动的新手引导，附隐私提示（不另弹窗）
+const GUIDE_ROWS := [["view", "单指拖动", "平移视野，松手有惯性；双指捏合缩放，双指扭转旋转镜头"],
+	["build", "营造", "在营造页选建筑，点「在场景中摆放」，再点空地预览、点确认放下"],
+	["prod", "长按建筑", "约半秒后震动，即可拖动搬迁；放错了可在提示条上撤销"],
+	["menu", "双击空地", "镜头飞过去环绕；再双击拉回远景"],
+	["qi", "灵光与灵晶", "点飘在空中的灵光拾取，3.5 秒内接连拾取有连击加成；轻触灵晶簇可聚气"],
+	["events", "灵潮", "不时涌起灵潮，天边出现极光：45 秒内修炼 ×2，灵光大量涌现"],
+	["sect", "守山", "灵兽来袭时点屏出剑，弟子会随你迎敌"],
+	["map", "云海九州", "九州页里派弟子跑商、历练，与各方势力往来"]]
+
+
+func guide_page() -> void:
+	heading("开宗须知")
+	for r in GUIDE_ROWS:
+		var c := card(content, UiTheme.GOLD_DIM, "Guide_" + str(r[0]))
+		var h := HBoxContainer.new()
+		h.add_theme_constant_override("separation", 10)
+		c.add_child(h)
+		h.add_child(UiTheme.icon_rect(str(r[0]), 40))
+		var v := VBoxContainer.new()
+		v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		h.add_child(v)
+		lab(v, str(r[1]), 20, UiTheme.GOLD)
+		lab(v, str(r[2]), 17, UiTheme.TEXT)
+	lab(content, "进度会自动保存在本机。本页可随时在「设置 → 新手引导」再看。", 16, UiTheme.DIM)
+	var cl := lab(content, "本游戏离线可玩、不收集个人信息，适合 12 岁以上。继续游戏即表示同意隐私政策与用户协议（设置页可随时查看）。", 16, UiTheme.DIM)
+	cl.name = "ConsentLine"
+	var go := button(content, "开始修行", func():
+		AppSettings.setv("onboard", ONBOARD_VER)
+		AppSettings.setv("consent", CONSENT_VER)
+		close(), "guide_start")
+	go.add_theme_stylebox_override("normal", UiTheme.tab_box(true))
+	go.add_theme_color_override("font_color", Color("1a130c"))
+
+
+static func should_onboard() -> bool:
+	var args := OS.get_cmdline_args()
+	if args.has("--script") or args.has("-s") or OS.has_environment("FUKONG_NO_GUIDE"):
+		return false
+	return AppSettings.get_f("onboard") < ONBOARD_VER or AppSettings.get_f("consent") < CONSENT_VER
+
+
 ## R6b：总览数据格 [图标, 名称, 数值]
 func overview_stats() -> Array:
 	var s := runtime.state
@@ -812,6 +878,8 @@ func goods_picker() -> void:
 func market_page() -> void:
 	var w:=runtime.world
 	heading("豫州坊市")
+	var keep := lab(content, "坊市自动换货时保留灵石 %d 不动（声望够升下一阶时，保留升阶所需灵石）；灵药、灵木存到仓库八成以上会自动卖出溢出部分。" % int(runtime.sim.mkt_keep()), 17, UiTheme.DIM)
+	keep.name = "MarketKeep"
 	begin_card("买卖", UiTheme.GOLD_DIM, "TradeCard")
 	goods_picker()
 	quote_label=label("持有 %s %.0f · 买入 %d / 卖出 %d 灵石（当前数量 %d）" % [w.defs["GOODS"][selected_good]["n"],w.have(selected_good),w.quote(4,selected_good,quantity,false),w.quote(4,selected_good,quantity,true),quantity])
@@ -1182,6 +1250,10 @@ func settings_page() -> void:
 	else:
 		label("摘要（重复的合并，脚本自检排前面）：")
 		label(ErrorLog.summary(30))
+	end_card()
+	begin_card("隐私政策与用户协议", UiTheme.GOLD_DIM, "PrivacyCard")
+	lab(content, PRIVACY, 17, UiTheme.TEXT)
+	button(content, "再看一遍新手引导", open_page.bind("guide"), "reopen_guide")
 	end_card()
 	begin_card("关于 · 音频署名", UiTheme.GOLD_DIM, "AboutCard")
 	label(FileAccess.get_file_as_string("res://audio/CREDITS.txt") if FileAccess.file_exists("res://audio/CREDITS.txt") else "（署名文件缺失）")
