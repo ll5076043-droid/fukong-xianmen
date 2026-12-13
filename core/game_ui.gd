@@ -1165,6 +1165,12 @@ func _bad_color() -> Color:
 	return Color("ffb26b") if AppSettings.get_b("colorblind") else Color("edba8c")
 
 
+const WHATS_NEW := """· 画风切换：经典 / 水墨 / 青绿山水 / 暖金（本页“画风”）
+· 天劫落雷、妖王现身与伏诛、宗门升阶、灵潮涌起时震屏 + 冲击波，可在本页关闭
+· 夜里贴地萤火，晴夜与灵潮时宗门上空升起天灯
+· 上一版：灵光连击、灵晶聚气、灵潮极光、一键布局、新手引导"""
+
+
 func settings_page() -> void:
 	heading("设置")
 	lab(content, "独立保存在 settings.json，与存档互不影响。", 17, UiTheme.DIM)
@@ -1223,6 +1229,22 @@ func settings_page() -> void:
 			scene_requested.emit("sect"))
 	content.add_child(qcb)
 	end_card()
+	begin_card("画风", UiTheme.GOLD_DIM, "StyleCard")
+	label("整体滤镜（经典最省电；水墨 / 青绿山水 / 暖金多一次全屏处理）")
+	var sto := OptionButton.new()
+	sto.name = "style_opt"
+	for i in PostFx.STYLE_NAMES.size():
+		sto.add_item(PostFx.STYLE_NAMES[i])
+	sto.selected = PostFx.style_index(AppSettings.get_s("style"))
+	sto.item_selected.connect(func(i: int): AppSettings.setv("style", PostFx.STYLES[clampi(i, 0, PostFx.STYLES.size() - 1)]); status.text = "画风：" + PostFx.STYLE_NAMES[clampi(i, 0, PostFx.STYLE_NAMES.size() - 1)])
+	content.add_child(sto)
+	var shk := CheckBox.new()
+	shk.name = "shake_cb"
+	shk.text = "震屏与冲击波（天劫、妖王、灵潮时）"
+	shk.button_pressed = AppSettings.get_b("shake")
+	shk.toggled.connect(func(on: bool): AppSettings.setv("shake", on))
+	content.add_child(shk)
+	end_card()
 	begin_card("阅读", UiTheme.GOLD_DIM, "ReadCard")
 	label("字体大小（%d%%）" % int(round(AppSettings.get_f("font_scale") * 100.0)))
 	var fs := HSlider.new()
@@ -1250,6 +1272,9 @@ func settings_page() -> void:
 	else:
 		label("摘要（重复的合并，脚本自检排前面）：")
 		label(ErrorLog.summary(30))
+	end_card()
+	begin_card("本版更新 8.18.0", UiTheme.GOLD_DIM, "WhatsNewCard")
+	lab(content, WHATS_NEW, 17, UiTheme.TEXT)
 	end_card()
 	begin_card("隐私政策与用户协议", UiTheme.GOLD_DIM, "PrivacyCard")
 	lab(content, PRIVACY, 17, UiTheme.TEXT)

@@ -4,15 +4,16 @@ extends RefCounted
 ## 键：volume 音量 / quality 画质 / vibrate 振动 / font_scale 字体 / colorblind 色弱友好。
 
 const PATH := "user://settings.json"
-const KEYS := ["volume", "quality", "vibrate", "font_scale", "colorblind", "muted", "fps", "perf_hud", "qchars", "onboard", "consent"]
+const KEYS := ["volume", "quality", "vibrate", "font_scale", "colorblind", "muted", "fps", "perf_hud", "qchars", "onboard", "consent", "style", "shake"]
 const QUALITIES := ["low", "medium", "high"]
+const STYLES := ["classic", "ink", "qinglv", "gold"]   # R5b 画风，与 PostFx.STYLES 同序
 
 static var _d: Dictionary = {}
 static var _loaded := false
 
 
 static func defaults() -> Dictionary:
-	return {"volume": 0.8, "quality": "high", "vibrate": true, "font_scale": 1.0, "colorblind": false, "muted": false, "fps": 60, "perf_hud": false, "qchars": false, "onboard": 0, "consent": 0}
+	return {"volume": 0.8, "quality": "high", "vibrate": true, "font_scale": 1.0, "colorblind": false, "muted": false, "fps": 60, "perf_hud": false, "qchars": false, "onboard": 0, "consent": 0, "style": "classic", "shake": true}
 
 
 static func load_settings() -> void:
@@ -36,6 +37,8 @@ static func load_settings() -> void:
 	_d["qchars"] = bool(_d.get("qchars", false))
 	_d["onboard"] = int(_d.get("onboard", 0))
 	_d["consent"] = int(_d.get("consent", 0))
+	_d["style"] = str(_d.get("style", "classic")) if str(_d.get("style", "")) in STYLES else "classic"
+	_d["shake"] = bool(_d.get("shake", true))
 
 
 static func _persist() -> void:
@@ -60,7 +63,9 @@ static func setv(k: String, v: Variant) -> void:
 			v = clampf(float(v), 0.85, 1.3)
 		"quality":
 			v = str(v) if str(v) in QUALITIES else "high"
-		"vibrate", "colorblind", "muted", "perf_hud", "qchars":
+		"style":
+			v = str(v) if str(v) in STYLES else "classic"
+		"vibrate", "colorblind", "muted", "perf_hud", "qchars", "shake":
 			v = bool(v)
 		"fps":
 			v = 30 if int(v) == 30 else 60

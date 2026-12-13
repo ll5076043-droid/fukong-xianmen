@@ -23,6 +23,7 @@ var rise_t := 0.0
 var _prev_owned: Array = []
 var fx: SectFx
 var vfx: SectVfx
+var post: PostFx
 var raid: BeastRaid
 var defense: SectDefense  # R4 守山实战
 var props: SectProps
@@ -47,6 +48,9 @@ func _ready() -> void:
 	vfx.sect=self
 	vfx.sky=sky_look
 	add_child(vfx)
+	post=PostFx.new()
+	add_child(post)
+	vfx.post=post
 	raid=BeastRaid.new()
 	raid.name="Raid"
 	raid.runtime=runtime

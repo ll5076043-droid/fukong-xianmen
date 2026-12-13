@@ -286,6 +286,8 @@ func _spawn(is_boss: bool) -> void:
 		vfx.burst(from + Vector3(0, 2, 0), Color(1.0, 0.54, 0.29) if is_boss else Color(0.63, 0.48, 1.0), 40 if is_boss else 12, 4.0, 0.22, 1.2)
 	if is_boss:
 		_shake = 0.7
+		if vfx != null:
+			vfx.shock(land, 1.3, 1.1)
 		AudioKit.sfx("breakthrough")
 		_toast("妖王 · 赤焰狼")
 
@@ -362,6 +364,8 @@ func _die(e: Dictionary) -> void:
 	if e["boss"]:
 		_hitstop = 0.18
 		_shake = 0.8
+		if vfx != null:
+			vfx.shock((e["node"] as Node3D).global_position, 1.5, 1.2)
 		AudioKit.sfx("breakthrough")
 	else:
 		AudioKit.sfx("upgrade")
@@ -659,6 +663,7 @@ func tap(pos: Vector2) -> bool:
 		Input.vibrate_handheld(18 if hit > 0 else 6)
 	if hit > 0:
 		_hitstop = maxf(_hitstop, 0.04)
+		_shake = maxf(_shake, 0.25)
 	return true
 
 
@@ -692,6 +697,8 @@ func _apply_shake(delta: float) -> void:
 	var cam := _cam()
 	if cam == null:
 		return
+	if _shake > 0.0 and not AppSettings.get_b("shake"):
+		_shake = 0.0   # R5b：设置里关了震屏
 	if _shake > 0.0:
 		_shake = maxf(0.0, _shake - delta * 1.6)
 		var a := _shake * _shake * 0.35

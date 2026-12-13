@@ -29,6 +29,10 @@ var _vel := Vector3.ZERO           # 平移惯性（世界单位/秒）
 var _yaw_vel := 0.0
 var _last_drag_ms := 0
 var dragging := false
+var shake_amp := 0.0               # R5b 震屏：当前振幅（世界单位）
+var _shake_t := 0.0
+var _shaking := false
+var shakes := 0                    # 测试用：震屏次数
 
 
 func _ready() -> void:
@@ -120,14 +124,41 @@ func _process(delta: float) -> void:
 			_yaw_vel = 0.0
 	var k := 1.0 - exp(-smooth * delta)
 	var moved := target.distance_to(_g_target) > 0.002 or absf(yaw - _g_yaw) > 0.01 or absf(pitch - _g_pitch) > 0.01 or absf(dist - _g_dist) > 0.005
-	if not moved:
+	if moved:
+		target = target.lerp(_g_target, k)
+		yaw = lerpf(yaw, _g_yaw, k)
+		pitch = lerpf(pitch, _g_pitch, k)
+		dist = lerpf(dist, _g_dist, k)
+		_seen = [target, yaw, pitch, dist]
+		apply()
+	_update_shake(delta, moved)
+
+
+## R5b 震屏：amp 约 0.2（轻）~ 1.0（重），随镜头距离放大；设置里可关
+func shake(amp: float, secs := 0.45) -> void:
+	if not AppSettings.get_b("shake"):
 		return
-	target = target.lerp(_g_target, k)
-	yaw = lerpf(yaw, _g_yaw, k)
-	pitch = lerpf(pitch, _g_pitch, k)
-	dist = lerpf(dist, _g_dist, k)
-	_seen = [target, yaw, pitch, dist]
-	apply()
+	shakes += 1
+	shake_amp = maxf(shake_amp, amp * clampf(dist / 40.0, 0.4, 2.5))
+	_shake_t = maxf(_shake_t, secs)
+
+
+func _update_shake(delta: float, moved: bool) -> void:
+	if _shake_t <= 0.0:
+		if _shaking:
+			_shaking = false
+			shake_amp = 0.0
+			if not moved:
+				apply()
+		return
+	_shake_t -= delta
+	shake_amp *= exp(-5.0 * delta)
+	if not moved:
+		apply()
+	_shaking = true
+	var tt := Time.get_ticks_msec() * 0.001
+	var off := Vector3(sin(tt * 53.0) + sin(tt * 31.0) * 0.5, cos(tt * 47.0) * 0.8, sin(tt * 41.0 + 1.3)) * shake_amp * 0.6
+	global_position += global_basis * off
 
 
 func _pan_vec(rel: Vector2) -> Vector3:

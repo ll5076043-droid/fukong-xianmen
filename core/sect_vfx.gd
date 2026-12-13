@@ -105,6 +105,9 @@ var tide_k := 0.0
 var _aur_last := 0.0
 var _tide_was := -1
 var _rune_tex: Texture2D
+var post: PostFx                 # R5b：冲击波 / 画风（sect 建好后挂进来）
+var lanterns: CPUParticles3D     # R5b：夜里 / 灵潮时升起的天灯
+var fireflies: CPUParticles3D    # R5b：夜里贴地的萤火
 
 
 func _ready() -> void:
@@ -135,6 +138,7 @@ func _ready() -> void:
 	mist.initial_velocity_min = 0.2
 	mist.initial_velocity_max = 0.6
 	mist.emitting = false
+	_make_night_fx()
 	_apply_quality()
 	_rune_tex = UiTheme.tex("res://art/fx/rune_circle.png")
 	_tide_was = 1 if tide_on() else 0
@@ -151,6 +155,8 @@ func _apply_quality() -> void:
 	_q = q
 	motes.amount = amount_for(q, 60)
 	mist.amount = amount_for(q, 24)
+	fireflies.amount = amount_for(q, 40)
+	lanterns.amount = amount_for(q, 16)
 
 
 # ------------------------------------------------------------ 状态对比 ----
@@ -454,6 +460,7 @@ func fx_breakthrough(pos: Vector3, force := false) -> void:
 	var p := burst(pos + Vector3.UP * 0.4, Color(0.5, 1.0, 0.95), 40, 2.0, 0.4, 2.0, 6.0, 15.0, 2.5)
 	p.orbit_velocity_min = 0.6
 	p.orbit_velocity_max = 0.9
+	shock(pos, 0.7, 0.8)
 
 
 func fx_fail(pos: Vector3) -> void:
@@ -488,6 +495,8 @@ func fx_tribulation(pos: Vector3) -> void:
 		t2.tween_callback(func():
 			bolt(top + Vector3(randf_range(-2, 2), 0, randf_range(-2, 2)), pos + Vector3.UP * 0.3, C_BOLT, 0.35, 0.3 + k * 0.08)
 			flash(pos + Vector3.UP * 3.0, Color(0.75, 0.82, 1.0), 5.0 + k * 2.0, 26.0, 0.4)
+			shake(0.35 + k * 0.15, 0.4)
+			shock(pos, 0.6 + k * 0.2, 0.7)
 			burst(pos + Vector3.UP * 0.3, Color(0.8, 0.9, 1.0), 14, 4.0, 0.15, 0.5, 2.0, 80.0, -6.0))
 	var t3 := create_tween()
 	t3.tween_interval(2.6)
@@ -504,6 +513,93 @@ func fx_sect_level() -> void:
 		pillar(c + Vector3(cos(a) * 6.0, 0, sin(a) * 6.0), 0.6, 16.0, C_GOLD, 2.2)
 	var p := burst(c + Vector3.UP * 12.0, Color(1.0, 0.6, 0.75), 60, 1.5, 0.55, 4.0, 1.0, 180.0, -1.2)
 	p.emission_sphere_radius = 9.0
+	shake(0.6, 0.6)
+	shock(c, 1.4, 1.2)
+
+
+# ------------------------------------------------------------ R5b 夜景 / 震屏 / 冲击波 ----
+func _make_night_fx() -> void:
+	fireflies = _particles("Fireflies", 0.16, Color(0.85, 1.0, 0.45), 5.0)
+	fireflies.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	fireflies.emission_box_extents = Vector3(18, 0.8, 18)
+	fireflies.position = Vector3(2, 1.0, 0)
+	fireflies.direction = Vector3(1, 0.3, 0)
+	fireflies.spread = 180.0
+	fireflies.gravity = Vector3(0, 0.05, 0)
+	fireflies.initial_velocity_min = 0.1
+	fireflies.initial_velocity_max = 0.45
+	fireflies.angular_velocity_min = 0.0
+	var g := Gradient.new()   # 一明一暗地闪
+	g.set_color(0, Color(1, 1, 1, 0.0))
+	g.set_color(1, Color(1, 1, 1, 0.0))
+	for i in 4:
+		g.add_point(0.1 + i * 0.22, Color(1, 1, 1, 1.0))
+		g.add_point(0.2 + i * 0.22, Color(1, 1, 1, 0.15))
+	fireflies.color_ramp = g
+	(fireflies.mesh.material as StandardMaterial3D).blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	fireflies.emitting = false
+	lanterns = CPUParticles3D.new()
+	lanterns.name = "Lanterns"
+	var qm := QuadMesh.new()
+	qm.size = Vector2(0.9, 1.35)
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	m.vertex_color_use_as_albedo = true
+	m.albedo_texture = UiTheme.tex("res://art/fx/sky_lantern.png")
+	m.emission_enabled = true
+	m.emission = Color(1.0, 0.55, 0.2)
+	m.emission_energy_multiplier = 1.6
+	m.disable_fog = true
+	qm.material = m
+	lanterns.mesh = qm
+	lanterns.lifetime = 22.0
+	lanterns.preprocess = 12.0
+	lanterns.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	lanterns.emission_box_extents = Vector3(16, 1.0, 16)
+	lanterns.position = Vector3(2, 2.0, 0)
+	lanterns.direction = Vector3.UP
+	lanterns.spread = 12.0
+	lanterns.gravity = Vector3(0.12, 0.0, 0.05)
+	lanterns.initial_velocity_min = 0.8
+	lanterns.initial_velocity_max = 1.3
+	lanterns.scale_amount_min = 0.8
+	lanterns.scale_amount_max = 1.3
+	var lg := Gradient.new()
+	lg.set_color(0, Color(1, 1, 1, 0.0))
+	lg.set_color(1, Color(1, 1, 1, 0.0))
+	lg.add_point(0.06, Color(1, 1, 1, 1))
+	lg.add_point(0.8, Color(1, 0.9, 0.8, 0.85))
+	lanterns.color_ramp = lg
+	lanterns.local_coords = false
+	lanterns.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	lanterns.emitting = false
+	add_child(lanterns)
+
+
+## 夜景粒子开关：萤火 = 夜里且不下雨；天灯 = 夜里晴/多云，或灵潮期间
+static func night_fx_state(night: bool, wx: String, tide: bool) -> Dictionary:
+	var wet := wx == "rain" or wx == "storm" or wx == "snow"
+	return {"fireflies": night and not wet, "lanterns": (night and not wet) or (tide and not wet)}
+
+
+func cam() -> Orbit:
+	var vp := get_viewport()
+	return vp.get_camera_3d() as Orbit if vp != null else null
+
+
+func shake(amp: float, secs := 0.45) -> void:
+	_count("shake")
+	var c := cam()
+	if c != null:
+		c.shake(amp, secs)
+
+
+func shock(p: Vector3, k := 1.0, dur := 0.9) -> void:
+	_count("shock")
+	if post != null and AppSettings.get_b("shake"):
+		post.shock_world(get_viewport().get_camera_3d(), p, k, dur)
 
 
 # ------------------------------------------------------------ R5 新特效 ----
@@ -579,6 +675,7 @@ func fx_crystal(p: Vector3, gain: int) -> void:
 	pillar(p, 0.5, 5.0, Color(0.56, 0.94, 1.0), 1.2)
 	rune(p, 2.4, Color(0.56, 0.94, 1.0), 1.6, 2.5)
 	float_text(p + Vector3.UP * 2.2, "聚气 +%d" % gain, Color(0.68, 0.96, 1.0), true)
+	shock(p, 0.6, 0.7)
 
 
 ## 灵潮涌起：大殿前法阵 + 光柱 + 上升灵光
@@ -597,6 +694,8 @@ func fx_tide() -> void:
 	if p != null:
 		p.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
 		p.emission_sphere_radius = 6.0
+	shake(0.3, 0.8)
+	shock(c, 1.2, 1.4)
 
 
 func tide_on() -> bool:
@@ -637,6 +736,9 @@ func _process(delta: float) -> void:
 		motes.color = col
 		var wx: String = sky.weather() if sky != null else "clear"
 		motes.emitting = wx != "storm" and wx != "rain"
+		var nf := night_fx_state(night, wx, tide_on())
+		fireflies.emitting = bool(nf["fireflies"])
+		lanterns.emitting = bool(nf["lanterns"])
 		mist.emitting = wx == "mist" or wx == "rain" or wx == "storm"
 	if sky != null and sky.weather() == "storm":
 		_bolt_t -= delta

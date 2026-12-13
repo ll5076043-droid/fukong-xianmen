@@ -99,7 +99,7 @@ func run() -> void:
 	ok("all_fx_freed", vfx.active == 0, str(vfx.active))
 	var left := 0
 	for c in vfx.get_children():
-		if c != vfx.motes and c != vfx.mist:
+		if c != vfx.motes and c != vfx.mist and c != vfx.lanterns and c != vfx.fireflies:
 			left += 1
 	ok("no_leftover_nodes", left == 0, str(left))
 	ok("pop_restored", absf(sect.get_node("LiveSect").get_node("BuildingMesh_" + str(int(b0["id"]))).scale.y - (1.0 + 0.08 * (float(b0["lvl"]) - 1.0))) < 0.01)
