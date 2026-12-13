@@ -269,11 +269,12 @@ static func press_pop(b: Control) -> void:
 		tw.tween_property(b, "scale", Vector2.ONE, 0.16).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT))
 
 
-## 面板弹出：淡入 + 上移
-static func pop_in(c: Control, dy := 24.0) -> void:
-	var y0 := c.position.y
+## 面板弹出：淡入 + 由 96% 放大到原大。只动 modulate 和 scale，不碰位置
+## （动位置会和「展开 / 半屏」改 offset 打架，v52 测试抓到过）
+static func pop_in(c: Control, _dy := 24.0) -> void:
+	c.pivot_offset = Vector2(c.size.x * 0.5, c.size.y)
 	c.modulate.a = 0.0
-	c.position.y = y0 + dy
+	c.scale = Vector2(0.96, 0.96)
 	var tw := c.create_tween().set_parallel(true)
 	tw.tween_property(c, "modulate:a", 1.0, 0.18)
-	tw.tween_property(c, "position:y", y0, 0.24).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	tw.tween_property(c, "scale", Vector2.ONE, 0.24).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)

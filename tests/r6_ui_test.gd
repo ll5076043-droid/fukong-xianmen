@@ -73,7 +73,7 @@ func run() -> void:
 	for i in 30:
 		await process_frame
 	ok(is_equal_approx(main.ui.sheet.modulate.a, 1.0), "sheet faded in")
-	ok(absf(main.ui.sheet.position.y - y0) < 1.0, "sheet back in place")
+	ok(absf(main.ui.sheet.position.y - y0) < 1.0 and main.ui.sheet.scale.is_equal_approx(Vector2.ONE), "sheet back in place, full size")
 	main.ui.close()
 	# 署名里写了图标作者
 	ok(FileAccess.get_file_as_string("res://models/CREDITS.txt").contains("game-icons.net"), "icon credits")

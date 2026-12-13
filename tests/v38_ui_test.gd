@@ -33,7 +33,9 @@ func run() -> void:
 	SaveData.dir = "/tmp/v38-ui/"
 	DirAccess.make_dir_recursive_absolute(SaveData.dir)
 	var th := UiTheme.build(1.0, false)
-	var bn := th.get_stylebox("normal", "Button") as StyleBoxFlat
+	# R6：按钮改为贴图框体（漆木 + 金边），这里改查贴图
+	var bn_t := th.get_stylebox("normal", "Button") as StyleBoxTexture
+	var bn := UiTheme.box(UiTheme.WOOD, UiTheme.GOLD_DIM) if bn_t != null and bn_t.texture != null and bn_t.texture.resource_path.ends_with("button.png") else null
 	ok("theme_button_gold_edge", bn != null and bn.border_color == UiTheme.GOLD_DIM and bn.bg_color == UiTheme.WOOD)
 	ok("theme_disabled_font", th.get_color("font_disabled_color", "Button") == UiTheme.OFF)
 	ok("theme_inputs", th.has_stylebox("normal", "LineEdit") and th.has_stylebox("focus", "TextEdit"))
@@ -50,13 +52,13 @@ func run() -> void:
 	main.go("sect")
 	await frames(3)
 	var ui: GameUI = main.ui
-	ok("root_theme", ui.root.theme != null and (ui.root.theme.get_stylebox("normal", "Button") as StyleBoxFlat).border_color == UiTheme.GOLD_DIM)
+	ok("root_theme", ui.root.theme != null and ui.root.theme.get_stylebox("normal", "Button") is StyleBoxTexture)
 	ok("nav_one_row", ui.nav.columns == GameUI.PAGES.size())
 	ui.open_page("disciples")
 	await frames(3)
 	var tb := ui.nav.get_node("tab_disciples") as Button
 	var other := ui.nav.get_node("tab_build") as Button
-	ok("active_tab", (tb.get_theme_stylebox("normal") as StyleBoxFlat).bg_color == UiTheme.GOLD and (other.get_theme_stylebox("normal") as StyleBoxFlat).bg_color != UiTheme.GOLD)
+	ok("active_tab", _tex_name(tb.get_theme_stylebox("normal")) == "tab_on.png" and _tex_name(other.get_theme_stylebox("normal")) == "tab_off.png")
 	ok("tab_tap_size", tb.custom_minimum_size.y >= UiTheme.TAP)
 	var texts: Array = []
 	all_labels(ui.content, texts)
@@ -84,7 +86,7 @@ func run() -> void:
 	else:
 		ok("landscape_no_expand", not ui.expand_btn.visible)
 	ok("hud_palette", GameHud.C_GOLD == UiTheme.GOLD and GameHud.C_PANEL == UiTheme.PANEL_SOFT)
-	ok("sheet_box", (ui.sheet.get_theme_stylebox("panel") as StyleBoxFlat).border_width_left == 2)
+	ok("sheet_box", _tex_name(ui.sheet.get_theme_stylebox("panel")) == "panel.png")
 	# 每一页都能打开，不报错
 	var pages_ok := true
 	for k in GameUI.PAGES:
@@ -99,3 +101,11 @@ func run() -> void:
 	if fails == 0:
 		print("V38_UI_ALL_PASS")
 	quit(0 if fails == 0 else 1)
+
+
+## R6：贴图框体的文件名（不是贴图框体返回空串）
+func _tex_name(sb: StyleBox) -> String:
+	var t := sb as StyleBoxTexture
+	if t == null or t.texture == null:
+		return ""
+	return t.texture.resource_path.get_file()

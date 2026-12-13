@@ -25,7 +25,7 @@ const C_UP := Color("abd7b4")
 ## R6 建造卡尺寸（竖屏 / 横屏）
 const CARD_W := 124
 const CARD_H := 156
-const CARD_H_LAND := 112
+const CARD_H_LAND := 92
 const C_DOWN := Color("edba8c")
 
 var ui: Node
@@ -506,7 +506,7 @@ func _card(k: String, title: String, cost: Dictionary, locked: bool, afford: boo
 	th.texture = UiTheme.thumb(k)
 	th.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	th.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	th.custom_minimum_size = Vector2(0, 52 if landscape else 84)
+	th.custom_minimum_size = Vector2(0, 40 if landscape else 84)
 	th.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	th.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	if locked:
@@ -711,6 +711,9 @@ func layout(is_land: bool, si: Vector4) -> void:
 	var bb_h := 134.0 if is_land else 170.0
 	cards_scroll.custom_minimum_size = Vector2(0, CARD_H_LAND if is_land else CARD_H)
 	_cards_sig = ""
+	buildbar.add_theme_stylebox_override("panel", UiTheme.frame("panel", 30, 10 if is_land else 14, 6 if is_land else 12, Color(0.06, 0.05, 0.04, 0.9), UiTheme.GOLD_DIM))
+	if is_land and ui != null and ui.runtime != null:
+		_rebuild_cards()
 	buildbar.custom_minimum_size = Vector2(W - pad * 2 - si.x - si.z - (90 if is_land else 0), 0)
 	buildbar.size = Vector2(buildbar.custom_minimum_size.x, 0)
 	buildbar.reset_size()
