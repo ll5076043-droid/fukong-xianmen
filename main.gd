@@ -43,6 +43,9 @@ func go(which: String) -> void:
 	if which == "sect":
 		_cur.ui = ui
 	add_child(_cur)
+	if which == "sect" and not _cur._ready_done:
+		ErrorLog.push("sect", "场景搭建中途出错，补建镜头和交互")
+		_cur._finish_setup()
 	if which == "sect":
 		_cur.building_selected.connect(_building_selected)
 		ui.place_hook = _cur.interact.begin_place
@@ -108,7 +111,7 @@ func _on_raid(text: String, good: bool) -> void:
 
 
 ## v47：场景建好几秒后自检一次——没有镜头、或者一帧里一个 3D 物体都没画，就在屏幕上直接提示，并附第一条引擎报错。
-var diag_banner: Label = null
+var diag_banner: Button = null
 func _check_3d(which: String) -> void:
 	await get_tree().create_timer(4.0).timeout
 	if _which != which or not is_inside_tree():
@@ -124,17 +127,35 @@ func _check_3d(which: String) -> void:
 		var cl := CanvasLayer.new()
 		cl.layer = 120
 		add_child(cl)
-		diag_banner = Label.new()
+		diag_banner = Button.new()
+		diag_banner.name = "DiagBanner"
+		diag_banner.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		diag_banner.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		diag_banner.add_theme_color_override("font_color", Color(1.0, 0.85, 0.6))
-		diag_banner.add_theme_font_size_override("font_size", 20)
+		diag_banner.add_theme_font_size_override("font_size", 18)
 		var sb := StyleBoxFlat.new()
-		sb.bg_color = Color(0.12, 0.05, 0.04, 0.88)
+		sb.bg_color = Color(0.12, 0.05, 0.04, 0.92)
 		sb.set_content_margin_all(14)
-		diag_banner.add_theme_stylebox_override("normal", sb)
+		for st in ["normal", "hover", "pressed", "focus"]:
+			diag_banner.add_theme_stylebox_override(st, sb)
 		diag_banner.anchor_left = 0.04
 		diag_banner.anchor_right = 0.96
-		diag_banner.anchor_top = 0.42
-		diag_banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		diag_banner.anchor_top = 0.30
+		diag_banner.pressed.connect(func() -> void:
+			DisplayServer.clipboard_set(ErrorLog.text())
+			diag_banner.text = "日志已复制（%d 条），直接粘贴发给我就行。再点一次关闭。" % ErrorLog.size()
+			diag_banner.pressed.connect(func() -> void: diag_banner.get_parent().queue_free(); diag_banner = null, CONNECT_ONE_SHOT), CONNECT_ONE_SHOT)
 		cl.add_child(diag_banner)
-	diag_banner.text = "⚠ 3D 画面没有画出来（镜头 %s，物体 %d）。\n第一条报错：%s\n请到 菜单 → 设置 → 错误日志 → 一键复制，发给我。" % ["有" if cam != null else "无", objs, EngineLogger.first_error if EngineLogger.first_error != "" else "无"]
+	diag_banner.text = "⚠ 3D 画面没有画出来（镜头 %s，物体 %d）。\n%s\n点这里一键复制完整日志，粘贴发给我。" % ["有" if cam != null else "无", objs, _recent_errors(6)]
+
+
+func _recent_errors(n: int) -> String:
+	var out: Array = []
+	var items := ErrorLog.entries()
+	for i in range(items.size() - 1, -1, -1):
+		var e := str(items[i])
+		if e.contains("[engine-script]") or e.contains("[engine-error]") or e.contains("[engine-shader]") or e.contains("[sect]"):
+			out.push_front(e.substr(0, 160))
+			if out.size() >= n:
+				break
+	return "\n".join(out) if out.size() > 0 else "（暂无报错记录）"

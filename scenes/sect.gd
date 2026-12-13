@@ -32,6 +32,7 @@ var _bridge_pts: Array = []
 signal raid_resolved(text: String, good: bool)
 const MODELS := {"hall":"hall_main","field":"spirit_field","wood":"willow_tree","mine":"spirit_stone","dorm":"hall_small","tree":"pine_tree","lamp":"stone_lantern","array":"sword_platform","train":"sword_platform","pond":"lotus","alchemy":"alchemy_furnace","forge":"alchemy_furnace","library":"library_pavilion","shield":"gate_paifang","pillar":"spirit_stone","gate":"gate_paifang","market":"hall_small","beast":"beast_qilin","mystic":"cave_mansion","tele":"sword_platform","resonance":"incense_burner","corridor":"hall_small","crystal":"spirit_stone","shanmen":"gate_paifang","bell":"bell_tower","lingguan":"library_pavilion","arena":"sword_platform","merit":"hall_small","chuangong":"library_pavilion","law":"hall_small","ancestor":"pagoda","cave":"cave_mansion"}
 func _ready() -> void:
+	ErrorLog.push("sect","建场景开始")
 	sky_look=SkyLook.create(self,"sect",SEA_Y,110.0)
 	scenery=SectScenery.new()
 	scenery.name="Scenery"
@@ -65,7 +66,13 @@ func _ready() -> void:
 	props.runtime=runtime
 	props.sect=self
 	add_child(props)
+	ErrorLog.push("sect","组件就绪，刷新状态")
 	refresh_state()
+	_finish_setup()
+## v48：镜头和交互单独建。refresh_state 万一在真机上中途出错，main 会再调一次这里，保证至少有镜头能看到画面。
+func _finish_setup() -> void:
+	if _ready_done:return
+	ErrorLog.push("sect","状态刷新完，建镜头")
 	var cam:=Orbit.new()
 	cam.target=Vector3(0,ground(0,0)+1,2)
 	cam.dist=60
