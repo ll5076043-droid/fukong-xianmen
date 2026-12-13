@@ -990,15 +990,15 @@ func settings_page() -> void:
 	content.add_child(cbx)
 	end_card()
 	begin_card("错误日志", UiTheme.GOLD_DIM, "LogCard", [["%d 条 / 上限 %d" % [ErrorLog.size(), ErrorLog.CAP], UiTheme.DIM]])
-	if ErrorLog.size() == 0:
-		label("暂无错误记录。")
-	else:
-		label(ErrorLog.tail(30))
-		label("…仅显示最近30条，复制可得全部。")
 	begin_grid(2)
 	button(content, "一键复制日志", func(): DisplayServer.clipboard_set(ErrorLog.full_text()); status.text = "日志已复制（%d 条）" % ErrorLog.size(), "copy_errlog")
 	button(content, "清空日志", func(): ErrorLog.clear(); render(), "clear_errlog")
 	end_card()
+	if ErrorLog.size() == 0:
+		label("暂无错误记录。")
+	else:
+		label("摘要（重复的合并，脚本自检排前面）：")
+		label(ErrorLog.summary(30))
 	end_card()
 	begin_card("关于 · 音频署名", UiTheme.GOLD_DIM, "AboutCard")
 	label(FileAccess.get_file_as_string("res://audio/CREDITS.txt") if FileAccess.file_exists("res://audio/CREDITS.txt") else "（署名文件缺失）")

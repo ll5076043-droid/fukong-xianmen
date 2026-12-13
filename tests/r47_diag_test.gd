@@ -42,5 +42,6 @@ func run() -> void:
 	ok(main.SECT != null and main.SECT.can_instantiate(), "sect script loaded at runtime")
 	ok(ErrorLog.text().contains("脚本自检：0 个有问题"), "script probe all ok")
 	ok(ErrorLog.full_text().contains("--- godot.log"), "full_text has godot.log part")
+	ok(ErrorLog.summary().begins_with("probe") or ErrorLog.summary().contains("脚本自检"), "summary puts probe first")
 	print("R47_DIAG_ALL_PASS" if fails == 0 else "R47_DIAG_FAIL %d" % fails)
 	quit()

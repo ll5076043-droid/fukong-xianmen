@@ -47,5 +47,36 @@ static func full_text() -> String:
 	return out + "\n--- godot.log ---\n" + "\n".join(lines)
 
 
+## v50：去重后的摘要（去掉时间戳，同样的报错合成一行带次数），自检和引擎日志行排前面，直接显示在设置里。
+static func summary(max_lines := 30) -> String:
+	var order: Array = []
+	var cnt := {}
+	var src: Array = full_text().split("\n")
+	for raw in src:
+		var l: String = str(raw)
+		if l.begins_with("["):
+			var k := l.find("] ")
+			if k > 0 and k < 12:
+				l = l.substr(k + 2)
+		l = l.strip_edges()
+		if l == "" or l.begins_with("at:"):
+			continue
+		if not cnt.has(l):
+			cnt[l] = 0
+			order.append(l)
+		cnt[l] = int(cnt[l]) + 1
+	var pri: Array = []
+	var rest: Array = []
+	for l in order:
+		var ls: String = str(l)
+		var line := ls if int(cnt[ls]) == 1 else "%s ×%d" % [ls, int(cnt[ls])]
+		if ls.contains("probe") or ls.contains("SCRIPT") or ls.contains("Parse") or ls.contains(".gd"):
+			pri.append(line)
+		else:
+			rest.append(line)
+	var all: Array = pri + rest
+	return "\n".join(all.slice(0, max_lines))
+
+
 static func clear() -> void:
 	_items.clear()
