@@ -515,7 +515,7 @@ static var _bt: ImageTexture
 static func _beam_tex() -> ImageTexture:
 	if _bt != null:
 		return _bt
-	var img := Image.create(4, 64, false, Image.FORMAT_RGBA8)
+	var img := Image.create_empty(4, 64, false, Image.FORMAT_RGBA8)
 	for y in 64:
 		var a := pow(float(y) / 63.0, 1.6)
 		for x in 4:
@@ -528,7 +528,7 @@ static var _ft: ImageTexture
 static func _foot_tex() -> ImageTexture:
 	if _ft != null:
 		return _ft
-	var img := Image.create(64, 64, false, Image.FORMAT_RGBA8)
+	var img := Image.create_empty(64, 64, false, Image.FORMAT_RGBA8)
 	for y in 64:
 		for x in 64:
 			var e := mini(mini(x, 63 - x), mini(y, 63 - y))

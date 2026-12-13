@@ -594,7 +594,7 @@ func _queue_fire(delay: float, from: Vector3, e: Dictionary, dmg: float) -> void
 ## 天雷焦痕：贴花，几秒后淡出
 func _scorch_at(p: Vector3, r: float) -> void:
 	if _scorch == null:
-		var img := Image.create(128, 128, false, Image.FORMAT_RGBA8)
+		var img := Image.create_empty(128, 128, false, Image.FORMAT_RGBA8)
 		for y in 128:
 			for x in 128:
 				var d := Vector2(x - 63.5, y - 63.5).length() / 63.5

@@ -653,7 +653,7 @@ func _stamp(img: Image, wx: float, wz: float, r: float, v: float) -> void:
 ## 建筑四周一圈土地 + 每座建筑到大殿的小路
 func _build_path_mask() -> void:
 	if _path_img == null:
-		_path_img = Image.create(PATH_RES, PATH_RES, false, Image.FORMAT_L8)
+		_path_img = Image.create_empty(PATH_RES, PATH_RES, false, Image.FORMAT_L8)
 	_path_img.fill(Color(0, 0, 0))
 	var hall_c := Vector3.INF
 	var centers: Array = []

@@ -161,7 +161,7 @@ static func build(font_scale: float, colorblind: bool) -> Theme:
 ## v39：卡片底板（左侧一条彩色竖边表示类别）
 ## v40：深色底上看得清的勾选框（未勾为金边空框，勾选为金底）
 static func check_icon(on: bool, n := 24) -> ImageTexture:
-	var img := Image.create(n, n, false, Image.FORMAT_RGBA8)
+	var img := Image.create_empty(n, n, false, Image.FORMAT_RGBA8)
 	img.fill(Color(0, 0, 0, 0))
 	for y in range(2, n - 2):
 		for x in range(2, n - 2):

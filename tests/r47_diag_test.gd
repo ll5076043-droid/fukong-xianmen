@@ -43,5 +43,14 @@ func run() -> void:
 	ok(ErrorLog.text().contains("脚本自检：0 个有问题"), "script probe all ok")
 	ok(ErrorLog.full_text().contains("--- godot.log"), "full_text has godot.log part")
 	ok(ErrorLog.summary().begins_with("probe") or ErrorLog.summary().contains("脚本自检"), "summary puts probe first")
+	var dep_hits := 0
+	for d: String in ["res://core", "res://scenes", "res://"]:
+		for f in DirAccess.get_files_at(d):
+			if f.ends_with(".gd"):
+				var src := FileAccess.get_file_as_string(d.path_join(f))
+				if src.contains("Image" + ".create("):
+					dep_hits += 1
+					print("deprecated Image.create in ", f)
+	ok(dep_hits == 0, "no deprecated Image.create (Android template lacks it)")
 	print("R47_DIAG_ALL_PASS" if fails == 0 else "R47_DIAG_FAIL %d" % fails)
 	quit()
