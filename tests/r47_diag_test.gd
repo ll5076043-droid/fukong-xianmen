@@ -35,7 +35,7 @@ func run() -> void:
 	ok(root.get_viewport().get_camera_3d() != null, "camera present")
 	ok(ErrorLog.text().contains("状态刷新完，建镜头"), "sect stage log")
 	ok(main.ui.hud == null or main.ui.hud.side_btns.has("settings"), "settings on side bar")
-	var ncam := main._cur.find_children("*", "Orbit", true, false).size()
+	var ncam: int = main._cur.find_children("*", "Orbit", true, false).size()
 	main._cur._finish_setup()
 	ok(main._cur.find_children("*", "Orbit", true, false).size() == ncam, "finish_setup idempotent")
 	main._check_3d("sect")
