@@ -75,6 +75,40 @@ func run() -> void:
 	ok(is_equal_approx(main.ui.sheet.modulate.a, 1.0), "sheet faded in")
 	ok(absf(main.ui.sheet.position.y - y0) < 1.0 and main.ui.sheet.scale.is_equal_approx(Vector2.ONE), "sheet back in place, full size")
 	main.ui.close()
+	# ---- R6b：页面内容 ----
+	var ui = main.ui
+	ui.open_page("overview")
+	await process_frame
+	var sg: GridContainer = ui.content.find_child("StatGrid", true, false)
+	ok(sg != null and sg.get_child_count() == ui.overview_stats().size(), "overview stat grid")
+	ok(sg != null and sg.get_child(0).find_children("*", "TextureRect", true, false).size() > 0, "stat tile has icon")
+	ok(ui.content.find_child("TimeRow", true, false) != null, "time speed row")
+	ui.open_page("build")
+	await process_frame
+	var kg: GridContainer = ui.content.find_child("KindGrid", true, false)
+	ok(kg != null and kg.get_child_count() == main.runtime.sim.B.size(), "kind grid has every building")
+	var kb: Button = ui.content.find_child("kind_tree", true, false)
+	ok(kb != null and kb.find_children("*", "TextureRect", true, false).size() > 0, "kind card has thumbnail")
+	ok(ui.content.find_child("place_in_scene", true, false) != null, "place in scene button")
+	ok(ui.content.find_child("tile_0_0", true, false) == null, "tile grid folded by default")
+	if kb != null:
+		kb.pressed.emit()
+		await process_frame
+		ok(ui.selected_kind == "tree", "kind card selects")
+	ui.show_tiles = true
+	ui.render()
+	await process_frame
+	ok(ui.content.find_children("tile_*", "Button", true, false).size() > 0, "tile grid unfolds")
+	ui.show_tiles = false
+	ui.open_page("disciples")
+	await process_frame
+	var por: Node = ui.content.find_child("Portrait", true, false)
+	ok(por != null, "disciple portrait shown")
+	for g in 2:
+		for r in 3:
+			ok(UiTheme.tex("res://art/ui/portraits/%d_%d.png" % [g, r]) != null, "portrait %d_%d" % [g, r])
+	ok(ui.portrait_key({"name": "甲"}, 3).ends_with("_2") and ui.portrait_key({"name": "甲"}, 0).ends_with("_0"), "portrait rank tier")
+	ui.close()
 	# 署名里写了图标作者
 	ok(FileAccess.get_file_as_string("res://models/CREDITS.txt").contains("game-icons.net"), "icon credits")
 	# 署名文字字体里都有

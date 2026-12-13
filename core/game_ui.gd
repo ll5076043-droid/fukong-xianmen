@@ -21,6 +21,9 @@ var selected_kind := "field"
 var selected_island := 0
 var selected_tile := Vector2i.ZERO
 var selected_rotation := 0
+## R6b：营造页「手动选地格」折叠开关；总览数据格的数值标签
+var show_tiles := false
+var _ov_vals: Dictionary = {}
 var focused_building := -1
 var placing := false               # R1：场景里正在摆放虚影
 var place_hook: Callable = Callable()
@@ -373,6 +376,7 @@ func _process(delta: float) -> void:
 				if hud!=null: hud.refresh()
 		if page == "market": update_quote()
 		if page == "overview" and is_instance_valid(overview): overview.text = overview_text()
+		if page == "overview": _refresh_stats()
 func _unhandled_key_input(event: InputEvent) -> void:
 	if event.is_action_pressed("ui_cancel"):
 		if sheet.visible: close()
@@ -388,13 +392,24 @@ func overview_text() -> String:
 func overview_page() -> void:
 	heading("云海之上 · 宗门总览")
 	label("开宗指引：营造灵田、灵林与矿脉获取资源；招募弟子执役，建修炼台与炼丹炉培养门人。点场景中的建筑可管理，点灵光可拾取；九州事务在待办事件中处理。")
+	# R6b：总览数字改成图标数据格；原文字版保留但不显示（刷新逻辑和旧测试仍可读）
+	_stat_grid()
 	overview = label(overview_text())
+	overview.visible = false
 	var next: Variant = runtime.sim._nx()
 	if next != null: action("宗门升阶 · 需声望 %d / %s" % [next["rep"], cost_text(next["cost"])], "level", {}, runtime.state["rep"] >= next["rep"] and runtime.sim.can_pay(next["cost"]))
 	else: label("宗门已至最高阶")
 	action("⚔ 守山试炼（灵兽来袭，亲自坐镇）", "defend", {"from": "menu"}, runtime.state["disciples"].size() > 0)
-	action("暂停 / 继续", "pause")
-	for value in [1, 2, 4]: action("时间速度 ×" + str(value), "speed", {"value": value})
+	var tr := HBoxContainer.new()
+	tr.name = "TimeRow"
+	content.add_child(tr)
+	action("暂停 / 继续", "pause", {}, true, "", tr)
+	for value in [1, 2, 4]:
+		var sb := action("×" + str(value), "speed", {"value": value}, true, "", tr)
+		sb.name = "speed_%d" % value
+		if is_equal_approx(float(runtime.state.get("speed", 1)), float(value)):
+			sb.add_theme_stylebox_override("normal", UiTheme.tab_box(true))
+			sb.add_theme_color_override("font_color", Color("1a130c"))
 	for orb in runtime.sim.orb_payloads:action("拾取灵光 · 灵气 +%d" % [12+4*int(runtime.state["level"])],"orb",{"uid":orb["uid"]})
 	action("举宗飞升 · 声望5000 / 灵丹300","ascend",{},not runtime.state["ascended"],"确认举宗飞升？消耗300灵丹，产出永久提高50%。")
 	heading("峰脉拓展")
@@ -402,6 +417,57 @@ func overview_page() -> void:
 		var name: String = SectSim.load_data()["islands"][i]["name"]
 		if runtime.state["owned"][i]: label(name + " · 已并入")
 		else: action("购入" + name + " · 灵石 %d / 声望 %d" % [[0,600,1500,3500,8000][i], [0,150,600,1600,3500][i]], "island", {"index": i})
+## R6b：总览数据格 [图标, 名称, 数值]
+func overview_stats() -> Array:
+	var s := runtime.state
+	return [
+		["records", "宗门日", "第 %d 日" % int(s["day"])],
+		["disciples", "弟子", "%d / %d" % [s["disciples"].size(), runtime.actions.capacity()]],
+		["build", "建筑", str(s["buildings"].size())],
+		["wood", "执役", str(s["work"])],
+		["cult", "修炼", str(s["cult"])],
+		["view", "天气", str({"clear":"晴","mist":"雾","rain":"雨","snow":"雪","storm":"雷暴"}.get(s["wx"], s["wx"]))],
+		["qi", "律令灵机", "%d%%" % int(s["edict"]["charge"])],
+		["events", "待办事件", str(runtime.world.W["evq"].size())],
+		["map", "外出 · 战事", "%d · %d" % [runtime.world.W["missions"].size(), runtime.world.W["wars"].size()]],
+	]
+
+
+func _stat_grid() -> void:
+	_ov_vals.clear()
+	var g := GridContainer.new()
+	g.name = "StatGrid"
+	g.columns = 3
+	g.add_theme_constant_override("h_separation", 8)
+	g.add_theme_constant_override("v_separation", 8)
+	content.add_child(g)
+	for st in overview_stats():
+		var pc := PanelContainer.new()
+		pc.name = "Stat_" + str(st[1])
+		pc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		pc.add_theme_stylebox_override("panel", UiTheme.frame("chip", 8, 8, 6))
+		g.add_child(pc)
+		var h := HBoxContainer.new()
+		h.add_theme_constant_override("separation", 6)
+		pc.add_child(h)
+		h.add_child(UiTheme.icon_rect(str(st[0]), 34))
+		var v := VBoxContainer.new()
+		v.add_theme_constant_override("separation", -4)
+		v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		h.add_child(v)
+		var val := lab(v, str(st[2]), 21, UiTheme.TEXT_HI)
+		val.autowrap_mode = TextServer.AUTOWRAP_OFF
+		lab(v, str(st[1]), 14, UiTheme.DIM).autowrap_mode = TextServer.AUTOWRAP_OFF
+		_ov_vals[st[1]] = val
+
+
+func _refresh_stats() -> void:
+	for st in overview_stats():
+		var l: Label = _ov_vals.get(st[1])
+		if is_instance_valid(l) and l.text != str(st[2]):
+			l.text = str(st[2])
+
+
 func choose(parent: Node, items: Array, selected: int, callback: Callable, key: String) -> OptionButton:
 	var field := OptionButton.new()
 	field.name = key
@@ -424,13 +490,79 @@ func build_page() -> void:
 		if focused["type"]!="hall":UiTheme.danger(action("拆除所选建筑","demolish",{"id":focused["id"]},true,"确认拆除选中的建筑？仅返还基础材料的一半。",fc))
 		if focused["type"]=="alchemy":button(fc,"调整丹方",open_page.bind("operations"))
 		if focused["type"]=="resonance":button(fc,"调整律令",open_page.bind("operations"))
-	heading("营造 · 选建筑与落点")
+	heading("营造 · 选建筑")
+	var sd: Dictionary = runtime.sim.B[selected_kind]
+	var can_build: bool = int(sd["lvl"]) <= int(s["level"])
+	var pb := button(content, "在场景中摆放 · %s · %s" % [sd["name"], cost_text(sd.get("cost", {}))], func():
+		if place_hook.is_valid() and not is_map:
+			close()
+			place_hook.call(selected_kind)
+		, "place_in_scene")
+	pb.disabled = not can_build or not place_hook.is_valid() or is_map
+	pb.add_theme_stylebox_override("normal", UiTheme.tab_box(true))
+	pb.add_theme_color_override("font_color", Color("1a130c"))
+	pb.add_theme_color_override("font_hover_color", Color("1a130c"))
+	# R6b：建筑选单改为缩略图格（原来是一条长下拉框）；摆放按钮在上，选完即可点
+	_kind_grid()
+	var tg := button(content, ("收起地格" if show_tiles else "手动选地格（高级）"), func(): show_tiles = not show_tiles; render(), "toggle_tiles")
+	tg.add_theme_color_override("font_color", UiTheme.DIM)
+	if show_tiles:
+		_tile_picker(s)
+	_built_list(s)
+
+
+func _kind_grid() -> void:
+	var g := GridContainer.new()
+	g.name = "KindGrid"
+	g.columns = 4 if design_size().x > design_size().y else 3
+	g.add_theme_constant_override("h_separation", 8)
+	g.add_theme_constant_override("v_separation", 8)
+	content.add_child(g)
 	var keys: Array = runtime.sim.B.keys()
-	var names := []
-	for key in keys:
-		var d: Dictionary = runtime.sim.B[key]
-		names.append(d["name"] + " · " + str(int(d["lvl"])) + "阶 · " + cost_text(d.get("cost", {})))
-	choose(content, names, keys.find(selected_kind), func(i): selected_kind = keys[i]; render(), "building_kind")
+	keys.sort_custom(func(a, b): return int(runtime.sim.B[a]["lvl"]) < int(runtime.sim.B[b]["lvl"]))
+	for k in keys:
+		var d: Dictionary = runtime.sim.B[k]
+		var locked: bool = int(d["lvl"]) > int(runtime.state["level"])
+		var b := Button.new()
+		b.name = "kind_" + str(k)
+		b.custom_minimum_size = Vector2(0, 132)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.focus_mode = Control.FOCUS_NONE
+		var on: bool = k == selected_kind
+		var fr := "tab_on" if on else ("bcard_lock" if locked else "bcard")
+		for st in ["normal", "hover", "pressed"]:
+			b.add_theme_stylebox_override(st, UiTheme.frame(fr if st == "normal" else ("tab_on" if on else "bcard"), 12, 4, 4))
+		UiTheme.press_pop(b)
+		b.pressed.connect(func(): AudioKit.sfx("click"); selected_kind = k; render())
+		g.add_child(b)
+		var v := VBoxContainer.new()
+		v.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 4)
+		v.add_theme_constant_override("separation", 0)
+		v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		b.add_child(v)
+		var th := TextureRect.new()
+		th.texture = UiTheme.thumb(k)
+		th.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		th.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		th.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		th.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		if locked:
+			th.modulate = Color(0.45, 0.42, 0.38, 0.8)
+		v.add_child(th)
+		var dark := Color("1a130c")
+		var nm := lab(v, str(d["name"]), 17, dark if on else (UiTheme.DIM if locked else UiTheme.GOLD))
+		nm.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		nm.autowrap_mode = TextServer.AUTOWRAP_OFF
+		nm.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var sub := lab(v, ("%d 阶解锁" % int(d["lvl"])) if locked else cost_text(d.get("cost", {})), 13, dark if on else UiTheme.DIM)
+		sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		sub.autowrap_mode = TextServer.AUTOWRAP_OFF
+		sub.clip_text = true
+		sub.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		sub.mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+
+func _tile_picker(s: Dictionary) -> void:
 	var islands: Array = SectSim.load_data()["islands"]
 	choose(content, islands.map(func(i): return i["name"]), selected_island, func(i): selected_island = i; render(), "building_island")
 	label("落点 (%d, %d) · 占地 %d×%d。点击下方地格选择；建筑编号可在清单中管理。" % [selected_tile.x, selected_tile.y, runtime.sim.B[selected_kind]["s"], runtime.sim.B[selected_kind]["s"]])
@@ -460,6 +592,9 @@ func build_page() -> void:
 				var size: int = runtime.sim.B[building["type"]]["s"]
 				if x >= building["x"] and x < building["x"] + size and z >= building["z"] and z < building["z"] + size: b.text = str(int(building["id"]))
 			if pos == selected_tile: b.modulate = Color("d9c788")
+
+
+func _built_list(s: Dictionary) -> void:
 	heading("已建建筑 · %d 座" % s["buildings"].size())
 	var bg := choice_grid(content, 2)
 	for b in s["buildings"]:
@@ -482,6 +617,32 @@ func build_page() -> void:
 		lab(c, "#%d · 坐标 (%d,%d)" % [b["id"], b["x"], b["z"]], 16, UiTheme.DIM)
 		action("升级 · " + cost_text(runtime.sim.up_cost(b["type"], b["lvl"])) if b["lvl"] < 5 else "已满级", "upgrade", {"id": b["id"]}, b["lvl"] < 5, "", c)
 		if b["type"] != "hall": UiTheme.danger(action("拆除", "demolish", {"id": b["id"]}, true, "确认拆除此建筑？只返还基础材料的一半，升级消耗不会返还。", c))
+## 弟子头像：男女按名字定（稳定不变），道袍档位和场景一致（杂役外门 0、内门 1、真传 2）
+static func portrait_key(d: Dictionary, rk: int) -> String:
+	var g := absi(hash(str(d.get("name", "")))) % 2
+	var r := 2 if rk >= 3 else (1 if rk >= 2 else 0)
+	return "%d_%d" % [g, r]
+
+
+func portrait(d: Dictionary, rk: int) -> Control:
+	var t := UiTheme.tex("res://art/ui/portraits/%s.png" % portrait_key(d, rk))
+	if t == null:
+		return null
+	var pc := PanelContainer.new()
+	pc.name = "Portrait"
+	pc.custom_minimum_size = Vector2(64, 64)
+	pc.add_theme_stylebox_override("panel", UiTheme.frame("round", 36, 3, 3))
+	pc.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var tr := TextureRect.new()
+	tr.texture = t
+	tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	tr.custom_minimum_size = Vector2(58, 58)
+	tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	pc.add_child(tr)
+	return pc
+
+
 func disciples_page() -> void:
 	heading("门人录")
 	action("招募弟子 · 灵石 %d · 人数 %d/%d" % [runtime.actions.recruit_cost(),runtime.state["disciples"].size(),runtime.actions.capacity()], "recruit")
@@ -492,6 +653,11 @@ func disciples_page() -> void:
 		var c := card(content, UiTheme.RANK_COL[rk], "Disciple_" + str(i))
 		var h := card_head(c, str(d["name"]))
 		h.get_child(0).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		# R6b：半身像（用场景里同款弟子模型渲染，男女 × 三档道袍）
+		var por := portrait(d, rk)
+		if por != null:
+			h.add_child(por)
+			h.move_child(por, 0)
 		chip(h, ["杂役","外门","内门","真传"][rk], UiTheme.RANK_COL[rk])
 		chip(h, str(p["realm"]), UiTheme.JADE)
 		var need: int = SectSim.XP_NEED[int(d["realm"])]

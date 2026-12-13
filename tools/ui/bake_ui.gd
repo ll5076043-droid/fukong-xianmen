@@ -41,6 +41,8 @@ func run() -> void:
 		bake_icons()
 	if only == "" or only == "thumbs":
 		await bake_thumbs()
+	if only == "" or only == "portraits":
+		await bake_portraits()
 	print("BAKE_UI_DONE")
 	quit()
 
@@ -198,3 +200,73 @@ func bake_thumbs() -> void:
 		img.save_png("res://art/ui/thumbs/%s.png" % kind)
 		count += 1
 	print("thumbs ", count)
+
+
+# ------------------------------------------------------------ 弟子头像 ----
+## 男 / 女 × 三档道袍色（与场景 DiscipleAnim.ROBE_COLS 一致）→ art/ui/portraits/<g>_<r>.png，半身像
+func bake_portraits() -> void:
+	DirAccess.make_dir_recursive_absolute("res://art/ui/portraits")
+	if not DiscipleAnim.char_assets():
+		push_error("char assets missing")
+		return
+	var px := 160
+	var vp := SubViewport.new()
+	vp.size = Vector2i(px * 2, px * 2)
+	vp.transparent_bg = true
+	vp.msaa_3d = Viewport.MSAA_4X
+	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	vp.own_world_3d = true
+	root.add_child(vp)
+	var env := WorldEnvironment.new()
+	env.environment = Environment.new()
+	env.environment.background_mode = Environment.BG_CLEAR_COLOR
+	env.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.environment.ambient_light_color = Color(0.85, 0.82, 0.8)
+	env.environment.ambient_light_energy = 0.7
+	env.environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	vp.add_child(env)
+	var key := DirectionalLight3D.new()
+	key.rotation = Vector3(deg_to_rad(-25), deg_to_rad(30), 0)
+	key.light_energy = 1.4
+	key.light_color = Color(1.0, 0.94, 0.85)
+	vp.add_child(key)
+	var rim := DirectionalLight3D.new()
+	rim.rotation = Vector3(deg_to_rad(-15), deg_to_rad(200), 0)
+	rim.light_energy = 0.6
+	rim.light_color = Color(0.7, 0.8, 1.0)
+	vp.add_child(rim)
+	var cam := Camera3D.new()
+	cam.fov = 26.0
+	vp.add_child(cam)
+	cam.current = true
+	var lib: AnimationLibrary = DiscipleAnim._char_lib
+	for g in 2:
+		for r in DiscipleAnim.ROBE_COLS.size():
+			var ch: Node3D = (DiscipleAnim._char_scenes[g] as PackedScene).instantiate()
+			vp.add_child(ch)
+			ch.rotation.y = deg_to_rad(-18)
+			var col: Array = DiscipleAnim.ROBE_COLS[r]
+			for mi in ch.find_children("Robe", "MeshInstance3D", true, false):
+				var gi := mi as GeometryInstance3D
+				gi.set_instance_shader_parameter("robe_col", col[0])
+				gi.set_instance_shader_parameter("trim_col", col[1])
+				gi.set_instance_shader_parameter("sash_col", col[2])
+			var ap := AnimationPlayer.new()
+			ch.add_child(ap)
+			ap.add_animation_library("", lib)
+			ap.play("Idle_Loop")
+			ap.seek(0.6, true)
+			# 模型约 1.82 m：取胸口以上
+			var head := Vector3(0, 1.5, 0)
+			cam.position = head + Vector3(0.0, 0.08, 1.75)
+			cam.look_at(head + Vector3(0, -0.04, 0), Vector3.UP)
+			for i in 6:
+				await process_frame
+			await RenderingServer.frame_post_draw
+			var img := vp.get_texture().get_image()
+			img.convert(Image.FORMAT_RGBA8)
+			img.resize(px, px, Image.INTERPOLATE_LANCZOS)
+			img.save_png("res://art/ui/portraits/%d_%d.png" % [g, r])
+			vp.remove_child(ch)
+			ch.free()
+	print("portraits done")
