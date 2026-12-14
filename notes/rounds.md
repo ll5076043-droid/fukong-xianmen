@@ -1,0 +1,24 @@
+# Plan B rounds log (Godot 4.7.2)
+
+| ver | vc / name | branch / commit | what |
+|---|---|---|---|
+| v41 | 8.8.0 | r0-forward | R0 render/smooth: HDRI sky, SkyLook |
+| v42 | 8.9.0 | r0-forward | R1 interaction: core/orbit.gd (goal smoothing, inertia, twist, focus_at, follow), core/sect_interact.gd (taps, long-press move, double-tap, ghost, menu, undo 12s) |
+| v43 | 8.10.0 | r2-terrain a6b4fbf | R2a terrain.gdshader (ambientCG), path mask, core/flora.gd trees, Poly Haven flora |
+| v44 | 8.11.0 | 8b00e53 | R2b-1 core/arch.gdshader (DetailMat.arch) textured procedural buildings |
+| v45 | 8.12.0 | 5e66489 | R2b-2 core/glb_kit.gd: arena (zhuoyi0904), corridor (shineSUU) CC-BY GLBs; models/CREDITS.txt in settings |
+| v46 | 8.13.0 | r3-chars 872b782 | R3 Quaternius UBC chars + UAL anims baked by tools/chars/build_chars.gd → models/chars; DiscipleAnim.use_chars |
+| v47 | 8.14.0 | r4-defense 86a295e | R4 SectDefense + wolf.glb; diag logger |
+| v48–v50 | 8.14.1–8.14.3 | | device grey-screen diagnosis |
+| v51 | 8.14.4 | | ROOT CAUSE: deprecated Image.create absent on Android template → Image.create_empty. Never use deprecated APIs |
+| v52 | 8.15.0 | r6-ui 0649ba3 | R6a UI frames/icons/thumbs (game-icons.net CC BY 3.0) |
+| v53 | 8.16.0 | 6de7783 | R6b overview StatGrid, KindGrid, portraits |
+| v54 | 8.17.0 | 1529e6a | R5a orb combo, crystal, auto layout, rune, aurora, guide page |
+| v55 | 8.18.0 | 8f76469 | R5b PostFx shockwave + styles, shake, fireflies, lanterns, WhatsNew card |
+| v56 | 8.18.1 | 7337518 | stutter fixes (owner: worse) |
+| v57 | 8.18.2 | 43027f4 | reverted v56 render changes, kept warmup + Prof |
+| v58 | 8.19.0 | 65d27b1 | R6c cloud headings, cards on all pages, GameUI.plain() |
+| v59 | 8.20.0 | 23467b6 | 祈天, 重置存档, AI/talk cards |
+| v60 | 8.21.0 | r7-beasts 738e9bd | 灵兽园 ArchGen _k_beast + SectPets animated 瑞兽 (Quaternius Stag CC0 → models/beasts/qilin.glb, core/qilin.gdshader), meditation tuck_feet, sword drop tip-down + trail + stick, frame_boss camera; tests/v60_beast_test.gd, v60_shots.gd |
+
+Known open: robe self-shadow speckles, beast.gdshader untested on device, owner device fps data still owed.
