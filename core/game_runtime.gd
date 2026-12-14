@@ -108,6 +108,11 @@ func save_game() -> bool:
 	if not result:
 		ErrorLog.push("save", "save_game 写入失败")
 	return result
+## 重置存档：开一局新宗门并立即覆盖槽1（其他存档位不动）
+func reset_game(seed := 2024) -> void:
+	start(seed, SaveData.new_state())
+	save_game()
+	state_changed.emit()
 func export_game() -> String:
 	return JSON.stringify(SaveData.serialize(state, "godot-2d", world.serialize()))
 func import_game(raw: String, seed := 2024) -> bool:

@@ -392,6 +392,9 @@ func render() -> void:
 		"talk": talk_page()
 		"save": save_page()
 		"settings": settings_page()
+		"pray":
+			title.text = "祈天"
+			pray_page()
 		"guide":
 			title.text = "欢迎来到浮空仙门"
 			guide_page()
@@ -808,6 +811,11 @@ func operations_stats() -> Array:
 func operations_page() -> void:
 	heading("宗门事务")
 	stat_strip(operations_stats(), "OpsStats")
+	var wxk := str(runtime.state["wx"])
+	begin_card("天象 · " + str(WX_NAMES.get(wxk, wxk)), UiTheme.ACCENT_WORLD, "PrayEntry", [], "qi")
+	lab(content, str(WX_FX.get(wxk, "")) + "。也可点顶部天象进入。", 17, UiTheme.DIM)
+	button(content, "祈天 · 改换天象", func(): open_page("pray"), "open_pray")
+	end_card()
 	begin_card("丹房与律令", UiTheme.GOLD_DIM, "AlchemyCard", [], "alchemy")
 	choose(content,["基础炼丹","聚灵炼丹","凝元炼丹"],int(runtime.state["recipe"]),func(i):execute("recipe",{"index":i}),"recipe")
 	var modes := ["growth","insight","ward"]
@@ -1275,6 +1283,18 @@ func save_page() -> void:
 		if n > 1:
 			UiTheme.danger(button(row, "删除", _slot_del.bind(n), "slot_del%d" % n))
 		end_card()
+	heading("重置")
+	begin_card("重置存档", UiTheme.ACCENT_EVENT, "ResetCard", [["不可撤销", UiTheme.ACCENT_EVENT]], "records")
+	lab(content, "清空当前进度，从一座新宗门重新开始。只覆盖槽1，其他存档位保留；建议先导出备份。", 17, UiTheme.DIM)
+	var rb := button(content, "重置存档", func():
+		pending = func():
+			team.clear()
+			execute("reset", {})
+		confirmation.dialog_text = "确认清空当前进度、重开新宗门？此操作不可撤销，其他存档位不受影响。"
+		_popup(confirmation, Vector2i(520, 220))
+	, "reset_save")
+	UiTheme.danger(rb)
+	end_card()
 	heading("导出与分享（不申请任何存储权限）")
 	lab(content, "安卓：系统分享 / 保存到「下载」（MediaStore，API29+）；桌面：剪贴板 / 导出到文件。", 17, UiTheme.DIM)
 	button(content, "分享当前存档", _share_current, "share_save")
@@ -1370,12 +1390,10 @@ func _bad_color() -> Color:
 	return Color("ffb26b") if AppSettings.get_b("colorblind") else Color("edba8c")
 
 
-const WHATS_NEW := """· 事务、九州、任务、坊市四页换新：顶部图标数据格，卡片标题带图标
-· 探险选人、派遣弟子显示弟子头像
-· 事件、战报、远征、典籍、存档也换成卡片样式；典籍图鉴带建筑缩略图，战报带战局条
-· 页面标题两侧加云纹
-· 新图标：坊市、丹炉、交战、盟友、拍卖、领地、黑市、契约、探险、外出、大比、攻城
-· 上一版：撤回 8.18.1 的画面改动，保留进场预编特效与性能浮窗“上次卡顿”"""
+const WHATS_NEW := """· 新增祈天：点顶部时辰天象（或事务页）花灵石改换天象约 150 秒，五种天象与旧版同价
+· 存档页新增重置存档（二次确认，只覆盖槽1）
+· 天机、交谈两页换成卡片样式，交谈改为气泡
+· 上一版：全部页面换新卡片样式、标题云纹、新图标"""
 
 
 func settings_page() -> void:
@@ -1480,7 +1498,7 @@ func settings_page() -> void:
 		label("摘要（重复的合并，脚本自检排前面）：")
 		label(ErrorLog.summary(30))
 	end_card()
-	begin_card("本版更新 8.19.0", UiTheme.GOLD_DIM, "WhatsNewCard")
+	begin_card("本版更新 8.20.0", UiTheme.GOLD_DIM, "WhatsNewCard")
 	lab(content, WHATS_NEW, 17, UiTheme.TEXT)
 	end_card()
 	begin_card("隐私政策与用户协议", UiTheme.GOLD_DIM, "PrivacyCard")
@@ -1720,15 +1738,18 @@ func _ai_feature_toggled(on: bool, feature: String) -> void:
 func ai_page() -> void:
 	var ai := runtime.ai
 	heading("天机 · 云端 AI 设置")
-	label("密钥只保存在本机安全区域（或内存），不进存档、不进导出、不进日志。联网时只发送世界摘要与对话文本；世界规则始终由本机裁定，离线时游戏照常进行。")
 	var info := ai.key_status()
 	var has_key := bool(info.get("has", false))
+	stat_strip([["qi", "云端", "已就绪" if ai.is_ready() else "未就绪"], ["contract", "Key", "已设置" if has_key else "未设置"], ["events", "推演间隔", "%d 天" % int(ai.cfg.get("every", 10))]], "AiStats")
+	begin_card("状态", UiTheme.JADE if ai.is_ready() else UiTheme.OFF, "AiStatusCard", [["已就绪", UiTheme.JADE]] if ai.is_ready() else [["离线", UiTheme.OFF]], "qi")
+	lab(content, "密钥只保存在本机安全区域（或内存），不进存档、不进导出、不进日志。联网时只发送世界摘要与对话文本；世界规则始终由本机裁定，离线时游戏照常进行。", 16, UiTheme.DIM)
 	label("状态：%s\n地址：%s\n模型：%s\nKey：%s" % [
-		"✅ 已就绪" if ai.is_ready() else "○ 未就绪（" + ai.offline_why() + "）",
+		"已就绪" if ai.is_ready() else "未就绪（" + ai.offline_why() + "）",
 		str(ai.cfg.get("base", "")) if str(ai.cfg.get("base", "")) != "" else "未填写",
 		str(ai.cfg.get("model", "")) if str(ai.cfg.get("model", "")) != "" else "未填写",
 		("已设置 · " + str(info.get("mask", "****")) + " · " + str(info.get("host", "")) + " · " + ("安全存储" if bool(info.get("secure", false)) else "内存存储")) if has_key else "未设置"])
-	heading("服务商预设")
+	end_card()
+	begin_card("服务商", UiTheme.GOLD_DIM, "AiProviderCard", [], "market")
 	var pkeys: Array = AiController.PRESETS.keys()
 	var pnames: Array = []
 	for k in pkeys: pnames.append(str(AiController.PRESETS[k].get("n", k)))
@@ -1742,7 +1763,7 @@ func ai_page() -> void:
 		status.text = "已选择 " + str(pd.get("n", pk))
 		render()
 	, "ai_preset")
-	heading("地址与模型（OpenAI 兼容 / 预设指定）")
+	lab(content, "地址与模型（OpenAI 兼容 / 预设指定）", 16, UiTheme.DIM)
 	ai_base_edit = LineEdit.new()
 	ai_base_edit.name = "ai_base"
 	ai_base_edit.text = str(ai.cfg.get("base", ""))
@@ -1762,29 +1783,32 @@ func ai_page() -> void:
 		status.text = "已保存服务商设置"
 		render()
 	, "ai_save_cfg")
-	heading("API Key（仅本机）")
+	end_card()
+	begin_card("API Key（仅本机）", UiTheme.GOLD_DIM, "AiKeyCard", [], "contract")
 	ai_key_edit = LineEdit.new()
 	ai_key_edit.name = "ai_key"
 	ai_key_edit.secret = true
 	ai_key_edit.placeholder_text = "粘贴服务商提供的 Key"
 	ai_key_edit.custom_minimum_size.y = 52
 	content.add_child(ai_key_edit)
-	var keyrow := row()
+	var keyrow := choice_grid(content, 2)
 	button(keyrow, "保存 Key", func():
 		var base := str(ai.cfg.get("base", ""))
 		if base.is_empty():
 			status.text = "请先保存服务商地址"
 			return
 		var res := runtime.ai_transport.key_set(ai_key_edit.text, base)
-		if str(res).begins_with("error:"): status.text = "⚠ " + str(res).substr(6)
-		else: status.text = "✅ Key 已保存（" + str(res) + "）"
+		if str(res).begins_with("error:"): status.text = "未保存：" + str(res).substr(6)
+		else: status.text = "Key 已保存（" + str(res) + "）"
 		render()
 	, "ai_key_set")
-	button(keyrow, "清除 Key", func():
+	UiTheme.danger(button(keyrow, "清除 Key", func():
 		runtime.ai_transport.key_clear()
 		status.text = "已清除本机 Key"
 		render()
-	, "ai_key_clear")
+	, "ai_key_clear"))
+	end_card()
+	begin_card("开关与用量", UiTheme.GOLD_DIM, "AiSwitchCard", [], "settings")
 	var en := CheckButton.new()
 	en.name = "ai_enabled"
 	en.text = "启用云端 AI（关闭时全部走离线规则）"
@@ -1795,7 +1819,6 @@ func ai_page() -> void:
 		ai.save_cfg()
 		status.text = "云端 AI 已" + ("启用" if on else "关闭"))
 	content.add_child(en)
-	heading("允许使用的功能")
 	for feat in [["td", "天道推演"], ["npc", "NPC 对话"], ["sg", "史官"]]:
 		var cb := CheckButton.new()
 		cb.name = "ai_on_" + str(feat[0])
@@ -1841,74 +1864,122 @@ func ai_page() -> void:
 		ai.cfg["lowCost"] = on
 		ai.save_cfg())
 	content.add_child(lc)
-	heading("手动执行")
-	button(content, "测试连接", func():
+	end_card()
+	begin_card("手动执行", UiTheme.ACCENT_WORLD, "AiRunCard", [], "events")
+	var runrow := choice_grid(content, 3)
+	button(runrow, "测试连接", func():
 		status.text = "连接测试中…"
 		var r: Dictionary = await ai.test_conn()
 		status.text = str(r.get("msg", "测试失败"))
 		render()
 	, "ai_test")
-	button(content, "立即推演天道", func():
-		status.text = "🔮 天道推演中…"
+	button(runrow, "推演天道", func():
+		status.text = "天道推演中…"
 		var r: Dictionary = await ai.run_tiandao(true)
 		if bool(r.get("busy", false)): status.text = "正在推演，请稍候"
 		elif bool(r.get("stale", false)): status.text = "世界已切换，结果作废"
 		elif bool(r.get("offline", false)): status.text = "离线规则天道已记下本期天机"
 		elif bool(r.get("fallback", false)): status.text = "云端未回应，已用离线规则（" + str(r.get("err", "")) + "）"
-		elif bool(r.get("ok", false)): status.text = "🔮 " + str(r.get("report", {}).get("omen", "推演完成"))
-		else: status.text = "⚠ " + str(r.get("err", "推演失败"))
+		elif bool(r.get("ok", false)): status.text = str(r.get("report", {}).get("omen", "推演完成"))
+		else: status.text = "推演失败：" + str(r.get("err", ""))
 		render()
 	, "ai_td_now")
-	button(content, "立即撰写史书", func():
-		status.text = "🖋️ 史官执笔中…"
+	button(runrow, "撰写史书", func():
+		status.text = "史官执笔中…"
 		var r: Dictionary = await ai.run_shiguan(true)
 		if bool(r.get("busy", false)): status.text = "史官正在写，请稍候"
 		elif bool(r.get("stale", false)): status.text = "世界已切换，结果作废"
-		elif bool(r.get("ok", false)): status.text = "🖋️《" + str(r.get("annal", {}).get("t", "")) + "》已完成"
-		else: status.text = "⚠ " + str(r.get("err", "撰写失败"))
+		elif bool(r.get("ok", false)): status.text = "《" + str(r.get("annal", {}).get("t", "")) + "》已完成"
+		else: status.text = "撰写失败：" + str(r.get("err", ""))
 		render()
 	, "ai_sg_now")
 	if not ai.busy.is_empty():
-		label("⏳ " + "、".join(Array(ai.busy.values())))
+		lab(content, "进行中：" + "、".join(Array(ai.busy.values())), 16, UiTheme.GOLD)
+	end_card()
 	heading("最近天道报告")
 	var reports: Array = runtime.world.W.get("ai", {}).get("reports", [])
-	if reports.is_empty(): label("暂无报告。")
+	if reports.is_empty(): lab(content, "暂无报告。", 18, UiTheme.DIM)
 	else:
 		var view: Array = reports.slice(-5)
 		view.reverse()
 		for r in view:
 			if not r is Dictionary: continue
-			var line := "第%d日 · %s · %s" % [int(r.get("d", 0)), "天道" if str(r.get("src", "")) == "llm" else "规则", str(r.get("omen", ""))]
-			if r.get("note"): line += "\n" + str(r.get("note"))
-			for a in r.get("acts", []): line += "\n ✓ " + str(a)
-			for rj in r.get("rej", []): line += "\n ✗ " + str(rj)
-			label(line)
+			var llm := str(r.get("src", "")) == "llm"
+			begin_card("第%d日 · %s" % [int(r.get("d", 0)), plain(str(r.get("omen", "")))], UiTheme.ACCENT_WORLD, "", [["天道", UiTheme.JADE]] if llm else [["规则", UiTheme.OFF]], "events")
+			if r.get("note"): lab(content, str(r.get("note")), 17, UiTheme.DIM)
+			for act in r.get("acts", []): _rec_row(true, str(act))
+			for rj in r.get("rej", []):
+				var hr := HBoxContainer.new()
+				hr.add_theme_constant_override("separation", 8)
+				content.add_child(hr)
+				chip(hr, "驳回", UiTheme.ACCENT_EVENT)
+				lab(hr, plain(str(rj)), 18, UiTheme.DIM)
+			end_card()
 	heading("最近史书")
 	var annals: Array = runtime.world.W.get("ai", {}).get("annals", [])
-	if annals.is_empty(): label("暂无史书。")
+	if annals.is_empty(): lab(content, "暂无史书。", 18, UiTheme.DIM)
 	else:
 		var av: Array = annals.slice(-3)
 		av.reverse()
 		for an in av:
 			if not an is Dictionary: continue
-			label("《%s》 第%d-%d日 · %s\n%s" % [str(an.get("t", "")), int(an.get("d0", 0)), int(an.get("d1", 0)),
-				"天道执笔" if str(an.get("src", "")) == "llm" else "史官（规则）", str(an.get("x", ""))])
+			begin_card("《%s》" % str(an.get("t", "")), UiTheme.GOLD_DIM, "", [["第%d-%d日" % [int(an.get("d0", 0)), int(an.get("d1", 0))], UiTheme.GOLD_DIM]], "records")
+			lab(content, "天道执笔" if str(an.get("src", "")) == "llm" else "史官（规则）", 15, UiTheme.DIM)
+			lab(content, str(an.get("x", "")), 18)
+			end_card()
+const WX_NAMES := {"clear": "晴", "mist": "薄雾", "rain": "灵雨", "snow": "飞雪", "storm": "雷暴"}
+const WX_FX := {"clear": "无加成", "mist": "秘境收获 +30%", "rain": "灵气产出 +50%", "snow": "修炼速度 +20%", "storm": "突破成功率 +6%"}
+## 祈天：点顶部天象或事务页进入（对照 three.js prayUI）
+func pray_page() -> void:
+	var s := runtime.state
+	var wx := str(s["wx"])
+	heading("天象 · 祈天")
+	stat_strip([["qi", "当前天象", str(WX_NAMES.get(wx, wx))], ["events", "剩余", ("%d 秒" % int(s["wxT"])) if float(s["wxT"]) > 0.0 else "自然轮转"], ["stone", "灵石", str(int(s["res"]["stone"]))]], "PrayStats")
+	lab(content, "当前「%s」：%s。以天道之名改换天象，持续约 150 秒，花费随宗门等级提高。" % [WX_NAMES.get(wx, wx), WX_FX.get(wx, "")], 17, UiTheme.DIM)
+	for o in GameCommands.PRAY_OPTS:
+		var cost: Array = commands.pray_cost(o)
+		var ok := int(s["res"]["stone"]) >= int(cost[0]) and int(s["res"]["pill"]) >= int(cost[1])
+		var tags: Array = [["当前", UiTheme.JADE]] if str(o["id"]) == wx else []
+		begin_card(str(o["nm"]) + " · " + str(o["wx"]), UiTheme.GOLD if ok else UiTheme.OFF, "Pray_" + str(o["id"]), tags, "qi")
+		lab(content, str(o["fx"]), 18, UiTheme.GOLD)
+		action("祈天 · %d 灵石%s" % [cost[0], (" + %d 灵丹" % cost[1]) if int(cost[1]) > 0 else ""], "pray", {"w": o["id"]}, ok)
+		end_card()
+## 交谈气泡：宗主靠右，对方靠左
+func _bubble(text: String, mine: bool) -> void:
+	var h := HBoxContainer.new()
+	h.name = "Bubble"
+	content.add_child(h)
+	if mine:
+		var sp := Control.new()
+		sp.custom_minimum_size.x = 60
+		h.add_child(sp)
+	var c := card(h, UiTheme.GOLD if mine else UiTheme.JADE)
+	c.get_parent().size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	lab(c, text, 18)
+	if not mine:
+		var sp2 := Control.new()
+		sp2.custom_minimum_size.x = 60
+		h.add_child(sp2)
 func talk_page() -> void:
 	var ai := runtime.ai
 	var w := runtime.world
 	heading("当面交谈 · 模型只出主意")
 	var ids: Array = []
 	var names: Array = []
-	ids.append("elder"); names.append("🧙 传功长老·玄微子")
-	ids.append("merchant"); names.append("🧳 云游行商·胡三娘")
+	ids.append("elder"); names.append("长老 · 传功长老·玄微子")
+	ids.append("merchant"); names.append("行商 · 云游行商·胡三娘")
 	for i in 8:
 		if bool(w.W["fac"][i].get("alive", false)):
 			ids.append("f" + str(i))
-			names.append("🏛️ " + str(w.defs["FAC"][i]["name"]))
+			names.append("势力 · " + str(w.defs["FAC"][i]["name"]))
 	for d in runtime.state.get("disciples", []):
 		ids.append(AiController.disciple_key(d))
-		names.append("🧑 " + str(d.get("name", "")))
+		names.append("弟子 · " + str(d.get("name", "")))
 	if talk_target == "" or not talk_target in ids: talk_target = str(ids[0])
+	var n: Variant = ai.npc_of(talk_target)
+	var m := ai.mem(talk_target)
+	var who_title := plain(str(n["name"])) if n is Dictionary else "交谈对象"
+	begin_card(who_title, UiTheme.JADE, "TalkWho", [["印象 %d" % int(m.get("imp", 0)), UiTheme.GOLD_DIM]], "ally")
 	choose(content, names, ids.find(talk_target), func(i):
 		talk_target = str(ids[i])
 		talk_status = ""
@@ -1917,29 +1988,35 @@ func talk_page() -> void:
 		talk_done = []
 		render()
 	, "talk_pick")
-	var n: Variant = ai.npc_of(talk_target)
-	var m := ai.mem(talk_target)
-	if n is Dictionary:
-		label("%s %s · 对你印象 %d" % [str(n["ic"]), str(n["name"]), int(m.get("imp", 0))])
+	end_card()
+	begin_card("", UiTheme.GOLD_DIM, "TalkLog")
 	var log: Array = m.get("log", [])
-	if log.is_empty(): label("（还没有交谈记录）")
+	if log.is_empty(): lab(content, "（还没有交谈记录）", 17, UiTheme.DIM)
 	for t in log.slice(-6):
 		if not t is Dictionary: continue
-		var who := "宗主：" if str(t.get("r", "")) == "p" else "对方："
-		label(who + str(t.get("t", "")))
+		var mine := str(t.get("r", "")) == "p"
+		_bubble(("宗主：" if mine else "对方：") + str(t.get("t", "")), mine)
 	talk_reply = Label.new()
 	talk_reply.name = "talk_reply"
 	talk_reply.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	talk_reply.text = talk_status
+	talk_reply.add_theme_color_override("font_color", UiTheme.GOLD)
 	content.add_child(talk_reply)
-	for line in talk_done: label("✅ " + str(line))
-	for line in talk_rej: label("⚠ 已拦截：" + str(line))
+	for line in talk_done: _rec_row(true, "已生效：" + str(line))
+	for line in talk_rej:
+		var hr := HBoxContainer.new()
+		hr.add_theme_constant_override("separation", 8)
+		content.add_child(hr)
+		chip(hr, "已拦截", UiTheme.ACCENT_EVENT)
+		lab(hr, str(line), 18, UiTheme.DIM)
 	for i in talk_deals.size():
 		var deal: Dictionary = talk_deals[i]
 		if bool(deal.get("done", false)):
-			label("✓ 已成交 · " + str(deal.get("label", "")))
+			_rec_row(true, "已成交 · " + str(deal.get("label", "")))
 		else:
 			action("成交 · " + str(deal.get("label", "")), "ai_deal", {"target": talk_target, "deal": deal}, true, "确认执行这笔交易？")
+	end_card()
+	begin_card("说点什么", UiTheme.GOLD_DIM, "TalkInput", [], "contract")
 	var te := TextEdit.new()
 	te.name = "talk_edit"
 	te.custom_minimum_size.y = 140
@@ -1948,13 +2025,14 @@ func talk_page() -> void:
 	te.text_changed.connect(func():
 		if is_instance_valid(te): talk_text = te.text)
 	content.add_child(te)
-	var brow := row()
+	var brow := choice_grid(content, 2)
 	button(brow, "发送", _talk_send, "talk_send")
 	button(brow, "取消回复", func():
 		ai.cancel_talk()
 		status.text = "已请求取消"
 	, "talk_cancel")
-	label("未配置 AI 或云端失败时自动使用离线规则回复；模型输出的任何结果都经本机白名单与上限校验后才生效。")
+	lab(content, "未配置 AI 或云端失败时自动使用离线规则回复；模型输出的任何结果都经本机白名单与上限校验后才生效。", 15, UiTheme.DIM)
+	end_card()
 func _talk_send() -> void:
 	var ai := runtime.ai
 	var text := talk_text.strip_edges()
@@ -1972,7 +2050,7 @@ func _talk_send() -> void:
 	elif bool(r.get("cancelled", false)):
 		talk_status = "已取消"
 	elif r.has("err") and not r.has("reply"):
-		talk_status = "⚠ " + str(r["err"])
+		talk_status = "未完成：" + str(r["err"])
 	else:
 		var prefix := ""
 		if bool(r.get("offline", false)):

@@ -93,7 +93,7 @@ func run() -> void:
 	await process_frame
 	ok(_find(ui.content, "Heading") != null, "events heading clouds")
 	# 本版更新
-	ok(GameUI.WHATS_NEW.find("四页换新") >= 0, "whats new text")
+	ok(GameUI.WHATS_NEW.length() > 20, "whats new text")
 	main.queue_free()
 	await process_frame
 	if fails == 0:

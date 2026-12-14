@@ -166,6 +166,19 @@ func run(id: String, p: Dictionary = {}) -> Dictionary:
 		"pulse":
 			if s["edict"]["charge"] < 100: return result(false, "灵机尚未圆满")
 			s["edict"].merge({"charge": 0, "buff": s["edict"]["mode"], "buffT": 30, "pulses": s["edict"]["pulses"] + 1}, true)
+		"pray":
+			var opt: Variant = pray_option(str(p.get("w", "")))
+			if opt == null: return result(false, "未知天象")
+			var cost := pray_cost(opt)
+			if int(s["res"]["stone"]) < cost[0] or int(s["res"]["pill"]) < cost[1]: return result(false, "资源不足：需灵石 %d%s" % [cost[0], ("、灵丹 %d" % cost[1]) if cost[1] > 0 else ""])
+			s["res"]["stone"] -= cost[0]
+			s["res"]["pill"] -= cost[1]
+			runtime.sim.set_wx(str(opt["id"]), PRAY_SEC)
+			s["stats"]["pray"] = int(s["stats"].get("pray", 0)) + 1
+			return result(true, "天象转为「%s」：%s，持续约 %d 秒" % [opt["wx"], opt["fx"], int(PRAY_SEC)])
+		"reset":
+			runtime.reset_game()
+			return result(true, "已重置为新宗门")
 		"speed":
 			if not int(p["value"]) in [1, 2, 4]: return result(false)
 			s["speed"] = int(p["value"])
@@ -494,3 +507,21 @@ func defend_result(win: bool, fled: bool, kills: int, boss: bool, left: int, gat
 			"text": "%s宗门损失灵石 %d、灵木 %d。斩杀灵兽 %d 头。\n提示：多建护山阵柱、提升弟子境界，下次更易守住。" % ["弟子退守内殿，" if fled else "灵兽冲破山门，", ls, lw, kills]})
 	runtime.state_changed.emit()
 	return out
+
+
+## 祈天（对照 three.js prayUI）：以灵石（与灵丹）改换天象约 150 秒，花费随宗门等级提高
+const PRAY_SEC := 150.0
+const PRAY_OPTS := [
+	{"id": "clear", "nm": "祈晴", "wx": "晴", "fx": "天朗气清", "stone": 100, "pill": 0},
+	{"id": "mist", "nm": "唤雾", "wx": "薄雾", "fx": "秘境收获 +30%", "stone": 150, "pill": 0},
+	{"id": "rain", "nm": "祈灵雨", "wx": "灵雨", "fx": "灵气产出 +50%", "stone": 300, "pill": 5},
+	{"id": "snow", "nm": "祈飞雪", "wx": "飞雪", "fx": "修炼速度 +20%", "stone": 300, "pill": 5},
+	{"id": "storm", "nm": "引雷劫", "wx": "雷暴", "fx": "突破成功率 +6%", "stone": 500, "pill": 10}]
+func pray_option(id: String) -> Variant:
+	for o in PRAY_OPTS:
+		if str(o["id"]) == id: return o
+	return null
+## [灵石, 灵丹]
+func pray_cost(o: Dictionary) -> Array:
+	var lv := float(runtime.state["level"])
+	return [int(round(float(o["stone"]) * (0.6 + 0.4 * lv))), int(o["pill"])]

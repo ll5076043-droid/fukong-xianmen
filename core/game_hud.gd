@@ -118,6 +118,13 @@ func _seal(parent: Node, ch: String, px: int, fs: int) -> Control:
 	return p
 
 
+func _clock_input(e: InputEvent) -> void:
+	var tap: bool = (e is InputEventMouseButton and (e as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT and not e.pressed)
+	if tap:
+		AudioKit.sfx("open")
+		ui.open_page("pray")
+
+
 func _lbl(parent: Node, text: String, size: int, col := C_TEXT) -> Label:
 	var l := Label.new()
 	l.text = text
@@ -182,6 +189,10 @@ func _build_top() -> void:
 	brand = _lbl(r1, "", 21, C_GOLD)
 	brand.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	clock_label = _lbl(r1, "", 19, C_TEXT)
+	# v59：点时辰天象 = 祈天
+	clock_label.name = "hud_clock"
+	clock_label.mouse_filter = Control.MOUSE_FILTER_STOP
+	clock_label.gui_input.connect(_clock_input)
 	sound_btn = _btn(r1, "", _toggle_sound, "hud_sound", 17, Vector2(84, 44))
 	sound_btn.expand_icon = false
 	sound_btn.add_theme_constant_override("icon_max_width", 26)
