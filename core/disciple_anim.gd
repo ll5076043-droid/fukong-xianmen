@@ -80,6 +80,26 @@ func _make_char(key: float, rank: int) -> Node3D:
 	return ch
 
 
+## v60：打坐时鞋子会从袍摆里穿出来（盘腿姿势），打坐期间把鞋面收起，脚当作藏在袍下
+const TUCK_CLIPS := ["Meditate_Loop"]
+static var _hide_mat: ShaderMaterial
+static func hide_material() -> ShaderMaterial:
+	if _hide_mat == null:
+		var sh := Shader.new()
+		sh.code = "shader_type spatial;\nrender_mode unshaded, cull_disabled;\nvoid vertex() { VERTEX = vec3(0.0); }\nvoid fragment() { ALBEDO = vec3(0.0); }\n"
+		_hide_mat = ShaderMaterial.new()
+		_hide_mat.shader = sh
+	return _hide_mat
+
+
+static func tuck_feet(ch: Node3D, on: bool) -> void:
+	for mi in ch.find_children("Body", "MeshInstance3D", true, false):
+		var m := mi as MeshInstance3D
+		if m.mesh != null and m.mesh.get_surface_count() > 1:
+			m.set_surface_override_material(1, hide_material() if on else null)
+	ch.set_meta("tucked", on)
+
+
 func _paint(ch: Node3D, rank: int) -> void:
 	var r := 2 if rank >= 3 else (1 if rank >= 2 else 0)
 	if int(ch.get_meta("rank")) == r:
@@ -154,6 +174,7 @@ func _write_chars() -> void:
 			ch.set_meta("clip", clip)
 			ap.play(clip)
 			ap.seek(fmod(absf(float(br.get("yaw0", 0.0))) * 3.7, 1.0), false)
+			tuck_feet(ch, clip in TUCK_CLIPS)
 		ap.speed_scale = 0.0 if far else (1.25 if str(br["mode"]) == "walk" else 1.0)
 
 

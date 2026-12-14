@@ -7,7 +7,7 @@ extends RefCounted
 
 const KINDS := ["hall", "dorm", "market", "corridor", "merit", "law", "library", "lingguan", "chuangong", "ancestor",
 	"bell", "shanmen", "gate", "shield", "pillar", "array", "train", "arena", "tele", "mine", "alchemy", "forge",
-	"mystic", "resonance", "cave", "crystal"]
+	"mystic", "resonance", "cave", "crystal", "beast"]
 
 # 配色
 const C_STONE := Color(0.72, 0.69, 0.63)
@@ -862,3 +862,48 @@ static func _k_crystal(tier: int) -> void:
 	_xf = Transform3D.IDENTITY
 	cyl(Vector3(0, 0.1, 0), 0.09, 0.85, Color(0.7, 1.0, 1.0), 6, 0.06, true, false)
 	cyl(Vector3(0, 0.95, 0), 0.06, 0.2, Color(0.85, 1.0, 1.0), 6, 0.0, true)
+
+
+## v60 灵兽园：低石台 + 草坪 + 石栏杆（正面留口）+ 食槽 + 灵玉台；二阶起后角加小亭，三阶加灯笼与阵纹
+static func _k_beast(tier: int) -> void:
+	platform(Vector3.ZERO, 0.92, 0.08, 0.92, C_STONE, false)
+	var posts := 6
+	for side in 4:
+		var b := Basis(Vector3.UP, side * PI * 0.5)
+		for i in posts + 1:
+			var x := lerpf(-0.84, 0.84, float(i) / posts)
+			if side == 0 and absf(x) < 0.3:
+				continue
+			var p := b * Vector3(x, 0.08, 0.84)
+			box(p, 0.035, 0.26, 0.035, C_STONE_D)
+			box(p + Vector3(0, 0.26, 0), 0.045, 0.03, 0.045, C_STONE)
+		for seg in [[-0.84, -0.3], [0.3, 0.84]] if side == 0 else [[-0.84, 0.84]]:
+			var a := float(seg[0])
+			var e := float(seg[1])
+			var c := b * Vector3((a + e) * 0.5, 0.0, 0.84)
+			var w := (e - a) * 0.5
+			var sx := w if side % 2 == 0 else 0.02
+			var sz := 0.02 if side % 2 == 0 else w
+			box(c + Vector3(0, 0.27, 0), sx, 0.025, sz, C_RED_D)
+			box(c + Vector3(0, 0.16, 0), sx, 0.018, sz, C_RED_D)
+	# 门口两根望柱
+	for sx in [-1.0, 1.0]:
+		box(Vector3(sx * 0.32, 0.08, 0.84), 0.05, 0.4, 0.05, C_RED)
+		sphere(Vector3(sx * 0.32, 0.53, 0.84), 0.05, C_GOLD)
+	# 食槽与灵玉台
+	box(Vector3(-0.55, 0.08, -0.45), 0.2, 0.08, 0.08, C_STONE_D)
+	box(Vector3(-0.55, 0.15, -0.45), 0.16, 0.012, 0.05, Color(0.55, 0.72, 0.35))
+	cyl(Vector3(0.0, 0.08, 0.0), 0.32, 0.03, C_STONE.lightened(0.06), 18)
+	ring(Vector3(0.0, 0.115, 0.0), 0.26, 0.02, C_QI, 24)
+	if tier >= 1:
+		var pc := Vector3(0.55, 0.08, -0.55)
+		for dx in [-0.16, 0.16]:
+			for dz in [-0.16, 0.16]:
+				cyl(pc + Vector3(dx, 0, dz), 0.025, 0.5, C_RED, 6)
+		roof(pc + Vector3(0, 0.5, 0), 0.25, 0.25, 0.26, 0.0, C_TILE_G, 0.14)
+		sphere(pc + Vector3(0, 0.78, 0), 0.03, C_GOLD)
+	if tier >= 2:
+		box(Vector3(0, 0.5, 0.84), 0.36, 0.04, 0.04, C_RED)
+		box(Vector3(0, 0.54, 0.84), 0.4, 0.02, 0.06, C_TILE_G)
+		lanterns(Vector3(0, 0.08, 0.84), 0.22, 0.0, 0.42, 2)
+		ring(Vector3(0.0, 0.12, 0.0), 0.36, 0.015, C_GOLD, 28)

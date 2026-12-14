@@ -26,6 +26,7 @@ var vfx: SectVfx
 var post: PostFx
 var raid: BeastRaid
 var defense: SectDefense  # R4 守山实战
+var pets: SectPets  # v60 灵兽园麒麟
 var props: SectProps
 var _rims: Array = []
 var _cens: Array = []
@@ -65,6 +66,10 @@ func _ready() -> void:
 	defense.vfx=vfx
 	if ui!=null:defense.commands=ui.commands
 	add_child(defense)
+	pets=SectPets.new()
+	pets.name="Pets"
+	pets.sect=self
+	add_child(pets)
 	props=SectProps.new()
 	props.name="Props"
 	props.runtime=runtime
@@ -233,7 +238,20 @@ func _sync_buildings(all:bool) -> void:
 			_free_bld(id)
 			_points.erase(id)
 	_live.set_meta("building_count",runtime.state["buildings"].size())
+	_sync_pets()
 	_build_path_mask()
+## v60：每座灵兽园一只麒麟，站在园子草坪上（石台顶 0.09，随等级缩放）
+func _sync_pets() -> void:
+	if pets==null:return
+	var homes:={}
+	for b in runtime.state["buildings"]:
+		if String(b["type"])!="beast":continue
+		var id:=int(b["id"])
+		if not _bld_nodes.has(id):continue
+		var e:Node3D=_bld_nodes[id][0]
+		var k:=1.0+0.08*(float(b["lvl"])-1.0)
+		homes[id]=[e.position+Vector3.UP*0.092*k, deg_to_rad(float(b["rot"])*90)]
+	pets.sync(homes)
 func _free_bld(id:int) -> void:
 	for n in [_bld_nodes[id][0],_bld_nodes[id][1]]:
 		if is_instance_valid(n):

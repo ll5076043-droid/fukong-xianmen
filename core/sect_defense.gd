@@ -290,6 +290,22 @@ func _spawn(is_boss: bool) -> void:
 			vfx.shock(land, 1.3, 1.1)
 		AudioKit.sfx("breakthrough")
 		_toast("妖王 · 赤焰狼")
+		frame_boss(land)
+
+
+## v60：妖王出场时把镜头拉到妖王落点与山门之间，两者都在画面里（妖王偏上方，留出血条）
+func frame_boss(land: Vector3) -> Dictionary:
+	var cam := _cam()
+	if cam == null or not (cam is Orbit):
+		return {}
+	var tg := target()
+	var mid := land.lerp(tg, 0.4) + Vector3(0, 1.2, 0)
+	var span := Vector2(land.x - tg.x, land.z - tg.z).length()
+	var d := clampf(span * 1.35 + 8.0, 16.0, 40.0)
+	var yaw := rad_to_deg(atan2(tg.x - land.x, tg.z - land.z))
+	(cam as Orbit).set_goal(mid, d, yaw)
+	(cam as Orbit).follow = Callable()
+	return {"mid": mid, "d": d, "yaw": yaw}
 
 
 func _play(ap: AnimationPlayer, clip: String) -> void:
@@ -644,20 +660,29 @@ func tap(pos: Vector2) -> bool:
 			hurt(e, (16.0 + 7.0 * _lvl()) * (1.3 if dd < 0.5 else 1.0), Color(1.0, 0.95, 0.75))
 			hit += 1
 	if g != Vector3.INF:
-		if vfx != null:
-			vfx.ring(g + Vector3(0, 0.05, 0), 2.4, Color(1.0, 0.94, 0.75), 0.5)
-			vfx.burst(g + Vector3(0, 0.3, 0), Color(1.0, 0.94, 0.75), 24 if hit > 0 else 10, 2.6, 0.14, 0.5)
+		# v60：飞剑剑尖朝下从天而降（原来剑尖朝上），带一道剑光拖尾，插进地里停一下再散去；落地那一刻才炸开光环
 		var sw := MeshInstance3D.new()
+		sw.name = "DropSword"
 		sw.mesh = DiscipleAnim.sword_mesh()
-		var m := StandardMaterial3D.new()
-		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		m.albedo_color = Color(1.0, 0.88, 0.54)
-		sw.material_override = m
 		add_child(sw)
-		sw.global_position = g + Vector3(0, 6, 0)
-		sw.rotation = Vector3(-PI / 2, 0, 0)
-		sw.scale = Vector3.ONE * 2.0
-		drops.append({"node": sw, "y": g.y, "t": 0.0})
+		sw.global_position = g + Vector3(0, DROP_H, 0)
+		sw.rotation = Vector3(PI / 2, rng.randf() * TAU, 0)
+		sw.scale = Vector3.ONE * DROP_SC
+		var trail := MeshInstance3D.new()
+		trail.name = "Trail"
+		var qm := QuadMesh.new()
+		qm.size = Vector2(0.09, 1.0)
+		trail.mesh = qm
+		var tm := StandardMaterial3D.new()
+		tm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		tm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		tm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		tm.billboard_mode = BaseMaterial3D.BILLBOARD_FIXED_Y
+		tm.albedo_color = Color(1.0, 0.9, 0.6, 0.85)
+		tm.cull_mode = BaseMaterial3D.CULL_DISABLED
+		trail.material_override = tm
+		add_child(trail)
+		drops.append({"node": sw, "trail": trail, "y": g.y, "t": 0.0, "v": 18.0, "stuck": -1.0, "hit": hit})
 	AudioKit.sfx("upgrade" if hit > 0 else "click")
 	if AppSettings.get_b("vibrate") and OS.has_feature("mobile"):
 		Input.vibrate_handheld(18 if hit > 0 else 6)
@@ -715,14 +740,55 @@ func _apply_shake(delta: float) -> void:
 		cam.v_offset = 0.0
 
 
+const DROP_H := 7.0
+const DROP_SC := 2.0
+const DROP_TIP := 0.67       # 剑尖到剑心（模型单位）
+const DROP_STUCK := 0.45
+
+
+## 一把落剑走一帧；返回 false 表示结束并已释放
+func tick_drop(s: Dictionary, dt: float) -> bool:
+	s["t"] = float(s["t"]) + dt
+	var n: Node3D = s["node"]
+	var tr: MeshInstance3D = s.get("trail")
+	if not is_instance_valid(n):
+		return false
+	var floor_y := float(s["y"]) + DROP_TIP * DROP_SC * 0.45
+	if float(s["stuck"]) < 0.0:
+		s["v"] = float(s["v"]) + 90.0 * dt
+		n.global_position.y = maxf(floor_y, n.global_position.y - float(s["v"]) * dt)
+		if tr != null and is_instance_valid(tr):
+			var top := minf(float(s["y"]) + DROP_H + 2.0, n.global_position.y + 0.6 + float(s["v"]) * 0.08)
+			var bot := n.global_position.y + DROP_TIP * DROP_SC * 0.4
+			tr.global_position = Vector3(n.global_position.x, (top + bot) * 0.5, n.global_position.z)
+			tr.scale = Vector3(1, maxf(0.01, top - bot), 1)
+		if n.global_position.y <= floor_y + 0.001 or float(s["t"]) > 1.0:
+			s["stuck"] = 0.0
+			var g := Vector3(n.global_position.x, float(s["y"]), n.global_position.z)
+			if vfx != null:
+				var col := Color(1.0, 0.94, 0.75)
+				vfx.ring(g + Vector3(0, 0.05, 0), 2.4, col, 0.5)
+				vfx.burst(g + Vector3(0, 0.3, 0), col, 24 if int(s.get("hit", 0)) > 0 else 10, 2.6, 0.14, 0.5)
+			if tr != null and is_instance_valid(tr):
+				tr.queue_free()
+				s.erase("trail")
+	else:
+		s["stuck"] = float(s["stuck"]) + dt
+		var k := float(s["stuck"]) / DROP_STUCK
+		# 插地后微颤，最后缩回化光
+		n.rotation.z = sin(float(s["stuck"]) * 60.0) * 0.06 * (1.0 - k)
+		if k > 0.6:
+			n.scale = Vector3.ONE * DROP_SC * maxf(0.01, 1.0 - (k - 0.6) / 0.4)
+		if k >= 1.0:
+			n.queue_free()
+			return false
+	return true
+
+
 func step(dt: float) -> void:
 	for i in range(drops.size() - 1, -1, -1):
 		var s: Dictionary = drops[i]
-		s["t"] = float(s["t"]) + dt
-		var n: Node3D = s["node"]
-		n.global_position.y -= dt * 40.0
-		if n.global_position.y <= float(s["y"]) + 0.3 or float(s["t"]) > 0.5:
-			n.queue_free()
+		if not tick_drop(s, dt):
 			drops.remove_at(i)
 	if not active:
 		return

@@ -198,6 +198,18 @@ func bake_thumbs() -> void:
 			continue
 		holder.add_child(mi)
 		var bb: AABB = mi.transform * mi.mesh.get_aabb()
+		if kind == "beast":
+			# v60：灵兽园缩略图带上麒麟
+			var pets := SectPets.new()
+			holder.add_child(pets)
+			var q := pets.make_qilin()
+			pets.add_child(q)
+			q.scale = Vector3.ONE * pets.fit_scale(q)
+			q.position = Vector3(0, 0.092, 0)
+			q.rotation.y = 0.6
+			var qap := pets._ap(q)
+			if qap != null:
+				qap.play("AnimalArmature|Idle")
 		var ctr := bb.get_center()
 		var rad := bb.size.length() * 0.5
 		var dir := Vector3(0.62, 0.52, 0.86).normalized()
