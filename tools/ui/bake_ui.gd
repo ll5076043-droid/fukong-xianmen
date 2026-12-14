@@ -199,7 +199,7 @@ func bake_thumbs() -> void:
 		holder.add_child(mi)
 		var bb: AABB = mi.transform * mi.mesh.get_aabb()
 		if kind == "beast":
-			# v60：灵兽园缩略图带上麒麟
+			# v60：灵兽园缩略图带上瑞兽
 			var pets := SectPets.new()
 			holder.add_child(pets)
 			var q := pets.make_qilin()

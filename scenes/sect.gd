@@ -26,7 +26,7 @@ var vfx: SectVfx
 var post: PostFx
 var raid: BeastRaid
 var defense: SectDefense  # R4 守山实战
-var pets: SectPets  # v60 灵兽园麒麟
+var pets: SectPets  # v60 灵兽园瑞兽
 var props: SectProps
 var _rims: Array = []
 var _cens: Array = []
@@ -240,7 +240,7 @@ func _sync_buildings(all:bool) -> void:
 	_live.set_meta("building_count",runtime.state["buildings"].size())
 	_sync_pets()
 	_build_path_mask()
-## v60：每座灵兽园一只麒麟，站在园子草坪上（石台顶 0.09，随等级缩放）
+## v60：每座灵兽园一只瑞兽，站在园子草坪上（石台顶 0.09，随等级缩放）
 func _sync_pets() -> void:
 	if pets==null:return
 	var homes:={}

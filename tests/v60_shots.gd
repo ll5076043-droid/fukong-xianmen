@@ -1,5 +1,5 @@
 extends SceneTree
-## v60 截图（竖屏）：灵兽园麒麟近景/中景、等级三档、守山妖王出场镜头。输出 ~/mcp_out/v60/<OUT>/
+## v60 截图（竖屏）：灵兽园瑞兽近景/中景、等级三档、守山妖王出场镜头。输出 ~/mcp_out/v60/<OUT>/
 func _init() -> void:
 	run.call_deferred()
 

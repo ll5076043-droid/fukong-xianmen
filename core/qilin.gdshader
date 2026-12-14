@@ -1,5 +1,5 @@
 shader_type spatial;
-// v60 灵兽园麒麟（Quaternius 鹿 Stag，CC0，自改材质）：
+// v60 灵兽园瑞兽（Quaternius 鹿 Stag，CC0，自改材质）：
 // 身上青玉鳞片（物体空间六边形鳞，每片边缘描金、中心微亮）、腹部金白渐变、
 // 金角自发光、眼睛发光、蹄子暗金、边缘光；鳞片上有缓慢流过的灵光。
 uniform int part = 0; // 0 主体 1 腹部 2 角与蹄 3 鼻 4 眼

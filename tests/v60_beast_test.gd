@@ -1,5 +1,5 @@
 extends SceneTree
-## v60：灵兽园新模型、麒麟（骨骼动画、材质、尺寸、踱步）、妖王出场镜头
+## v60：灵兽园新模型、瑞兽（骨骼动画、材质、尺寸、漫步）、妖王出场镜头
 var fails := 0
 
 
@@ -26,7 +26,7 @@ func run() -> void:
 	ok(m2.get_faces().size() > m0.get_faces().size(), "tier 2 garden has more detail")
 	var bb := m0.get_aabb()
 	ok(bb.size.x > 1.6 and bb.size.x < 2.1 and bb.size.z < 2.1, "garden fits one tile " + str(bb.size))
-	# 麒麟资源
+	# 瑞兽资源
 	ok(ResourceLoader.exists(SectPets.QILIN), "qilin glb present")
 	var cred := FileAccess.get_file_as_string("res://models/CREDITS.txt")
 	ok(cred.contains("qilin.glb") and cred.contains("Stag"), "qilin credited")
@@ -72,7 +72,7 @@ func run() -> void:
 	ok(ln > 0.8 and ln < 1.4, "qilin size about 1 m: " + str(ln))
 	var home: Vector3 = p["home"]
 	ok(absf(n.global_position.y - home.y) < 0.01, "stands on garden floor")
-	# 踱步：强制进入走路，几秒后应离开原地且不出园
+	# 漫步：强制进入走路，几秒后应离开原地且不出园
 	p["state"] = "idle"
 	p["t"] = 0.0
 	for i in 60:
@@ -84,7 +84,7 @@ func run() -> void:
 		var dd := Vector2(n.global_position.x - home.x, n.global_position.z - home.z).length()
 		maxd = maxf(maxd, dd)
 	ok(maxd > 0.05 and maxd < 0.55, "wanders inside garden " + str(maxd))
-	# 拆掉园子麒麟也走
+	# 拆掉园子瑞兽也走
 	pets.sync({})
 	ok(pets.pets.is_empty(), "qilin removed with garden")
 	sect.call("_sync_buildings", true)

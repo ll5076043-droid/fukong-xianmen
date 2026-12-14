@@ -1,10 +1,10 @@
 class_name SectPets
 extends Node3D
-## v60 灵兽园里的麒麟：每座灵兽园一只（Quaternius 鹿改麒麟材质，CC0），
-## 在园里踱步、低头吃草、抬头张望；夜里鳞片灵光更亮。只用自己的随机数，不动游戏随机数。
+## v60 灵兽园里的瑞兽：每座灵兽园一只（Quaternius 鹿改瑞兽材质，CC0），
+## 在园里漫步、低头吃草、抬头张望；夜里鳞片灵光更亮。只用自己的随机数，不动游戏随机数。
 
 const QILIN := "res://models/beasts/qilin.glb"
-const BODY_LEN := 1.05        # 麒麟身长（米），园子内宽约 1.7 米
+const BODY_LEN := 1.05        # 瑞兽身长（米），园子内宽约 1.7 米
 const WALK_SPEED := 0.38
 const IDLE_CLIPS := ["Idle", "Idle_2", "Eating", "Idle_Headlow"]
 
