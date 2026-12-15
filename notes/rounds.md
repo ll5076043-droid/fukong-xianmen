@@ -26,3 +26,8 @@ Known open: robe self-shadow speckles, beast.gdshader untested on device, owner 
 ## v61 vc61 8.22.0 (2026-12-15, commit c7a06a8, tag v61-8.22.0)
 - 宗门长老（对照旧版 v6.9.4）：core/sect_elders.gd。大殿/传功殿/执法堂各一位，disciple_m 换长老袍色 + 银发 + 程序长须（BoneAttachment 头骨），Idle_FoldArms_Loop；弟子突破最近长老 Spell_Simple_Shoot→Idle_Loop 3 秒，境界≥4 全体。门前被挡换侧面/背面站。
 - tests/v61_elders_test.gd (V61_ELDERS_ALL_PASS)，tests/v61_shots.gd。RUN_ALL_TESTS_PASS。APK 116,155,300 B。release id 482748403。apk-godot 733d1e7。
+
+## v62 vc62 8.23.0 (2026-12-15, tag v62-8.23.0)
+- 大地图八方首领：core/map_leaders.gd 替换 leader_*.glb 纯色低模雕像。骨架人物 30 m 巨像，TINTS[f+1] 道袍，Spell_Simple_Idle_Loop，面朝中央；站在势力第一块领地（REGION_AT 反查），覆灭/无地撤下。女：玄女宫、青丘；须：天剑、大周、散修（SectElders.add_beard）。
+- tests/v62_leaders_test.gd (V62_LEADERS_ALL_PASS)，tests/v62_shots.gd。全套跑过一次仅 v27 字体失败（骼），改词后重跑相关测试通过。APK 116,159,547 B。
+- 注意：map.gd NAMES 表与 defs FAC 顺序不一致（旧问题，未改）。
