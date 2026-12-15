@@ -115,23 +115,34 @@ func make_elder(idx: int) -> Node3D:
 			(mi as MeshInstance3D).material_override = hair_material()
 	var sks := ch.find_children("*", "Skeleton3D", true, false)
 	if not sks.is_empty():
-		var sk := sks[0] as Skeleton3D
-		var hb := _head_bone(sk)
-		if hb >= 0:
-			var att := BoneAttachment3D.new()
-			att.name = "BeardAtt"
-			sk.add_child(att)
-			att.bone_idx = hb
-			var beard := MeshInstance3D.new()
-			beard.name = "Beard"
-			beard.mesh = beard_mesh()
-			beard.material_override = beard_material()
-			# 头骨静止姿势下：下巴在头骨原点前下方
-			var rest := sk.get_bone_global_rest(hb)
-			var want := Transform3D(Basis(), rest.origin + Vector3(0, 0.012, 0.098))
-			beard.transform = rest.affine_inverse() * want
-			att.add_child(beard)
+		add_beard(sks[0] as Skeleton3D, beard_material())
 	return ch
+
+
+## 给人物骨架挂长须（挂在头骨上，跟着动画走）。mat 为空用银须；给了 col 就把材质染成这个颜色
+func add_beard(sk: Skeleton3D, mat: StandardMaterial3D = null, col := Color(-1, 0, 0)) -> MeshInstance3D:
+	var hb := _head_bone(sk)
+	if hb < 0:
+		return null
+	if mat == null:
+		mat = beard_material()
+	if col.r >= 0.0:
+		mat.albedo_color = col
+		mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var att := BoneAttachment3D.new()
+	att.name = "BeardAtt"
+	sk.add_child(att)
+	att.bone_idx = hb
+	var beard := MeshInstance3D.new()
+	beard.name = "Beard"
+	beard.mesh = beard_mesh()
+	beard.material_override = mat
+	# 头骨静止姿势下：下巴在头骨原点前下方
+	var rest := sk.get_bone_global_rest(hb)
+	var want := Transform3D(Basis(), rest.origin + Vector3(0, 0.012, 0.098))
+	beard.transform = rest.affine_inverse() * want
+	att.add_child(beard)
+	return beard
 
 
 func play(e: Dictionary, clip: String) -> void:
