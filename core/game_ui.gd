@@ -441,7 +441,7 @@ func unified_lines() -> Array:
 	var dead := 0
 	for f in w.W["fac"]:
 		if not bool(f["alive"]): dead += 1
-	var lines: Array = []
+	var lines: Array = ["一统九州", ""]
 	lines.append("第 %d 日，九州尽归浮空仙门。" % int(s["unified"]["d"]))
 	lines.append("自此山门之下，再无烽烟。")
 	lines.append("")
