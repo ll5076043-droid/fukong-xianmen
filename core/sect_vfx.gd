@@ -204,6 +204,10 @@ func observe() -> void:
 		var seed = d["seed"]
 		if pd.has(seed) and int(d["realm"]) > int(pd[seed]) and not d.get("away", false):
 			var p: Vector3 = sect.disciple_pos(d) if sect != null and sect.has_method("disciple_pos") else Vector3.ZERO
+			# v61：最近的长老施法护法
+			var el: Object = sect.get("elders") if sect != null else null
+			if el != null:
+				(el as SectElders).on_break(p, int(d["realm"]))
 			if int(d["realm"]) >= 3:
 				fx_tribulation(p)
 			else:

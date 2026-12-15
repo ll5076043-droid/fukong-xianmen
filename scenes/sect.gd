@@ -27,6 +27,7 @@ var post: PostFx
 var raid: BeastRaid
 var defense: SectDefense  # R4 守山实战
 var pets: SectPets  # v60 灵兽园瑞兽
+var elders: SectElders  # v61 三位长老
 var props: SectProps
 var _rims: Array = []
 var _cens: Array = []
@@ -70,6 +71,11 @@ func _ready() -> void:
 	pets.name="Pets"
 	pets.sect=self
 	add_child(pets)
+	elders=SectElders.new()
+	elders.name="Elders"
+	elders.sect=self
+	elders.vfx=vfx
+	add_child(elders)
 	props=SectProps.new()
 	props.name="Props"
 	props.runtime=runtime
@@ -239,6 +245,7 @@ func _sync_buildings(all:bool) -> void:
 			_points.erase(id)
 	_live.set_meta("building_count",runtime.state["buildings"].size())
 	_sync_pets()
+	if elders!=null:elders.sync()
 	_build_path_mask()
 ## v60：每座灵兽园一只瑞兽，站在园子草坪上（石台顶 0.09，随等级缩放）
 func _sync_pets() -> void:
