@@ -10,14 +10,14 @@ func supports(name: String) -> bool:
 	return name in EXTRA or super.supports(name)
 func ensure() -> Dictionary:
 	var d := day()
-	var n := {"v": 1, "br": {}, "vas": {}, "protect": true, "hard": false, "tour": {"next": d + 24, "n": 0, "rank": [], "champ": 0, "open": false, "last": ""}, "visit": {"next": d + 9, "n": 0, "log": {}}, "sc": {"id": "", "stage": 0, "next": d + 40, "done": [], "flags": {}}, "exp": null, "expBest": 0, "expN": 0, "prof": {}, "ach": {}, "seen": {}, "lastDay": d}
+	var n := {"v": 1, "br": {}, "vas": {}, "protect": true, "hard": false, "tour": {"next": d + 24, "n": 0, "rank": [], "champ": 0, "open": false, "last": ""}, "visit": {"next": d + 9, "n": 0, "log": {}}, "sc": {"id": "", "stage": 0, "next": d + 40, "done": [], "flags": {}}, "exp": null, "expBest": 0, "expN": 0, "prof": {}, "ach": {}, "seen": {}, "scd": {}, "lastDay": d}
 	if not W.get("x") is Dictionary:
 		W["x"] = n
 		return W["x"]
 	var x: Dictionary = W["x"]
 	for k in n:
 		if not x.has(k) or (x[k] == null and k != "exp"): x[k] = n[k]
-	for k in ["br", "vas", "prof", "ach", "seen"]:
+	for k in ["br", "vas", "prof", "ach", "seen", "scd"]:
 		if not x[k] is Dictionary: x[k] = {}
 	for k in ["tour", "visit", "sc"]:
 		if not x[k] is Dictionary: x[k] = n[k]
@@ -97,17 +97,45 @@ func hostile_faction() -> int:
 			value = f["rel"]["P"]
 			best = i
 	return best
+## v64 一统九州：宗门阶位决定能治理几州；攻都城更难；同一州攻城有间隔
+const GOV_CAP := [0, 1, 3, 5, 7, 9]
+const SIEGE_GAP := 0.5
+const SCORE_TAKE := 6.0
+const SCORE_CAPITAL := 10.0
+func owned_count() -> int:
+	var n := 0
+	for r in W["regions"]:
+		if is_player(r["own"]): n += 1
+	return n
+func gov_cap() -> int:
+	return int(GOV_CAP[clampi(int(S["level"]), 0, GOV_CAP.size() - 1)])
+## 该州是不是某个势力的都城（返回势力 id，不是返回 -1）
+func capital_of(r: int) -> int:
+	for f in defs["FAC"]:
+		if int(f["home"]) == r: return int(f["id"])
+	return -1
+func siege_ready(r: int) -> bool:
+	return W["d"] >= float(ensure()["scd"].get(js(r), -INF))
+func siege_wait(r: int) -> float:
+	return maxf(0.0, float(ensure()["scd"].get(js(r), -INF)) - W["d"])
+## 占领不了的原因（空字符串 = 可以）
+func occupy_block(r: int) -> String:
+	var reg: Dictionary = W["regions"][r]
+	if defs["REG"][r].get("home", false) or is_player(reg["own"]): return "已是我方领地"
+	if owned_count() >= gov_cap(): return "宗门 %d 阶最多治理 %d 州，升阶后可再扩" % [int(S["level"]), gov_cap()]
+	if same(reg["own"], -1): return ""
+	var w := war_of("P", reg["own"])
+	if w.is_empty(): return "需先向" + fname(reg["own"]) + "宣战"
+	var need := SCORE_CAPITAL if capital_of(r) == int(reg["own"]) else SCORE_TAKE
+	if pscore(w) < need: return "战局需达到 %d（当前 %.0f）" % [int(need), pscore(w)]
+	return ""
 func allowed(name: String, p: Dictionary) -> bool:
 	match name:
 		"region.occupy":
-			var r: Dictionary = W["regions"][int(p["r"])]
-			if defs["REG"][int(p["r"])].get("home", false) or is_player(r["own"]): return false
-			if same(r["own"], -1): return true
-			var w := war_of("P", r["own"])
-			return not w.is_empty() and pscore(w) >= 6
+			return occupy_block(int(p["r"])) == ""
 		"war.siege":
 			var r: Dictionary = W["regions"][int(p["r"])]
-			return not is_player(r["own"]) and not same(r["own"], -1) and not war_of("P", r["own"]).is_empty() and not defs["REG"][int(p["r"])].get("home", false)
+			return not is_player(r["own"]) and not same(r["own"], -1) and not war_of("P", r["own"]).is_empty() and not defs["REG"][int(p["r"])].get("home", false) and siege_ready(int(p["r"]))
 		"branch.build": return is_player(W["regions"][int(p["r"])]["own"]) and not defs["REG"][int(p["r"])].get("home", false) and not ensure()["br"].has(js(p["r"])) and S["res"]["stone"] >= 800
 		"branch.upgrade":
 			var b: Dictionary = ensure()["br"].get(js(p["r"]), {})
@@ -144,7 +172,8 @@ func execute(name: String, p: Dictionary) -> String:
 			var r: Dictionary = W["regions"][int(p["r"])]
 			var f: Variant = r["own"]
 			var w := war_of("P", f)
-			var c := chance(player_power(), W["fac"][int(f)]["pow"] * 0.45)
+			var c := chance(player_power(), W["fac"][int(f)]["pow"] * (0.8 if capital_of(int(p["r"])) == int(f) else 0.45))
+			ensure()["scd"][js(p["r"])] = W["d"] + SIEGE_GAP
 			var win := model.rnd() < c
 			w["score"] += (1 if is_player(w["a"]) else -1) * (3 if win else -2)
 			r["war"] = 1

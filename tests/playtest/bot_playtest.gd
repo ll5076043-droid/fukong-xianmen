@@ -46,6 +46,8 @@ func run() -> void:
 	var idle := 0
 	var evs := 0
 	var upg := 0
+	var sieges := 0
+	var unified_logged := false
 	var max_realm_t := {}
 	for sec in total:
 		rt.sim.step()
@@ -78,6 +80,32 @@ func run() -> void:
 					acted = true; upg += 1
 			if int(rt.state["level"]) >= 5 and not bool(rt.state.get("ascended", false)) and bool(cmds.run("ascend", {}).get("ok", false)):
 				L("t=%5dm 举宗飞升" % [sec/60])
+			if OS.get_environment("WAR") == "1" and int(rt.state["level"]) >= 2:
+				var w := rt.world
+				for r in 9:
+					if w.allowed("region.occupy", {"r": r}):
+						w.act("region.occupy", {"r": r}, "player"); acted = true
+						L("t=%5dm 占领 %s，现有 %d 州" % [sec/60, w.defs["REG"][r]["name"], w.owned_count()])
+				var at_war := false
+				for r in 9:
+					var own: Variant = w.W["regions"][r]["own"]
+					if WorldCore.is_player(own) or str(own) == "-1": continue
+					if not w.war_of("P", own).is_empty():
+						at_war = true
+						if w.allowed("war.siege", {"r": r}) and float(rt.state["res"]["stone"]) >= 80.0:
+							w.siege(r); sieges += 1; acted = true
+				if not at_war and w.owned_count() < w.gov_cap():
+					var best := -1
+					var bp := INF
+					for f in w.W["fac"].size():
+						if not bool(w.W["fac"][f]["alive"]) or w.regions_of(f).is_empty(): continue
+						if float(w.W["fac"][f]["pow"]) < bp and w.allowed("faction.declare_war", {"a": "P", "b": f}): bp = float(w.W["fac"][f]["pow"]); best = f
+					if best >= 0:
+						cmds.run("diplomacy", {"kind": "war", "f": best})
+						L("t=%5dm 向 %s 宣战（实力 %d，我方战力 %d）" % [sec/60, w.fname(best), int(bp), w.player_power()])
+				if rt.state.has("unified") and not unified_logged:
+					unified_logged = true
+					L("t=%5dm 一统九州！" % [sec/60])
 			for ev in rt.world.W["evq"].duplicate():
 				var r: Dictionary = rt.world.resolve_event(int(ev["uid"]), 0)
 				if bool(r.get("ok", false)): evs += 1
@@ -97,6 +125,7 @@ func run() -> void:
 	L("SUMMARY idle_checks=%d/%d events_resolved=%d upgrades=%d" % [idle, total/2, evs, upg])
 	L("SUMMARY capped_secs=%s" % str(capped))
 	L("SUMMARY realm_first(min)=%s" % str(max_realm_t.keys().map(func(k): return "%d:%d" % [k, int(max_realm_t[k])/60])))
+	L("SUMMARY unify owned=%d sieges=%d unified=%s ach=%s" % [rt.world.owned_count(), sieges, str(rt.state.get("unified", "no")), str(rt.state["ach"].keys())])
 	L("SUMMARY world: wars=%d missions=%d day=%d" % [rt.world.W["wars"].size(), rt.world.W["missions"].size(), int(rt.state["day"])])
 	var f := FileAccess.open("/tmp/bot_play.txt", FileAccess.WRITE); f.store_string("\n".join(log_lines)); f.close()
 	print("BOT_DONE")

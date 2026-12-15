@@ -12,7 +12,7 @@ const TAB_OF := {
 	"hall": "sect", "dorm": "sect", "merit": "sect", "law": "sect", "lingguan": "sect", "shanmen": "sect", "bell": "sect", "ancestor": "sect", "tele": "sect", "shield": "sect", "pillar": "sect", "gate": "sect",
 	"tree": "view", "lamp": "view", "corridor": "view"}
 ## 目标卡：按这个顺序取第一项尚未达成的成就（复用 15 项成就，不新增奖励）
-const GOAL_ORDER := ["b10", "d8", "isl3", "orb10", "r2", "exp3", "bg1", "ax1", "df1", "zc1", "alc5", "shield", "df10", "r5", "asc"]
+const GOAL_ORDER := ["b10", "d8", "isl3", "orb10", "r2", "exp3", "u3", "bg1", "ax1", "df1", "zc1", "alc5", "shield", "u6", "df10", "r5", "asc", "u9"]
 const SHICHEN := "子丑寅卯辰巳午未申酉戌亥"
 const WX := {"clear": "晴", "mist": "雾", "rain": "雨", "snow": "雪", "storm": "雷暴"}
 const SIDE := [["scene_switch", "州", "九州"], ["disciples", "弟", "弟子"], ["build", "营", "营造"], ["events", "事", "事件"], ["records", "鉴", "图鉴"], ["settings", "设", "设置"], ["menu", "单", "菜单"]]
@@ -245,7 +245,7 @@ func _build_goal() -> void:
 	goal.add_theme_stylebox_override("hover", UiTheme.frame("card", 12, 10, 6, C_PANEL, UiTheme.GOLD))
 	goal.add_theme_stylebox_override("pressed", UiTheme.frame("card", 12, 10, 6, C_PANEL, UiTheme.GOLD))
 	UiTheme.press_pop(goal)
-	goal.pressed.connect(func(): AudioKit.sfx("click"); ui.open_page("records"))
+	goal.pressed.connect(func(): AudioKit.sfx("click"); ui.open_page(_goal_page()))
 	add_child(goal)
 	var v := VBoxContainer.new()
 	v.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 8)
@@ -273,6 +273,12 @@ func _build_goal() -> void:
 	goal_bar.add_theme_stylebox_override("fill", fill)
 	goal_bar.add_theme_stylebox_override("background", bg)
 	v.add_child(goal_bar)
+
+
+## v64：一统九州的目标点开九州页，其余点开图鉴
+func _goal_page() -> String:
+	var g := current_goal()
+	return "world" if not g.is_empty() and str(g[0]).begins_with("u") else "records"
 
 
 ## 当前目标：[id, 名称, 说明, 当前值, 目标值]；全部达成返回空数组
@@ -317,6 +323,9 @@ func _progress(id: String, S: Dictionary, rt: GameRuntime) -> Vector2:
 					lv = maxi(lv, int(b["lvl"]))
 			return Vector2(lv, 5)
 		"shield": return Vector2(1 if S["buildings"].any(func(b): return b["type"] == "shield") else 0, 1)
+		"u3": return Vector2(mini(rt.sim.owned_regions(), 3), 3)
+		"u6": return Vector2(mini(rt.sim.owned_regions(), 6), 6)
+		"u9": return Vector2(mini(rt.sim.owned_regions(), 9), 9)
 	return Vector2(0, 1)
 
 

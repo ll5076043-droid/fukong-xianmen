@@ -426,6 +426,50 @@ func _process_body(delta: float) -> void:
 		if page == "market": update_quote()
 		if page == "overview" and is_instance_valid(overview): overview.text = overview_text()
 		if page == "overview": _refresh_stats()
+		var un: Variant = runtime.state.get("unified")
+		if un is Dictionary and not bool(un.get("shown", false)):
+			un["shown"] = true
+			show_unified()
+## v64 一统九州结局
+func unified_lines() -> Array:
+	var s := runtime.state
+	var w := runtime.world
+	var best := 0
+	for d in s["disciples"]:
+		best = maxi(best, int(d["realm"]))
+	var vas: int = w.ensure()["vas"].size()
+	var dead := 0
+	for f in w.W["fac"]:
+		if not bool(f["alive"]): dead += 1
+	var lines: Array = []
+	lines.append("第 %d 日，九州尽归浮空仙门。" % int(s["unified"]["d"]))
+	lines.append("自此山门之下，再无烽烟。")
+	lines.append("")
+	lines.append("宗门 %d 阶 · 声望 %d" % [int(s["level"]), int(s["rep"])])
+	lines.append("门人 %d 名 · 最高境界 %s" % [s["disciples"].size(), Codex.REALM_NAMES[clampi(best, 0, 5)]])
+	lines.append("建筑 %d 座 · 浮岛 %d 座" % [s["buildings"].size(), s["owned"].filter(func(x): return x).size()])
+	lines.append("覆灭势力 %d · 附庸 %d" % [dead, vas])
+	lines.append("")
+	lines.append("天下已定，你可以继续经营宗门。")
+	return lines
+func show_unified() -> void:
+	AudioKit.sfx("breakthrough")
+	var dlg := AcceptDialog.new()
+	dlg.name = "UnifiedDialog"
+	dlg.title = "一统九州"
+	dlg.ok_button_text = "继续经营"
+	var body := Label.new()
+	body.text = "\n".join(unified_lines())
+	body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	body.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	body.custom_minimum_size = Vector2(300, 120)
+	dlg.add_child(body)
+	dlg.theme = root.theme
+	root.add_child(dlg)
+	_popup(dlg, Vector2i(560, 460))
+	dlg.canceled.connect(dlg.queue_free)
+	dlg.confirmed.connect(dlg.queue_free)
+	runtime.world.chron("天下归一：浮空仙门一统九州。", "war")
 func _unhandled_key_input(event: InputEvent) -> void:
 	if event.is_action_pressed("ui_cancel"):
 		if sheet.visible: close()
@@ -899,21 +943,49 @@ func world_stats() -> Array:
 		["mission", "外出弟子", str(w.W["missions"].size())],
 		["siege", "战力", str(w.player_power())],
 	]
+## v64 一统九州：进度、治理上限、怎么推进
+func unify_card() -> void:
+	var w := runtime.world
+	var own: int = w.owned_count()
+	var cap: int = w.gov_cap()
+	var c := card(content, UiTheme.GOLD, "UnifyCard")
+	var h := card_head(c, "一统九州", 23, "territory")
+	h.get_child(0).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	chip(h, "%d / 9 州" % own, UiTheme.GOLD if own >= 9 else UiTheme.JADE)
+	var bar := ProgressBar.new()
+	bar.name = "UnifyBar"
+	bar.max_value = 9
+	bar.value = own
+	bar.show_percentage = false
+	bar.custom_minimum_size = Vector2(0, 12)
+	c.add_child(bar)
+	if runtime.state.has("unified"):
+		lab(c, "第 %d 日，九州尽归浮空仙门。天下已定，宗门可继续经营。" % int(runtime.state["unified"]["d"]), 18)
+	else:
+		lab(c, "宗门 %d 阶可治理 %d 州%s" % [int(runtime.state["level"]), cap, "，已到上限，先升宗门阶位" if own >= cap else ""], 18)
+		lab(c, "无主之地可直接占领；他派之地先宣战、攻城把战局打到 6（都城 10），再占领。", 17, UiTheme.DIM)
 func world_page() -> void:
 	var w:=runtime.world
 	heading("九州 · 领地与外交")
+	unify_card()
 	stat_strip(world_stats(), "WorldStats")
 	var info:=w.region_info(selected_region)
 	begin_card(str(info["name"]) + " · " + str(info["ownName"]), UiTheme.ACCENT_WORLD, "RegionCard", [["战火中", UiTheme.ACCENT_EVENT] if info["war"] else ["安宁", UiTheme.JADE]], "territory")
 	region_picker()
 	lab(content, "繁荣 %d · 战局 %.1f" % [info["pros"], info["score"]], 18, UiTheme.DIM)
 	begin_grid(2)
-	world_action("占领无主之地","region.occupy",{"r":selected_region},info["canOccupy"])
-	action("发动攻城 · 80 灵石","siege",{"r":selected_region},info["canSiege"])
+	world_action("占领此州","region.occupy",{"r":selected_region},info["canOccupy"])
+	var wait: float = w.siege_wait(selected_region)
+	action("发动攻城 · 80 灵石" + (" · %d 秒后" % int(ceil(wait * 90.0)) if wait > 0.0 else ""),"siege",{"r":selected_region},info["canSiege"])
 	world_action("建立分舵 · 800 灵石","branch.build",{"r":selected_region},info["canBuild"])
 	if info["branch"]!=null:
 		world_action("升级分舵 · %d 灵石" % info["upCost"],"branch.upgrade",{"r":selected_region},info["upCost"]>0)
 	end_card()
+	var why: String = w.occupy_block(selected_region)
+	if why != "" and why != "已是我方领地":
+		lab(content, "占领条件：" + why, 17, UiTheme.DIM)
+	if w.capital_of(selected_region) >= 0 and not WorldCore.is_player(w.W["regions"][selected_region]["own"]):
+		lab(content, "此州是%s都城：守军更强，战局需达到 %d 才能占领" % [w.fname(w.capital_of(selected_region)), int(WorldExtended.SCORE_CAPITAL)], 17, UiTheme.DIM)
 	if info["branch"]!=null:
 		lab(content, "分舵 %d 级 · 累计收益 %d" % [info["branch"]["lvl"],info["branch"].get("earn",0)], 18)
 	var x:=w.ensure()
@@ -1390,10 +1462,11 @@ func _bad_color() -> Color:
 	return Color("ffb26b") if AppSettings.get_b("colorblind") else Color("edba8c")
 
 
-const WHATS_NEW := """· 点弟子看详情：点中场景里的弟子，镜头跟随并弹出弟子卡
-· 弟子卡：半身像、身份境界、修为进度、正在做什么、悟性根骨、性情志向
-· 卡上可直接晋升，或一键打开门人录；点停止收起
-· 上一版：大地图八方首领换成骨架动画人物巨像"""
+const WHATS_NEW := """· 新的长线目标：一统九州。占满九州弹出结局，之后可继续经营
+· 宗门阶位决定能治理几州：1 阶 1 州、2 阶 3 州、3 阶 5 州、4 阶 7 州、5 阶 9 州
+· 他派都城更难打，战局要到 10 才能占领；同一州攻城有间隔
+· 目标栏加入三州归一、六州归心、一统九州；九州页顶部显示进度
+· 上一版：点弟子看详情，弹出弟子卡"""
 
 
 func settings_page() -> void:

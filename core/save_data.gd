@@ -110,6 +110,10 @@ static func apply(d: Dictionary) -> Dictionary:
 	S["owned"] = d["owned"]
 	S["nextId"] = _int(d.get("nextId"), 1) if _int(d.get("nextId")) else 1
 	S["ascended"] = bool(d.get("ascended", false))
+	if d.get("unified") is Dictionary:
+		S["unified"] = {"d": _int(d["unified"].get("d")), "shown": bool(d["unified"].get("shown", true))}
+	else:
+		S.erase("unified")
 	S["evT"] = _num(d.get("evT"), 75) if _num(d.get("evT")) else 75.0
 	S["recipe"] = _int(d.get("recipe"))
 	var st: Dictionary = d.get("stats") if typeof(d.get("stats")) == TYPE_DICTIONARY else {"built": 0, "break": 0, "fail": 0}
@@ -165,6 +169,8 @@ static func serialize(S: Dictionary, app_ver: String, world: Variant = null) -> 
 	for k in ["res", "rep", "level", "day", "t", "owned", "nextId", "ascended", "evT", "stats", "wx", "wxT", "exp", "ach", "edict", "sc"]:
 		data[k] = S[k]
 	data["recipe"] = int(S["recipe"])
+	if S.get("unified") is Dictionary:
+		data["unified"] = {"d": int(S["unified"].get("d", 0)), "shown": bool(S["unified"].get("shown", true))}
 	data["buildings"] = S["buildings"].map(func(b: Dictionary) -> Dictionary:
 		return {"id": b["id"], "type": b["type"], "x": b["x"], "z": b["z"], "lvl": b["lvl"], "rot": b.get("rot", 0)})
 	data["disciples"] = S["disciples"].map(func(x: Dictionary) -> Dictionary:

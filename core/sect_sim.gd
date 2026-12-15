@@ -560,16 +560,34 @@ func _ach_tests() -> Array:
 		["orb10", st.get("orb", 0) >= 10, {"stone": 300.0}],
 		["alc5", S["buildings"].any(func(b): return b["type"] == "alchemy" and b["lvl"] >= 5), {"pill": 20.0}],
 		["shield", cnt("shield") > 0, {"rep": 150.0}],
-		["asc", bool(S["ascended"]), {}]]
+		["asc", bool(S["ascended"]), {}],
+		["u3", owned_regions() >= 3, {"stone": 1500.0, "rep": 200.0}],
+		["u6", owned_regions() >= 6, {"pill": 60.0, "rep": 600.0}],
+		["u9", owned_regions() >= 9, {"rep": 2000.0}]]
+
+
+## v64 一统九州：我方占据的州数（九州世界存档里 own == "P"）
+func owned_regions() -> int:
+	var w: Variant = S.get("_world")
+	if not w is Dictionary or not w.get("regions") is Array:
+		return 0
+	var n := 0
+	for r in w["regions"]:
+		if str(r.get("own", "")) == "P":
+			n += 1
+	return n
 
 
 func check_ach() -> void:
 	var ach: Dictionary = S["ach"]
 	# JS 按顺序逐项判定，前一项发奖可能影响后一项判定；这里逐项重新取条件
-	for i in 15:
+	var n := _ach_tests().size()
+	for i in n:
 		var a: Array = _ach_tests()[i]
 		if not ach.get(a[0]) and a[1]:
 			ach[a[0]] = 1
+			if a[0] == "u9" and not S.has("unified"):
+				S["unified"] = {"d": int(S["day"]), "shown": false}
 			for k in a[2]:
 				if k == "rep":
 					S["rep"] += a[2][k]
