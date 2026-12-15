@@ -22,3 +22,7 @@
 | v60 | 8.21.0 | r7-beasts 738e9bd | 灵兽园 ArchGen _k_beast + SectPets animated 瑞兽 (Quaternius Stag CC0 → models/beasts/qilin.glb, core/qilin.gdshader), meditation tuck_feet, sword drop tip-down + trail + stick, frame_boss camera; tests/v60_beast_test.gd, v60_shots.gd |
 
 Known open: robe self-shadow speckles, beast.gdshader untested on device, owner device fps data still owed.
+
+## v61 vc61 8.22.0 (2026-12-15, commit c7a06a8, tag v61-8.22.0)
+- 宗门长老（对照旧版 v6.9.4）：core/sect_elders.gd。大殿/传功殿/执法堂各一位，disciple_m 换长老袍色 + 银发 + 程序长须（BoneAttachment 头骨），Idle_FoldArms_Loop；弟子突破最近长老 Spell_Simple_Shoot→Idle_Loop 3 秒，境界≥4 全体。门前被挡换侧面/背面站。
+- tests/v61_elders_test.gd (V61_ELDERS_ALL_PASS)，tests/v61_shots.gd。RUN_ALL_TESTS_PASS。APK 116,155,300 B。release id 482748403。apk-godot 733d1e7。
