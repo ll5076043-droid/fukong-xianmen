@@ -29,6 +29,7 @@ func fresh() -> void:
 func untouched(before: Dictionary) -> bool:
 	return s == before and sim.rng_n == 0
 func _init() -> void:
+	WorldExtended.JS_COMPAT = true  # v64：对拍 three.js 用旧规则
 	fresh()
 	var before := s.duplicate(true)
 	ok("lord_invalid_index", not act.assign_lord(-1, 0) and untouched(before))

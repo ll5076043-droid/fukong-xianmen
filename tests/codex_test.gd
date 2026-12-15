@@ -13,7 +13,7 @@ func _init() -> void:
 	# ---- 1. 建筑图鉴：覆盖全部类型 ----
 	var cx: Dictionary = Codex.build(rt)
 	var B: Dictionary = rt.sim.B
-	check(Codex.ACH.size() == 15, "15 achievements defined")
+	check(Codex.ACH.size() == 18, "18 achievements defined")
 	check(cx["buildings"].size() == B.size(), "building catalog covers all types (%d)" % B.size())
 	var ids := {}
 	for b in cx["buildings"]:
@@ -24,8 +24,8 @@ func _init() -> void:
 
 	# ---- 2. 成就：与 _ach_tests 键序完全一致 ----
 	var tests: Array = rt.sim._ach_tests()
-	check(tests.size() == 15, "_ach_tests has 15")
-	for i in 15:
+	check(tests.size() == 18, "_ach_tests has 18")
+	for i in 18:
 		check(str(cx["achievements"][i]["id"]) == str(tests[i][0]),
 			"ach[%d] key aligns (%s)" % [i, tests[i][0]])
 		check(str(cx["achievements"][i]["name"]) != "", "ach %s has name" % tests[i][0])

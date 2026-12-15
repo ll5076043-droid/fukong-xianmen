@@ -1,5 +1,6 @@
 extends SceneTree
 func _init() -> void:
+	WorldExtended.JS_COMPAT = true  # v64：对拍 three.js 用旧规则
 	var a := OS.get_cmdline_user_args()
 	var cases: Array = JSON.parse_string(FileAccess.get_file_as_string(a[0]))
 	var out := []

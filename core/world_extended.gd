@@ -10,14 +10,15 @@ func supports(name: String) -> bool:
 	return name in EXTRA or super.supports(name)
 func ensure() -> Dictionary:
 	var d := day()
-	var n := {"v": 1, "br": {}, "vas": {}, "protect": true, "hard": false, "tour": {"next": d + 24, "n": 0, "rank": [], "champ": 0, "open": false, "last": ""}, "visit": {"next": d + 9, "n": 0, "log": {}}, "sc": {"id": "", "stage": 0, "next": d + 40, "done": [], "flags": {}}, "exp": null, "expBest": 0, "expN": 0, "prof": {}, "ach": {}, "seen": {}, "scd": {}, "lastDay": d}
+	var n := {"v": 1, "br": {}, "vas": {}, "protect": true, "hard": false, "tour": {"next": d + 24, "n": 0, "rank": [], "champ": 0, "open": false, "last": ""}, "visit": {"next": d + 9, "n": 0, "log": {}}, "sc": {"id": "", "stage": 0, "next": d + 40, "done": [], "flags": {}}, "exp": null, "expBest": 0, "expN": 0, "prof": {}, "ach": {}, "seen": {}, "lastDay": d}
+	if not JS_COMPAT: n["scd"] = {}
 	if not W.get("x") is Dictionary:
 		W["x"] = n
 		return W["x"]
 	var x: Dictionary = W["x"]
 	for k in n:
 		if not x.has(k) or (x[k] == null and k != "exp"): x[k] = n[k]
-	for k in ["br", "vas", "prof", "ach", "seen", "scd"]:
+	for k in ["br", "vas", "prof", "ach", "seen"] + ([] if JS_COMPAT else ["scd"]):
 		if not x[k] is Dictionary: x[k] = {}
 	for k in ["tour", "visit", "sc"]:
 		if not x[k] is Dictionary: x[k] = n[k]
@@ -98,6 +99,8 @@ func hostile_faction() -> int:
 			best = i
 	return best
 ## v64 一统九州：宗门阶位决定能治理几州；攻都城更难；同一州攻城有间隔
+## 与 three.js 版逐帧对拍的测试会打开它，回到旧规则
+static var JS_COMPAT := false
 const GOV_CAP := [0, 1, 3, 5, 7, 9]
 const SIEGE_GAP := 0.5
 const SCORE_TAKE := 6.0
@@ -115,13 +118,18 @@ func capital_of(r: int) -> int:
 		if int(f["home"]) == r: return int(f["id"])
 	return -1
 func siege_ready(r: int) -> bool:
-	return W["d"] >= float(ensure()["scd"].get(js(r), -INF))
+	return JS_COMPAT or W["d"] >= float(ensure().get("scd", {}).get(js(r), -INF))
 func siege_wait(r: int) -> float:
-	return maxf(0.0, float(ensure()["scd"].get(js(r), -INF)) - W["d"])
+	if JS_COMPAT: return 0.0
+	return maxf(0.0, float(ensure().get("scd", {}).get(js(r), -INF)) - W["d"])
 ## 占领不了的原因（空字符串 = 可以）
 func occupy_block(r: int) -> String:
 	var reg: Dictionary = W["regions"][r]
 	if defs["REG"][r].get("home", false) or is_player(reg["own"]): return "已是我方领地"
+	if JS_COMPAT:
+		if same(reg["own"], -1): return ""
+		var w0 := war_of("P", reg["own"])
+		return "" if not w0.is_empty() and pscore(w0) >= 6 else "x"
 	if owned_count() >= gov_cap(): return "宗门 %d 阶最多治理 %d 州，升阶后可再扩" % [int(S["level"]), gov_cap()]
 	if same(reg["own"], -1): return ""
 	var w := war_of("P", reg["own"])
@@ -172,8 +180,8 @@ func execute(name: String, p: Dictionary) -> String:
 			var r: Dictionary = W["regions"][int(p["r"])]
 			var f: Variant = r["own"]
 			var w := war_of("P", f)
-			var c := chance(player_power(), W["fac"][int(f)]["pow"] * (0.8 if capital_of(int(p["r"])) == int(f) else 0.45))
-			ensure()["scd"][js(p["r"])] = W["d"] + SIEGE_GAP
+			var c := chance(player_power(), W["fac"][int(f)]["pow"] * (0.8 if not JS_COMPAT and capital_of(int(p["r"])) == int(f) else 0.45))
+			if not JS_COMPAT: ensure()["scd"][js(p["r"])] = W["d"] + SIEGE_GAP
 			var win := model.rnd() < c
 			w["score"] += (1 if is_player(w["a"]) else -1) * (3 if win else -2)
 			r["war"] = 1

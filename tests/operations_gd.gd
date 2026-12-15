@@ -6,6 +6,7 @@ func snapshot(s: Dictionary, sim: SectSim) -> Dictionary:
 		ds.append([d["seed"], d["rank"], d["peak"], d["realm"], d["xp"], d["secl"], d.get("away", false), d["job"], d["isl"], d.get("nb", 0)])
 	return {"level": s["level"], "res": s["res"].duplicate(true), "rep": s["rep"], "buildings": s["buildings"].duplicate(true), "nextId": s["nextId"], "stats": s["stats"].duplicate(true), "sc": s["sc"].duplicate(true), "exp": s["exp"].duplicate(true) if s["exp"] != null else null, "ds": ds, "rn": sim.rng_n, "day": s["day"], "t": s["t"], "tick": s["tickN"], "wx": s["wx"], "wxT": s["wxT"], "ach": s["ach"].duplicate(true), "evT": s["evT"], "charge": s["edict"]["charge"]}
 func _init() -> void:
+	WorldExtended.JS_COMPAT = true  # v64：对拍 three.js 用旧规则
 	var args := OS.get_cmdline_user_args()
 	var cases: Array = JSON.parse_string(FileAccess.get_file_as_string(args[0]))
 	var results := []
