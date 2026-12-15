@@ -36,3 +36,9 @@ Known open: robe self-shadow speckles, beast.gdshader untested on device, owner 
 - 点弟子看详情：core/sect_interact.gd 跟随条升级为弟子卡（半身像、身份·境界·状态、修为条、悟性根骨性情志向、晋升/门人录/停止），0.5 s 刷新，位置 vs.y*0.3 避开目标栏。
 - tests/v63_card_test.gd (V63_CARD_ALL_PASS)，tests/v63_shots.gd。RUN_ALL_TESTS_PASS。APK 116,163,643 B。
 - 晋升按钮在测试存档里无可晋升弟子，按下流程未实测。
+
+## v64 vc64 8.25.0 (2026-12-16, tag v64-8.25.0)
+- 一统九州（复盘 B 方案，主人选定）：WorldExtended 治理上限 GOV_CAP 按宗门阶位 [1,3,5,7,9]；他派都城战局需 10（普通 6），攻都城守军 pow*0.8；同一州攻城间隔 0.5 九州日（存 W.x.scd）；占领不了显示原因 occupy_block。成就/目标 u3 三州归一、u6 六州归心、u9 一统九州（GOAL_ORDER 末尾 u9，点目标开九州页）；九州页顶部一统进度卡；占满弹结局「继续经营」，S.unified 存档。
+- 对拍 three.js 的测试脚本设 WorldExtended.JS_COMPAT = true 回到旧规则。
+- 机器人 WAR=1 UPG=1：2 阶 12 分钟拿 3 州，3 阶 43 分钟 5 州，4 阶 121 分钟 7 州，5 阶 171 分钟、174 分钟一统。阶位卡节奏，打仗本身不难（我方战力远超）。
+- tests/v64_unify_test.gd (V64_UNIFY_ALL_PASS)，tests/v64_shots.gd。RUN_ALL_TESTS_PASS。APK 116,167,739 B。
