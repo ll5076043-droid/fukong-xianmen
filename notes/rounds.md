@@ -31,3 +31,8 @@ Known open: robe self-shadow speckles, beast.gdshader untested on device, owner 
 - 大地图八方首领：core/map_leaders.gd 替换 leader_*.glb 纯色低模雕像。骨架人物 30 m 巨像，TINTS[f+1] 道袍，Spell_Simple_Idle_Loop，面朝中央；站在势力第一块领地（REGION_AT 反查），覆灭/无地撤下。女：玄女宫、青丘；须：天剑、大周、散修（SectElders.add_beard）。
 - tests/v62_leaders_test.gd (V62_LEADERS_ALL_PASS)，tests/v62_shots.gd。全套跑过一次仅 v27 字体失败（骼），改词后重跑相关测试通过。APK 116,159,547 B。
 - 注意：map.gd NAMES 表与 defs FAC 顺序不一致（旧问题，未改）。
+
+## v63 vc63 8.24.0 (2026-12-15, tag v63-8.24.0)
+- 点弟子看详情：core/sect_interact.gd 跟随条升级为弟子卡（半身像、身份·境界·状态、修为条、悟性根骨性情志向、晋升/门人录/停止），0.5 s 刷新，位置 vs.y*0.3 避开目标栏。
+- tests/v63_card_test.gd (V63_CARD_ALL_PASS)，tests/v63_shots.gd。RUN_ALL_TESTS_PASS。APK 116,163,643 B。
+- 晋升按钮在测试存档里无可晋升弟子，按下流程未实测。
