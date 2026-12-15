@@ -42,3 +42,8 @@ Known open: robe self-shadow speckles, beast.gdshader untested on device, owner 
 - 对拍 three.js 的测试脚本设 WorldExtended.JS_COMPAT = true 回到旧规则。
 - 机器人 WAR=1 UPG=1：2 阶 12 分钟拿 3 州，3 阶 43 分钟 5 州，4 阶 121 分钟 7 州，5 阶 171 分钟、174 分钟一统。阶位卡节奏，打仗本身不难（我方战力远超）。
 - tests/v64_unify_test.gd (V64_UNIFY_ALL_PASS)，tests/v64_shots.gd。RUN_ALL_TESTS_PASS。APK 116,167,739 B。
+
+## v65 vc65 8.25.1 群雄合纵（2026-12-16）
+- 节奏 A：WorldExtended.coalition() = 0.2×(我方州数-2)，封顶 1.4；与我方交战的势力在攻城和战事日结（war_power）中加 coalition×我方战力。占到六州一次性「群雄合纵」：余下势力实力 ×1.3、好感 -20（W.x.coal）。JS_COMPAT 下全部关闭。
+- 攻城按钮显示胜算，世界页一统卡显示合纵加成。
+- 机器人 8h：3 州 25 分、5 州 46 分、7 州 126 分、9 州 183 分（v64 为 174 分）。打 6~7 州每州约 2~3 分钟，第 9 州约 9 分钟。主要门槛仍是宗门阶位（治理上限）。

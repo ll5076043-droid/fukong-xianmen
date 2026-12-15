@@ -87,8 +87,8 @@ func core_tick() -> void:
 		r["pros"] = clampf(r["pros"] + (-0.6 if WorldState.truth(r["war"]) else 0.15) + (-0.4 if WorldState.truth(r["dis"]) else 0), 5, 100)
 		r["war"] = 0
 	for w in W["wars"].duplicate():
-		var ra := power_of(w["a"]) * (0.7 + model.rnd() * 0.6)
-		var rb := power_of(w["b"]) * (0.7 + model.rnd() * 0.6)
+		var ra := war_power(w["a"], w["b"]) * (0.7 + model.rnd() * 0.6)
+		var rb := war_power(w["b"], w["a"]) * (0.7 + model.rnd() * 0.6)
 		var win: Variant = w["a"] if ra >= rb else w["b"]
 		var lose: Variant = w["b"] if same(win, w["a"]) else w["a"]
 		w["score"] += 1 if same(win, w["a"]) else -1

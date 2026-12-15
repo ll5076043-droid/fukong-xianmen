@@ -117,6 +117,36 @@ func capital_of(r: int) -> int:
 	for f in defs["FAC"]:
 		if int(f["home"]) == r: return int(f["id"])
 	return -1
+## v64.1 群雄合纵：我方每多一州，守军按我方战力加成（三州起每州 +20%，封顶 140%）
+const ALLY_STEP := 0.2
+const ALLY_MAX := 1.4
+func coalition() -> float:
+	if JS_COMPAT: return 0.0
+	return clampf(ALLY_STEP * float(owned_count() - 2), 0.0, ALLY_MAX)
+func siege_defense(r: int) -> float:
+	var f: Variant = W["regions"][r]["own"]
+	if is_player(f) or same(f, -1): return 0.0
+	var base: float = W["fac"][int(f)]["pow"] * (0.8 if not JS_COMPAT and capital_of(r) == int(f) else 0.45)
+	return base + coalition() * player_power()
+## 战事日结时的实力：与我方交战的势力加上合纵援军
+func war_power(f: Variant, enemy: Variant) -> float:
+	var p := power_of(f)
+	if not is_player(f) and is_player(enemy): p += coalition() * player_power()
+	return p
+func siege_chance(r: int) -> float:
+	return chance(player_power(), siege_defense(r))
+## 占到六州时天下合纵：其余势力实力 x1.3，对我方好感 -20（只触发一次）
+func coalition_rise() -> void:
+	if JS_COMPAT or owned_count() < 6: return
+	var x := ensure()
+	if x.get("coal", false): return
+	x["coal"] = true
+	for i in W["fac"].size():
+		var f: Dictionary = W["fac"][i]
+		if not f["alive"] or x["vas"].has(js(i)) or regions_of(i).is_empty(): continue
+		f["pow"] = f["pow"] * 1.3
+		f["rel"]["P"] = maxf(-100.0, f["rel"]["P"] - 20.0)
+	chron("群雄合纵：浮空仙门已据六州，余下诸派歃血为盟，共抗仙门。", "war")
 func siege_ready(r: int) -> bool:
 	return JS_COMPAT or W["d"] >= float(ensure().get("scd", {}).get(js(r), -INF))
 func siege_wait(r: int) -> float:
@@ -174,13 +204,14 @@ func execute(name: String, p: Dictionary) -> String:
 			r["own"] = "P"
 			r["pros"] = maxf(20, r["pros"] - 10)
 			if not w.is_empty(): w["score"] = 0
+			coalition_rise()
 			chron("🏯 浮空仙门占领" + defs["REG"][int(p["r"])]["name"] + ("" if same(old, -1) else "，" + fname(old) + "败退") + "。", "war")
 			return "占领" + defs["REG"][int(p["r"])]["name"]
 		"war.siege":
 			var r: Dictionary = W["regions"][int(p["r"])]
 			var f: Variant = r["own"]
 			var w := war_of("P", f)
-			var c := chance(player_power(), W["fac"][int(f)]["pow"] * (0.8 if not JS_COMPAT and capital_of(int(p["r"])) == int(f) else 0.45))
+			var c := siege_chance(int(p["r"]))
 			if not JS_COMPAT: ensure()["scd"][js(p["r"])] = W["d"] + SIEGE_GAP
 			var win := model.rnd() < c
 			w["score"] += (1 if is_player(w["a"]) else -1) * (3 if win else -2)

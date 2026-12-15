@@ -59,6 +59,23 @@ func run() -> void:
 	ok("unified_flag", rt.state.has("unified") and not bool(rt.state["unified"]["shown"]))
 	ok("codex_has_u9", Codex.ACH.any(func(a): return a[0] == "u9"))
 	ok("goal_order", GameHud.GOAL_ORDER.has("u3") and GameHud.GOAL_ORDER.back() == "u9")
+	# 群雄合纵
+	for r in 9: w.W["regions"][r]["own"] = -1
+	w.W["regions"][4]["own"] = "P"
+	ok("coal_zero", w.coalition() == 0.0)
+	for r in [0, 1, 2, 3]: w.W["regions"][r]["own"] = "P"
+	ok("coal_5", absf(w.coalition() - 0.6) < 0.001, str(w.coalition()))
+	var f2 := 5
+	w.W["regions"][5]["own"] = f2
+	var p0: float = float(w.W["fac"][7]["pow"])
+	w.W["regions"][8]["own"] = 7
+	w.W["regions"][6]["own"] = "P"
+	w.coalition_rise()
+	ok("coal_rise", bool(w.ensure().get("coal", false)) and absf(float(w.W["fac"][7]["pow"]) - p0 * 1.3) < 0.01)
+	w.act("faction.declare_war", {"a": "P", "b": f2}, "player")
+	ok("siege_def_has_coal", absf(w.siege_defense(5) - (float(w.W["fac"][f2]["pow"]) * 0.45 + 0.8 * w.player_power())) < 0.01, str(w.siege_defense(5)))
+	ok("siege_chance_range", w.siege_chance(5) > 0.0 and w.siege_chance(5) < 1.0)
+	for r in 9: w.W["regions"][r]["own"] = "P"
 	# 存档往返
 	var raw := rt.export_game()
 	var rt2 := GameRuntime.new()
@@ -67,5 +84,6 @@ func run() -> void:
 	ok("import", rt2.import_game(raw))
 	ok("roundtrip_owned", rt2.world.owned_count() == 9, str(rt2.world.owned_count()))
 	ok("roundtrip_unified", rt2.state.has("unified"))
+	ok("roundtrip_coal", bool(rt2.world.ensure().get("coal", false)))
 	print("V64_UNIFY_ALL_PASS" if fails == 0 else "V64_UNIFY_FAIL %d" % fails)
 	quit(0 if fails == 0 else 1)

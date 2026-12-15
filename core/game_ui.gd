@@ -964,6 +964,8 @@ func unify_card() -> void:
 	else:
 		lab(c, "宗门 %d 阶可治理 %d 州%s" % [int(runtime.state["level"]), cap, "，已到上限，先升宗门阶位" if own >= cap else ""], 18)
 		lab(c, "无主之地可直接占领；他派之地先宣战、攻城把战局打到 6（都城 10），再占领。", 17, UiTheme.DIM)
+		if w.coalition() > 0.0:
+			lab(c, "群雄合纵：你占的州越多，守军越强（当前按我方战力 +%d%% 守城）%s" % [int(round(w.coalition() * 100.0)), "，诸派已结盟共抗" if w.ensure().get("coal", false) else ""], 17, UiTheme.ACCENT_EVENT)
 func world_page() -> void:
 	var w:=runtime.world
 	heading("九州 · 领地与外交")
@@ -976,7 +978,8 @@ func world_page() -> void:
 	begin_grid(2)
 	world_action("占领此州","region.occupy",{"r":selected_region},info["canOccupy"])
 	var wait: float = w.siege_wait(selected_region)
-	action("发动攻城 · 80 灵石" + (" · %d 秒后" % int(ceil(wait * 90.0)) if wait > 0.0 else ""),"siege",{"r":selected_region},info["canSiege"])
+	var odds: String = " · 胜算 %d%%" % int(round(w.siege_chance(selected_region) * 100.0)) if info["atWar"] else ""
+	action("发动攻城 · 80 灵石" + (" · %d 秒后" % int(ceil(wait * 90.0)) if wait > 0.0 else odds),"siege",{"r":selected_region},info["canSiege"])
 	world_action("建立分舵 · 800 灵石","branch.build",{"r":selected_region},info["canBuild"])
 	if info["branch"]!=null:
 		world_action("升级分舵 · %d 灵石" % info["upCost"],"branch.upgrade",{"r":selected_region},info["upCost"]>0)
@@ -1466,6 +1469,7 @@ const WHATS_NEW := """· 新的长线目标：一统九州。占满九州弹出�
 · 宗门阶位决定能治理几州：1 阶 1 州、2 阶 3 州、3 阶 5 州、4 阶 7 州、5 阶 9 州
 · 他派都城更难打，战局要到 10 才能占领；同一州攻城有间隔
 · 目标栏加入三州归一、六州归心、一统九州；九州页顶部显示进度
+· 群雄合纵：占的州越多守军越强，占到六州时余下诸派结盟共抗；攻城按钮显示胜算
 · 上一版：点弟子看详情，弹出弟子卡"""
 
 
