@@ -158,7 +158,7 @@ func _terrain() -> MeshInstance3D:
 	return mi
 
 
-## v62：八方首领巨像（骨骼人物，势力配色，施法待机）
+## v62：八方首领巨像（骨架人物，势力配色，施法待机）
 var leaders: MapLeaders
 func _leaders() -> void:
 	leaders = MapLeaders.new()

@@ -1390,7 +1390,7 @@ func _bad_color() -> Color:
 	return Color("ffb26b") if AppSettings.get_b("colorblind") else Color("edba8c")
 
 
-const WHATS_NEW := """· 大地图八方首领换新：原来的纯色方块雕像换成有骨骼动画的人物巨像
+const WHATS_NEW := """· 大地图八方首领换新：原来的纯色方块雕像换成有骨架动画的人物巨像
 · 首领按势力配色道袍，双手掐诀施法待机，面朝浮空仙门
 · 首领站在本势力首府（据有的第一块领地），领地易手会跟着换地方
 · 势力覆灭或失去全部领地后，首领巨像撤下
