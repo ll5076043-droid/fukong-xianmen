@@ -66,6 +66,7 @@ gtest v59_pray       tests/v59_pray_test.gd       V59_PRAY_ALL_PASS
 gtest v60_beast      tests/v60_beast_test.gd      V60_BEAST_ALL_PASS
 gtest v61_elders     tests/v61_elders_test.gd     V61_ELDERS_ALL_PASS
 gtest v62_leaders    tests/v62_leaders_test.gd    V62_LEADERS_ALL_PASS
+gtest v63_card       tests/v63_card_test.gd       V63_CARD_ALL_PASS
 # R6：真引擎编译检查全部 .gd（EL4CTEO/godot-skills 的 gd_check，MIT）（弃用接口另由 r47_diag 检查）
 echo "== gd_check =="
 # 检查器脚本放在项目里跑会卡住（runner 被当成项目脚本），先拷到 /tmp 再对本项目检查

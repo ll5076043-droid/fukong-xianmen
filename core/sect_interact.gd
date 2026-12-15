@@ -62,6 +62,13 @@ var place_label: Label
 var place_ok_btn: Button
 var follow_bar: PanelContainer
 var follow_label: Label
+# v62+：点弟子看详情（跟随时的弟子卡）
+var follow_por: TextureRect
+var follow_info: Label
+var follow_xp: ProgressBar
+var follow_traits: Label
+var follow_promote: Button
+var _card_tick := 0.0
 var undo_bar: PanelContainer
 var undo_label: Label
 var _layer: CanvasLayer
@@ -308,8 +315,69 @@ func start_follow(seed: float) -> void:
 		cam.follow = func() -> Vector3: return sect.anim.pos_of(follow_seed) if sect.anim != null else Vector3.INF
 		if cam.goal_dist() > 40.0:
 			cam.set_goal(null, 30.0)
-	var d := _disciple(seed)
-	follow_label.text = "跟随 · %s · %s" % [str(d.get("name", "弟子")), ["炼气", "筑基", "金丹", "元婴", "化神", "渡劫"][clampi(int(d.get("realm", 0)), 0, 5)]] if not d.is_empty() else "跟随弟子"
+	refresh_card()
+
+
+const RANKS := ["杂役", "外门", "内门", "真传"]
+const REALMS := ["炼气", "筑基", "金丹", "元婴", "化神", "渡劫"]
+
+
+func disciple_index(seed: float) -> int:
+	var ds: Array = runtime.state["disciples"]
+	for i in ds.size():
+		if float(ds[i]["seed"]) == seed:
+			return i
+	return -1
+
+
+## 弟子卡：名字、身份、境界、修为进度、在做什么、资质、性情志向、晋升
+func refresh_card() -> void:
+	if follow_label == null:
+		return
+	var d := _disciple(follow_seed)
+	if d.is_empty():
+		follow_label.text = "跟随弟子"
+		follow_info.text = ""
+		follow_traits.text = ""
+		follow_xp.visible = false
+		follow_promote.visible = false
+		follow_por.texture = null
+		return
+	var rk := clampi(int(d.get("rank", 0)), 0, 3)
+	var realm := clampi(int(d.get("realm", 0)), 0, 5)
+	follow_label.text = str(d.get("name", "弟子"))
+	var st: String = "外出" if d.get("away", false) else ("闭关 %.0f 秒" % float(d.get("secl", 0)) if float(d.get("secl", 0)) > 0 else str(Codex.JOBS.get(str(d.get("job", "")), str(d.get("job", "")))))
+	follow_info.text = "%s · %s · %s" % [RANKS[rk], REALMS[realm], st]
+	var need: int = SectSim.XP_NEED[realm]
+	follow_xp.visible = true
+	follow_xp.max_value = maxf(1.0, float(need))
+	follow_xp.value = float(d.get("xp", 0))
+	follow_xp.tooltip_text = "修为 %.1f/%d" % [float(d.get("xp", 0)), need]
+	var tr := "悟性 %d · 根骨 %d" % [int(d.get("comp", 0)), int(d.get("bone", 0))]
+	if runtime.world != null:
+		var pv: Dictionary = runtime.world.profile_view(d)
+		tr += " · %s · 志向：%s" % [str(pv.get("pers", "")), str(pv.get("asp", ""))]
+	follow_traits.text = GameUI.plain(tr)
+	follow_por.texture = UiTheme.tex("res://art/ui/portraits/%s.png" % GameUI.portrait_key(d, rk))
+	var i := disciple_index(follow_seed)
+	var pr: Dictionary = runtime.actions.promotion(i) if i >= 0 else {}
+	follow_promote.visible = not pr.is_empty()
+	follow_promote.disabled = pr.is_empty() or not (bool(pr.get("ok", false)) and runtime.sim.can_pay(pr.get("cost", {})))
+
+
+func promote_followed() -> void:
+	var i := disciple_index(follow_seed)
+	if i < 0:
+		return
+	var r := _exec("promote", {"index": i})
+	if bool(r.get("ok", false)):
+		_vibrate(20)
+	refresh_card()
+
+
+func open_roster() -> void:
+	if ui != null:
+		ui.open_page("disciples")
 
 
 func stop_follow() -> void:
@@ -655,14 +723,50 @@ func _build_ui() -> void:
 	place_ok_btn.name = "PlaceConfirm"
 	# 跟随条
 	follow_bar = _bar("FollowBar")
+	var fv := VBoxContainer.new()
+	fv.add_theme_constant_override("separation", 6)
+	follow_bar.add_child(fv)
 	var fh := HBoxContainer.new()
 	fh.add_theme_constant_override("separation", 10)
-	follow_bar.add_child(fh)
+	fv.add_child(fh)
+	follow_por = TextureRect.new()
+	follow_por.name = "CardPortrait"
+	follow_por.custom_minimum_size = Vector2(64, 64)
+	follow_por.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	follow_por.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	fh.add_child(follow_por)
+	var col := VBoxContainer.new()
+	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	col.add_theme_constant_override("separation", 2)
+	fh.add_child(col)
 	follow_label = Label.new()
-	follow_label.add_theme_font_size_override("font_size", 18)
-	follow_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	fh.add_child(follow_label)
-	_bar_btn(fh, "停止", func() -> void: stop_follow())
+	follow_label.name = "CardName"
+	follow_label.add_theme_font_size_override("font_size", 21)
+	follow_label.add_theme_color_override("font_color", UiTheme.GOLD)
+	col.add_child(follow_label)
+	follow_info = Label.new()
+	follow_info.name = "CardInfo"
+	follow_info.add_theme_font_size_override("font_size", 17)
+	col.add_child(follow_info)
+	follow_xp = ProgressBar.new()
+	follow_xp.name = "CardXp"
+	follow_xp.show_percentage = false
+	follow_xp.custom_minimum_size = Vector2(0, 10)
+	col.add_child(follow_xp)
+	follow_traits = Label.new()
+	follow_traits.name = "CardTraits"
+	follow_traits.add_theme_font_size_override("font_size", 16)
+	follow_traits.add_theme_color_override("font_color", UiTheme.DIM)
+	follow_traits.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	fv.add_child(follow_traits)
+	var bh := HBoxContainer.new()
+	bh.alignment = BoxContainer.ALIGNMENT_CENTER
+	bh.add_theme_constant_override("separation", 10)
+	fv.add_child(bh)
+	follow_promote = _bar_btn(bh, "晋升", func() -> void: promote_followed())
+	follow_promote.name = "CardPromote"
+	_bar_btn(bh, "门人录", func() -> void: open_roster()).name = "CardRoster"
+	_bar_btn(bh, "停止", func() -> void: stop_follow()).name = "CardStop"
 	# 撤销条
 	undo_bar = _bar("UndoBar")
 	var uh := HBoxContainer.new()
@@ -731,7 +835,11 @@ func _update_ui() -> void:
 	if follow_bar.visible:
 		var w2 := minf(vs.x - 40.0, 420.0)
 		follow_bar.size = Vector2(w2, 0)
-		follow_bar.position = Vector2((vs.x - w2) * 0.5, vs.y * 0.2)
+		follow_bar.position = Vector2((vs.x - w2) * 0.5, vs.y * 0.3)
+		_card_tick += get_process_delta_time()
+		if _card_tick > 0.5:
+			_card_tick = 0.0
+			refresh_card()
 	# 撤销条
 	var uk := ""
 	if ui != null and ui.commands != null:
@@ -741,7 +849,7 @@ func _update_ui() -> void:
 		undo_label.text = "%s完成 · %d 秒内可撤销" % [{"place": "建造", "move": "搬迁", "demolish": "拆除"}.get(uk, ""), ceili(ui.commands.undo_left())]
 		var w3 := minf(vs.x - 40.0, 420.0)
 		undo_bar.size = Vector2(w3, 0)
-		undo_bar.position = Vector2((vs.x - w3) * 0.5, vs.y * 0.2 + (70.0 if follow_bar.visible else 0.0))
+		undo_bar.position = Vector2((vs.x - w3) * 0.5, (vs.y * 0.3 + follow_bar.size.y + 10.0 if follow_bar.visible else vs.y * 0.2))
 
 
 func _cost_short(c: Dictionary) -> String:
