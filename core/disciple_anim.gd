@@ -9,7 +9,16 @@ extends Node3D
 ## 路太远、要跨岛、或直线会穿过建筑时，改为御剑飞行（离地前倾，脚下飞剑，身后拖蓝光）。
 ## 绘制：三种弟子各一个 MultiMesh、飞剑一个、灵光点一个，共 5 次绘制，每帧只改实例变换。
 
-const WALK_SPEED := 1.7
+const WALK_SPEED := 1.05     # R5：按动作原始步幅（约 0.71 格/秒）配速，脚不再打滑
+## R5 小跑：路程超过 JOG_DIST 的地面赶路换小跑（长老不跑），起步先走后跑、快到时收回走
+const JOG_SPEED := 3.2
+const JOG_DIST := 5.0
+const JOG_ON := 1.6
+const JOG_OFF := 1.35
+const WALK_NATIVE := 0.71    # Walk_Loop 1.0 倍速时支撑脚后扫的世界速度（实测 1.05×CH_SCALE）
+const JOG_NATIVE := 4.0      # Jog_Fwd_Loop 同上：着地只占 0.13s，支撑段约 6.0/s×CH_SCALE
+## 脚底接地关掉的片段：盘腿、跪地、蹲、坐着时两脚不按站姿落地
+const NO_FOOT_CLIPS := ["Meditate_Loop", "Sitting_Idle_Loop", "Fixing_Kneeling", "Crouch_Idle_Loop", "Farm_PlantSeed", "Farm_Harvest"]
 const WALK_ACCEL := 6.0      # 世界单位/秒²；短程用三角速度曲线，长程中间保持匀速
 const WORK_SETTLE := 0.20
 const FIELD_CYCLE := [&"Farm_PlantSeed", &"Farm_Watering", &"Farm_Harvest"]
@@ -109,6 +118,8 @@ func _make_char(key: float, rank: int) -> Node3D:
 	ap.add_animation_library("", _char_lib)
 	ap.playback_default_blend_time = 0.25
 	ap.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
+	var fg := FootGround.attach(ch.get_node("Armature/Skeleton3D") as Skeleton3D, _ground_at)
+	ch.set_meta("foot", fg)
 	ch.set_meta("rank", -1)
 	ch.set_meta("clip", "")
 	_paint(ch, rank)
@@ -162,6 +173,8 @@ func clip_of(br: Dictionary) -> String:
 	if combat != null and mode == "arrive":
 		return "Sword_Idle"
 	if mode == "walk":
+		if br.get("jogging", false):
+			return "Jog_Fwd_Loop"
 		return "Walk_Formal_Loop" if int(br["rank"]) >= 2 else "Walk_Loop"
 	if mode == "fly":
 		return "Idle_FoldArms_Loop"
@@ -253,6 +266,13 @@ func _write_char(br: Dictionary, ch: Node3D, t: Transform3D, distance: float, dt
 			var offset := fposmod(absf(float(br["yaw0"])) * 3.7, 1.0)
 			resume_at = offset * ap.current_animation_length
 		ap.seek(resume_at, false)
+	var fg := ch.get_meta("foot", null) as FootGround
+	if fg != null:
+		var m := str(br["mode"])
+		fg.want = lod == 0 and not clip in NO_FOOT_CLIPS and (m == "walk" or m == "settle" or m == "arrive" or (m == "land" and land_u(br) >= LAND_TOUCH))
+		fg.active = fg.want or fg.weight > 0.0
+		fg.ik.active = fg.active
+		fg.post.active = fg.active
 	if lod == 2:
 		br["anim_dt"] = 0.0
 		return
@@ -266,7 +286,8 @@ func _write_char(br: Dictionary, ch: Node3D, t: Transform3D, distance: float, dt
 			return
 	br["anim_dt"] = 0.0
 	if str(br["mode"]) == "walk":
-		ap.speed_scale = 1.25 * clampf(float(br.get("walk_speed", WALK_SPEED)) / WALK_SPEED, 0.12, 1.0)
+		var native := JOG_NATIVE if clip == "Jog_Fwd_Loop" else WALK_NATIVE
+		ap.speed_scale = maxf(0.6 if clip == "Jog_Fwd_Loop" else 0.25, float(br.get("walk_speed", WALK_SPEED)) / native)
 	elif br.get("turning", false):
 		ap.speed_scale = 0.7
 	else:
@@ -634,13 +655,16 @@ func _go(br: Dictionary, target: Vector3) -> void:
 		br["mode"] = "walk"
 		br["walk_t"] = 0.0
 		br["walk_speed"] = 0.0
-		var peak := minf(WALK_SPEED, sqrt(dist * WALK_ACCEL))
+		br["jogging"] = false
+		var cruise := JOG_SPEED if dist > JOG_DIST and int(br["rank"]) < 2 else WALK_SPEED
+		var peak := minf(cruise, sqrt(dist * WALK_ACCEL))
 		br["walk_ramp"] = peak / WALK_ACCEL
 		br["walk_len"] = dist / peak + peak / WALK_ACCEL
 
 
 func _reach(br: Dictionary) -> void:
 	br.erase("walk_speed")
+	br["jogging"] = false
 	if br["act"] == "work" and br.has("face"):
 		br["mode"] = "settle"
 		br["settle_t"] = 0.0
@@ -688,6 +712,10 @@ func _process_body(delta: float) -> void:
 	_acc = 0.0
 
 
+func _ground_at(x: float, z: float) -> float:
+	return sect.ground(x, z) if sect != null else 0.0
+
+
 ## 推进 dt 秒（测试可直接调用）
 func advance(dt: float) -> void:
 	for k in brains:
@@ -710,6 +738,8 @@ func _tick(br: Dictionary, dt: float) -> void:
 		var t := minf(duration, float(br["walk_t"]) + dt)
 		br["walk_t"] = t
 		br["walk_speed"] = WALK_ACCEL * minf(ramp, minf(t, duration - t))
+		var v := float(br["walk_speed"])
+		br["jogging"] = v > JOG_ON or (br.get("jogging", false) and v > JOG_OFF)
 		_turn(br, atan2(dir.x, dir.z), dt)
 		if t >= duration:
 			p = tgt

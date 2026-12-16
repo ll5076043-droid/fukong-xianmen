@@ -113,7 +113,8 @@ func run() -> void:
 	ok("short_is_walk", b3["mode"] == "walk", str(b3["mode"]))
 	anim.advance(0.5)
 	var p1: Vector3 = b3["pos"]
-	ok("walk_moves", p1.distance_to(tgt) < start.distance_to(tgt) - 0.5)
+	# R5 起按动作步幅配速（WALK_SPEED 1.05），0.5 秒约走 0.43 格
+	ok("walk_moves", p1.distance_to(tgt) < start.distance_to(tgt) - 0.35)
 	ok("walk_on_ground", absf(p1.y - sect.ground(p1.x, p1.z)) < 0.01)
 	var ys := []
 	for q in 6:
