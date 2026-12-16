@@ -10,6 +10,9 @@ extends Node3D
 ## 绘制：三种弟子各一个 MultiMesh、飞剑一个、灵光点一个，共 5 次绘制，每帧只改实例变换。
 
 const WALK_SPEED := 1.7
+const WALK_ACCEL := 6.0      # 世界单位/秒²；短程用三角速度曲线，长程中间保持匀速
+const WORK_SETTLE := 0.20
+const FIELD_CYCLE := [&"Farm_PlantSeed", &"Farm_Watering", &"Farm_Harvest"]
 const FLY_SPEED := 9.0
 const FLY_RISE := 3.2
 const SCALE := 1.3          # 远景下看得清（建筑约 1.9 格宽）
@@ -37,12 +40,15 @@ var _acc := 0.0
 
 ## R3：真人比例骨架角色（Quaternius 身体 + 自建道袍 + UAL 动作），在时才用；否则退回上面的 Q 版 MultiMesh。
 const CH_SCALE := 0.68       # 1.82 m 的模型缩到约 1.24 格，和殿宇门洞相称
-const CH_FAR := 70.0         # 超过这个距离不播动作（只摆位置）
+const CH_NEAR := 36.0        # 近景全速，中景仅将骨骼采样降至约 30 Hz
+const CH_FAR := 84.0         # 更远用真人比例简模，复用三组 MultiMesh
+const CH_MARGIN := 4.0
+var _buildings: Dictionary = {} # 按 id 查差事，避免每帧遍历所有建筑
 const ROBE_COLS := [
 	[Color(0.48, 0.62, 0.72), Color(0.30, 0.45, 0.60), Color(0.35, 0.52, 0.40)],
 	[Color(0.86, 0.87, 0.88), Color(0.30, 0.48, 0.72), Color(0.28, 0.42, 0.66)],
 	[Color(0.90, 0.87, 0.80), Color(0.78, 0.60, 0.25), Color(0.66, 0.22, 0.18)]]
-const WORK_CLIPS := {"field": ["Farm_Harvest", "Farm_Watering", "Farm_PlantSeed"], "wood": ["TreeChopping_Loop"], "mine": ["Fixing_Kneeling"],
+const WORK_CLIPS := {"wood": ["TreeChopping_Loop"], "mine": ["Fixing_Kneeling"],
 	"forge": ["Fixing_Kneeling"], "beast": ["Crouch_Idle_Loop"], "alchemy": ["Interact", "PickUp_Table"], "market": ["Idle_Talking_Loop"],
 	"library": ["PickUp_Table"], "pond": ["Farm_Watering"], "crystal": ["Fixing_Kneeling"]}
 const SWORD_TYPES := ["train", "arena"]
@@ -63,10 +69,25 @@ static func char_assets() -> bool:
 	return _char_lib != null and _char_scenes.size() == 2 and _char_scenes[0] != null and _char_scenes[1] != null
 
 
+## 旧版打包的角色省略了默认父骨架路径。4.7 读到的是空路径：骨头在动，网格却没有蒙皮引用。
+## 仅在实例化时补全缺省值，保留资源内已有的显式绑定，不产生逐帧开销。
+static func instantiate_character(g: int) -> Node3D:
+	if not char_assets():
+		push_error("Character assets unavailable")
+		return null
+	var ch: Node3D = (_char_scenes[g] as PackedScene).instantiate()
+	var sk := ch.get_node("Armature/Skeleton3D") as Skeleton3D
+	for child in sk.get_children():
+		var part := child as MeshInstance3D
+		if part != null and part.skin != null and part.skeleton.is_empty():
+			part.skeleton = NodePath("..")
+	return ch
+
+
 ## 新建一个角色：男女按种子交替；道袍颜色按品级。
 func _make_char(key: float, rank: int) -> Node3D:
 	var g := int(absf(key) * 1000.0) % 2
-	var ch: Node3D = (_char_scenes[g] as PackedScene).instantiate()
+	var ch := instantiate_character(g)
 	ch.name = "Char_%d" % chars.size()
 	add_child(ch)
 	var ap := AnimationPlayer.new()
@@ -74,6 +95,7 @@ func _make_char(key: float, rank: int) -> Node3D:
 	ch.add_child(ap)
 	ap.add_animation_library("", _char_lib)
 	ap.playback_default_blend_time = 0.25
+	ap.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
 	ch.set_meta("rank", -1)
 	ch.set_meta("clip", "")
 	_paint(ch, rank)
@@ -106,8 +128,12 @@ func clip_of(br: Dictionary) -> String:
 		return "Walk_Formal_Loop" if int(br["rank"]) >= 2 else "Walk_Loop"
 	if mode == "fly":
 		return "Idle_FoldArms_Loop"
+	if mode == "settle":
+		return "Idle_Loop"
 	if act == "work":
 		var ty := str(_bld(int(br["plan"].get("bid", -1))).get("type", ""))
+		if ty == "field":
+			return FIELD_CYCLE[int(br.get("field_step", 0))]
 		var opts: Array = WORK_CLIPS.get(ty, ["Interact", "Idle_Talking_Loop"])
 		return str(opts[k % opts.size()])
 	if act == "cult":
@@ -136,25 +162,84 @@ func char_xf(br: Dictionary) -> Transform3D:
 	return Transform3D(basis.scaled(Vector3.ONE * CH_SCALE), p + Vector3(0, y, 0))
 
 
-func _write_chars() -> void:
-	var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
-	var cp := cam.global_position if cam != null else Vector3.ZERO
-	for k in brains:
-		var br: Dictionary = brains[k]
-		var ch: Node3D = chars.get(k)
-		if ch == null:
-			continue
-		var t := char_xf(br)
-		ch.transform = t
-		_paint(ch, int(br["rank"]))
-		var ap: AnimationPlayer = ch.get_node("AP")
-		var far := cam != null and cp.distance_to(t.origin) > CH_FAR
-		var clip := clip_of(br)
-		if str(ch.get_meta("clip")) != clip:
-			ch.set_meta("clip", clip)
-			ap.play(clip)
-			ap.seek(fmod(absf(float(br.get("yaw0", 0.0))) * 3.7, 1.0), false)
-		ap.speed_scale = 0.0 if far else (1.25 if str(br["mode"]) == "walk" else 1.0)
+## 只给骨架降频，不改变走路速度。错开中景更新帧，切动作或从远景回来时立即采样。
+func _write_char(br: Dictionary, ch: Node3D, t: Transform3D, distance: float, dt: float) -> void:
+	var last := int(br.get("lod", 0))
+	var near_limit := CH_NEAR + (CH_MARGIN if last == 0 else -CH_MARGIN)
+	var far_limit := CH_FAR + (-CH_MARGIN if last == 2 else CH_MARGIN)
+	var lod := 0 if distance < near_limit else (2 if distance > far_limit else 1)
+	br["lod"] = lod
+	if last != lod:
+		ch.visible = lod != 2
+	ch.transform = t
+	_paint(ch, int(br["rank"]))
+	var ap: AnimationPlayer = ch.get_node("AP")
+	var clip := clip_of(br)
+	var previous := str(ch.get_meta("clip"))
+	var changed := previous != clip
+	var switching := changed or (last == 2 and lod != 2)
+	var resume_field := switching and br.has("field_step") and clip in FIELD_CYCLE
+	if switching:
+		# 隐藏期间不累积混合轨道；拉近时直接采样当前动作，不能混入旧姿势。
+		# 同一段动作切回近景时保留进度，避免所有弟子同时从第 0 帧重播。
+		var resume_at := 0.0 if changed else ap.current_animation_position
+		if last == 2 or lod == 2:
+			ap.stop(true)
+		var blend := 0.0
+		if last != 2 and lod != 2 and not previous.is_empty():
+			if clip == "Meditate_Loop" or previous == "Meditate_Loop":
+				blend = 0.42
+			elif clip.begins_with("Walk_") or previous.begins_with("Walk_"):
+				blend = 0.14
+			else:
+				blend = ap.playback_default_blend_time
+		# 深屈膝时袍底与独立鞋面可能分离，按实拍确认的片段切换。
+		if changed:
+			var shoes := ch.get_node_or_null("Armature/Skeleton3D/Shoes") as MeshInstance3D
+			if shoes != null:
+				shoes.visible = not _hides_shoes(clip)
+		ch.set_meta("clip", clip)
+		ap.play(clip, blend)
+		if resume_field:
+			# 田务按工序而非种子取相位；返回近景时恢复到当前工序的时间。
+			resume_at = float(br.get("field_time", 0.0))
+		elif changed:
+			var offset := fposmod(absf(float(br["yaw0"])) * 3.7, 1.0)
+			resume_at = offset * ap.current_animation_length
+		ap.seek(resume_at, false)
+	if lod == 2:
+		br["anim_dt"] = 0.0
+		return
+	var elapsed := dt if changed else float(br.get("anim_dt", 0.0)) + dt
+	if lod == 1:
+		const PERIOD := 1.0 / 30.0
+		var phase := float(br.get("sample_phase", fposmod(float(br["yaw0"]), PERIOD))) + dt
+		br["sample_phase"] = fmod(phase, PERIOD)
+		if not changed and last != 2 and phase < PERIOD:
+			br["anim_dt"] = elapsed
+			return
+	br["anim_dt"] = 0.0
+	ap.speed_scale = 1.25 * clampf(float(br.get("walk_speed", WALK_SPEED)) / WALK_SPEED, 0.12, 1.0) if str(br["mode"]) == "walk" else 1.0
+	ap.advance(0.0 if resume_field else elapsed)
+
+
+static func _hides_shoes(clip: String) -> bool:
+	# 宗门近景：盘腿、播种和采收时独立鞋面露在长袍轮廓之外；走路、浇水仍保留。
+	return clip in ["Meditate_Loop", "Farm_PlantSeed", "Farm_Harvest"]
+
+
+## 远景真人剪影与近景同高（约 1.24），避免切成大头 Q 版后人物突然变大。
+static func distant_mesh(rank: int) -> ArrayMesh:
+	return ArchGen.build("distant_disciple#%d" % rank, func():
+		var colors: Array = ROBE_COLS[rank]
+		ArchGen.cyl(Vector3.ZERO, 0.18, 0.58, colors[0], 6, 0.105)
+		ArchGen.cyl(Vector3.UP * 0.58, 0.11, 0.42, colors[0], 6, 0.15)
+		ArchGen.cyl(Vector3.UP * 0.56, 0.116, 0.06, colors[2], 6)
+		for side in [-1.0, 1.0]:
+			ArchGen.cyl(Vector3(side * 0.15, 0.57, 0.035), 0.07, 0.38, colors[1], 5, 0.05)
+		ArchGen.cyl(Vector3.UP * 1.0, 0.085, 0.14, Color(0.94, 0.76, 0.61), 6)
+		ArchGen.cyl(Vector3.UP * 1.12, 0.10, 0.12, Color(0.13, 0.10, 0.09), 6, 0.045)
+	, true)
 
 
 static func robe_mesh(rank: int) -> ArrayMesh:
@@ -220,7 +305,7 @@ func _ready() -> void:
 	_rng.seed = 20261212
 	use_chars = char_assets() and OS.get_environment("FUKONG_QCHARS") != "1" and not AppSettings.get_b("qchars")
 	for i in RANKS.size():
-		_mm[RANKS[i]] = _make_mm("Disciples_" + RANKS[i], robe_mesh(i), true)
+		_mm[RANKS[i]] = _make_mm("Disciples_" + RANKS[i], distant_mesh(i) if use_chars else robe_mesh(i), true)
 	_sword = _make_mm("DiscipleSwords", sword_mesh(), false)
 	var sm := SphereMesh.new()
 	sm.radius = 0.06
@@ -262,8 +347,10 @@ func sync() -> void:
 		return
 	_occ = {}
 	_bld_occ = {}
+	_buildings.clear()
 	var B: Dictionary = runtime.sim.B
 	for b in runtime.state["buildings"]:
+		_buildings[int(b["id"])] = b
 		var s := int(B.get(b["type"], {}).get("s", 1))
 		for i in s:
 			for j in s:
@@ -299,6 +386,12 @@ func sync() -> void:
 		br["realm"] = int(d["realm"])
 		var isl := _island(d)
 		var changed: bool = str(plan.get("act")) != str(br["act"]) or int(plan.get("bid", -1)) != int(br["plan"].get("bid", -1)) or isl != int(br["isl"])
+		changed = changed or int(plan.get("slot", -1)) != int(br["plan"].get("slot", -1))
+		var station := _bld(int(plan.get("bid", -1)))
+		if not station.is_empty():
+			# 存快照而非存建筑字典的引用：搬迁/旋转不会改变 bid，但会改变站位。
+			plan["site"] = Vector3i(int(station["x"]), int(station["z"]), int(station.get("rot", 0)))
+			changed = changed or plan["site"] != br["plan"].get("site")
 		br["isl"] = isl
 		if changed:
 			br["act"] = plan["act"]
@@ -390,10 +483,7 @@ func _assign() -> Dictionary:
 
 
 func _bld(id: int) -> Dictionary:
-	for b in runtime.state["buildings"]:
-		if int(b["id"]) == id:
-			return b
-	return {}
+	return _buildings.get(id, {})
 
 
 ## 建筑正门前（或周围一圈）的站位
@@ -448,12 +538,16 @@ func _spot(br: Dictionary, plan: Dictionary, d: Dictionary) -> Vector3:
 
 
 func _go(br: Dictionary, target: Vector3) -> void:
+	br.erase("field_step")
+	br.erase("field_time")
+	br.erase("walk_speed")
 	br["target"] = target
 	br["from"] = br["pos"]
 	var p: Vector3 = br["pos"]
 	var dist := Vector2(target.x - p.x, target.z - p.z).length()
 	if dist < 0.15:
-		br["mode"] = "arrive"
+		br["pos"] = target
+		_reach(br)
 		return
 	if dist > FAR or absf(target.y - p.y) > 2.5 or _blocked(p, target):
 		br["mode"] = "fly"
@@ -461,6 +555,33 @@ func _go(br: Dictionary, target: Vector3) -> void:
 		br["fly_len"] = maxf(0.6, dist / FLY_SPEED + 0.8)
 	else:
 		br["mode"] = "walk"
+		br["walk_t"] = 0.0
+		br["walk_speed"] = 0.0
+		var peak := minf(WALK_SPEED, sqrt(dist * WALK_ACCEL))
+		br["walk_ramp"] = peak / WALK_ACCEL
+		br["walk_len"] = dist / peak + peak / WALK_ACCEL
+
+
+func _reach(br: Dictionary) -> void:
+	br.erase("walk_speed")
+	if br["act"] == "work" and br.has("face"):
+		br["mode"] = "settle"
+		br["settle_t"] = 0.0
+	else:
+		br["mode"] = "arrive"
+
+
+## 工序时钟属于表现层，独立于骨架 LOD；远处的弟子不会因不采样骨架而停止轮作。
+func _tick_field(br: Dictionary, dt: float) -> void:
+	var i := int(br["field_step"])
+	var t := float(br["field_time"]) + dt
+	var length := _char_lib.get_animation(FIELD_CYCLE[i]).length
+	while t >= length:
+		t -= length
+		i = (i + 1) % FIELD_CYCLE.size()
+		length = _char_lib.get_animation(FIELD_CYCLE[i]).length
+	br["field_time"] = t
+	br["field_step"] = i
 
 
 ## 直线是否穿过建筑占地（目标建筑本身除外）
@@ -495,7 +616,7 @@ func advance(dt: float) -> void:
 	for k in brains:
 		_tick(brains[k], dt)
 	_tick_sparks(dt)
-	_write()
+	_write(dt)
 
 
 func _tick(br: Dictionary, dt: float) -> void:
@@ -504,17 +625,26 @@ func _tick(br: Dictionary, dt: float) -> void:
 	var mode := str(br["mode"])
 	var tgt: Vector3 = br["target"]
 	if mode == "walk":
-		var dir := Vector3(tgt.x - p.x, 0, tgt.z - p.z)
-		var L := dir.length()
-		var stepv := WALK_SPEED * dt
-		if L <= stepv:
+		# 对路程积分而非逐帧逼近：30/60 Hz 的起停距离一致，短路段也不会滑过工位。
+		var start: Vector3 = br["from"]
+		var dir := Vector3(tgt.x - start.x, 0, tgt.z - start.z).normalized()
+		var ramp := float(br["walk_ramp"])
+		var duration := float(br["walk_len"])
+		var t := minf(duration, float(br["walk_t"]) + dt)
+		br["walk_t"] = t
+		br["walk_speed"] = WALK_ACCEL * minf(ramp, minf(t, duration - t))
+		_turn(br, atan2(dir.x, dir.z), dt)
+		if t >= duration:
 			p = tgt
-			br["mode"] = "arrive"
+			_reach(br)
 		else:
-			dir /= L
-			p += dir * stepv
+			var distance := WALK_ACCEL * ramp * (t - 0.5 * ramp)
+			if t < ramp:
+				distance = 0.5 * WALK_ACCEL * t * t
+			elif duration - t < ramp:
+				distance -= 0.5 * WALK_ACCEL * pow(t - duration + ramp, 2.0)
+			p = start + dir * distance
 			p.y = sect.ground(p.x, p.z)
-			_turn(br, atan2(dir.x, dir.z), dt)
 	elif mode == "fly":
 		br["fly_t"] = float(br["fly_t"]) + dt
 		var u := clampf(float(br["fly_t"]) / float(br["fly_len"]), 0.0, 1.0)
@@ -530,13 +660,26 @@ func _tick(br: Dictionary, dt: float) -> void:
 		if _rng.randf() < 0.7:
 			_emit(p + Vector3(0, 0.05, 0), Vector3(0, 0.2, 0) - dv.normalized() * 0.6, Color(0.6, 0.92, 1.0, 0.9), 0.55)
 		if u >= 1.0:
+			p = tgt
+			_reach(br)
+	elif mode == "settle":
+		var face: Vector3 = br["face"]
+		var want := atan2(face.x - p.x, face.z - p.z)
+		_turn(br, want, dt)
+		br["settle_t"] = float(br["settle_t"]) + dt
+		if float(br["settle_t"]) >= WORK_SETTLE and absf(angle_difference(float(br["yaw"]), want)) < deg_to_rad(8.0):
 			br["mode"] = "arrive"
+			if use_chars and _bld(int(br["plan"].get("bid", -1))).get("type", "") == "field":
+				br["field_step"] = 0
+				br["field_time"] = 0.0
 	else:
 		# 到达：看差事做动作
 		var act := str(br["act"])
 		if br.has("face") and act != "idle":
 			var f: Vector3 = br["face"]
 			_turn(br, atan2(f.x - p.x, f.z - p.z) if act == "work" else atan2(p.x - f.x, p.z - f.z), dt)
+		if br.has("field_step") and combat == null:
+			_tick_field(br, dt)
 		if act == "idle":
 			br["wait"] = float(br["wait"]) - dt
 			if float(br["wait"]) <= 0.0:
@@ -578,7 +721,7 @@ func pose(br: Dictionary) -> Transform3D:
 	elif mode == "fly":
 		y = 0.18 + sin(ph) * 0.06
 		pitch = 0.14
-	elif act == "work":
+	elif act == "work" and mode == "arrive":
 		var crouch: bool = str(_bld(int(br["plan"].get("bid", -1))).get("type", "")) in CROUCH_TYPES
 		pitch = (0.25 + absf(sin(ph * 0.9)) * 0.25) if crouch else absf(sin(ph * 0.9)) * 0.22
 		sy = 0.88 if crouch else 1.0
@@ -592,21 +735,28 @@ func pose(br: Dictionary) -> Transform3D:
 	return Transform3D(basis.scaled(Vector3(SCALE, sy * SCALE, SCALE)), p + Vector3(0, y, 0))
 
 
-func _write() -> void:
+func _write(dt := 0.0) -> void:
 	var lists := {}
 	for m in RANKS:
 		lists[m] = []
 	var swords: Array = []
-	if use_chars:
-		_write_chars()
+	var cam := get_viewport().get_camera_3d() if use_chars and is_inside_tree() else null
+	var eye := to_local(cam.global_position) if cam != null else Vector3.ZERO
 	for k in brains:
 		var br: Dictionary = brains[k]
-		var t := pose(br)
-		if not use_chars:
+		var t := char_xf(br) if use_chars else pose(br)
+		if use_chars:
+			_write_char(br, chars[k], t, eye.distance_to(t.origin) if cam != null else 0.0, dt)
+		if not use_chars or br["lod"] == 2:
+			if use_chars:
+				if br["mode"] != "fly" and combat == null:
+					t = pose(br)
+					t.basis = t.basis.scaled(Vector3.ONE / SCALE)
+				else:
+					t.basis = t.basis.orthonormalized()
 			lists[model_of(int(br["rank"]))].append(t)
 		if str(br["mode"]) == "fly":
-			var so := char_xf(br).origin if use_chars else t.origin
-			swords.append(Transform3D(Basis(Vector3.UP, float(br["yaw"])).scaled(Vector3.ONE * SCALE), so + Vector3(0, -0.02, 0)))
+			swords.append(Transform3D(Basis(Vector3.UP, float(br["yaw"])).scaled(Vector3.ONE * SCALE), t.origin + Vector3(0, -0.02, 0)))
 	for m in RANKS:
 		_fill(_mm[m], lists[m])
 	_fill(_sword, swords)

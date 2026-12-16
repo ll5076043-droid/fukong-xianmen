@@ -194,7 +194,7 @@ func _ready() -> void:
 	lanterns = _mmi("Lanterns", lantern_mesh())
 	trees = _mmi("SakuraTrees", tree_mesh())
 	green_trees = _mmi("LingTrees", Flora.tree_mesh(Flora.GREEN, 0))
-	grass = _mmi("GrassClumps", Flora.scan_bundle("grass_medium_01", Flora.GRASS_PARTS, 3.0, 0.4, 3))
+	grass = _mmi("GrassClumps", Flora.grass_mesh(AppSettings.get_s("quality")))
 	grass.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	ferns = _mmi("Ferns", Flora.scan_bundle("fern_02", Flora.FERN_PARTS, 2.4, 0.35, 5))
 	shrubs = _mmi("Shrubs", Flora.scan_bundle("shrub_02", Flora.SHRUB_PARTS, 1.15, 0.4, 7))
@@ -401,7 +401,11 @@ func apply_quality(q: String) -> void:
 	petals.visible = petals.emitting
 	petals.amount = clampi(tree_pos.size() * 5, 8, 48)
 	trees.multimesh.visible_instance_count = mini(4, tree_pos.size()) if low else -1
+	grass.multimesh.mesh = Flora.grass_mesh(q)
 	grass.multimesh.visible_instance_count = grass.multimesh.instance_count / 3 if low else -1
+	var rim := sect.get_node_or_null("LiveSect/RimFlora") as MultiMeshInstance3D if sect != null else null
+	if rim != null:
+		rim.multimesh.mesh = Flora.grass_mesh(q, true)
 	ferns.visible = not low
 	if vines.mesh != null and vines.mesh.get_surface_count() > 0:
 		(vines.mesh.surface_get_material(0) as ShaderMaterial).set_shader_parameter("sway", 0.0 if low else 1.0)

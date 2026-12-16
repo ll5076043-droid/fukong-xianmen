@@ -7,7 +7,9 @@
 albedo_texture = ExtResource("1")
 normal_enabled = true
 normal_texture = ExtResource("2")
-roughness = 0.62
+normal_scale = 0.48
+roughness = 0.73
+metallic_specular = 0.16
 subsurf_scatter_enabled = false
 rim_enabled = true
-rim = 0.15
+rim = 0.09

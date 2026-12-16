@@ -5,7 +5,8 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.HttpURLConnection;
-import java.net.InetAddress;
+import java.util.Locale;
+import java.util.function.Predicate;
 import java.net.SocketTimeoutException;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
@@ -39,34 +40,49 @@ public final class AiHttp {
 
     /** 返回 null 表示允许；否则是拒绝原因 */
     public static String checkUrl(String u) {
+        return checkUrl(u, host -> true); // JVM mock: no Android dependency
+    }
+
+    /** Android supplies its effective host-specific cleartext policy. Never perform DNS here. */
+    public static String checkUrl(String u, Predicate<String> permitsCleartext) {
         try {
             URL url = new URL(u);
-            String p = url.getProtocol();
-            String h = url.getHost() == null ? "" : url.getHost().toLowerCase();
-            if (h.isEmpty()) return "地址缺少主机名";
-            if ("https".equals(p)) return null;
-            if ("http".equals(p)) return isPrivateHost(h) ? null : "为保护 API Key，公网地址必须使用 https";
-            return "只支持 http/https";
+            String host = url.toURI().getHost();
+            if (host == null || url.getUserInfo() != null) return "主机名或地址格式不正确";
+            String h = host.toLowerCase(Locale.ROOT);
+            // Numeric address forms (including hex/short IPv4) must be canonical dotted decimal.
+            boolean numeric = h.matches("(?:[0-9]+|0x[0-9a-f]+)(?:\\.(?:[0-9]+|0x[0-9a-f]+))*\\.?");
+            int[] ip = numeric ? parseIPv4(h) : null;
+            if (numeric && ip == null) return "IPv4 地址必须使用规范的点分十进制";
+            if ("https".equals(url.getProtocol())) return null;
+            if (!"http".equals(url.getProtocol())) return "只支持 http/https";
+            if (!(h.equals("localhost") || h.equals("127.0.0.1") || isRfc1918(ip)))
+                return "为保护 API Key，公网地址必须使用 https";
+            return permitsCleartext.test(h) ? null : "此主机不在 Android 明文白名单，请使用 https";
         } catch (Exception e) {
-            return "地址格式不正确";
+            return "地址或网络安全策略无效";
         }
     }
 
-    static boolean isPrivateHost(String h) {
-        if (h.equals("localhost") || h.endsWith(".local") || h.equals("10.0.2.2")) return true;
-        if (!h.matches("[0-9.]+")) return false; // 只按字面 IP 判断，不做 DNS 解析
-        String[] a = h.split("\\.");
-        if (a.length != 4) return false;
-        try {
-            int x = Integer.parseInt(a[0]), y = Integer.parseInt(a[1]);
-            return x == 127 || x == 10 || (x == 192 && y == 168) || (x == 172 && y >= 16 && y <= 31);
-        } catch (NumberFormatException e) {
-            return false;
+    private static int[] parseIPv4(String host) {
+        String[] parts = host.split("\\.", -1);
+        if (parts.length != 4) return null;
+        int[] ip = new int[4];
+        for (int i = 0; i < 4; i++) {
+            if (!parts[i].matches("0|[1-9][0-9]{0,2}")) return null;
+            ip[i] = Integer.parseInt(parts[i]);
+            if (ip[i] > 255) return null;
         }
+        return ip;
+    }
+
+    private static boolean isRfc1918(int[] ip) {
+        return ip != null && (ip[0] == 10 || (ip[0] == 192 && ip[1] == 168)
+                || (ip[0] == 172 && ip[1] >= 16 && ip[1] <= 31));
     }
 
     public static String hostOf(String u) {
-        try { return new URL(u).getHost().toLowerCase(); } catch (Exception e) { return ""; }
+        try { return new URL(u).getHost().toLowerCase(Locale.ROOT); } catch (Exception e) { return ""; }
     }
 
     public void post(final int id, final String url, final Map<String, String> headers, final String body,

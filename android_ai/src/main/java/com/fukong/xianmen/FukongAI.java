@@ -1,6 +1,7 @@
 package com.fukong.xianmen;
 import android.app.Activity;
 import android.content.Intent;
+import android.security.NetworkSecurityPolicy;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 import org.json.JSONObject;
@@ -20,16 +21,19 @@ public final class FukongAI extends GodotPlugin {
  @Override public Set<SignalInfo> getPluginSignals() {
   return new HashSet<>(Arrays.asList(new SignalInfo("http_chunk",Integer.class,String.class),new SignalInfo("http_done",Integer.class,Integer.class,String.class,String.class)));
  }
- @UsedByGodot public String urlCheck(String url) { String bad=AiHttp.checkUrl(url); return bad==null?"":bad; }
+ private static String checkEndpoint(String url) {
+  return AiHttp.checkUrl(url, host -> NetworkSecurityPolicy.getInstance().isCleartextTrafficPermitted(host));
+ }
+ @UsedByGodot public String urlCheck(String url) { String bad=checkEndpoint(url); return bad==null?"":bad; }
  @UsedByGodot public String keyInfo() { return vault.info(); }
  @UsedByGodot public String keySet(String key,String url) {
-  String bad=AiHttp.checkUrl(url);if(bad!=null)return "error:"+bad;
+  String bad=checkEndpoint(url);if(bad!=null)return "error:"+bad;
   return vault.set(key,AiHttp.hostOf(url));
  }
  @UsedByGodot public void keyClear() { for(Integer id:pending)http.cancel(id);vault.clear(); }
  @UsedByGodot public void cancel(int id) { if(pending.contains(id))http.cancel(id); }
  @UsedByGodot public void postStream(int id,String url,String headersJson,String body,int timeout) {
-  String bad=AiHttp.checkUrl(url);
+  String bad=checkEndpoint(url);
   if(bad!=null){emitSignal("http_done",id,-4,"",bad);return;}
   if(!pending.add(id)){return;}
   try {

@@ -125,7 +125,7 @@ static func tufts(rims: Array, cens: Array) -> MultiMeshInstance3D:
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_colors = true
-	mm.mesh = Flora.scan_bundle("grass_medium_01", ["mid_b", "small_a", "mid_c"], 3.2, 0.3, 11)
+	mm.mesh = Flora.grass_mesh(AppSettings.get_s("quality"), true)
 	mm.instance_count = pts.size()
 	var cols := [Color(0.40, 0.62, 0.28), Color(0.52, 0.70, 0.33), Color(0.93, 0.62, 0.72), Color(0.98, 0.88, 0.48), Color(0.36, 0.56, 0.25)]
 	for i in pts.size():

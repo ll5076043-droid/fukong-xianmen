@@ -37,10 +37,23 @@ func run() -> void:
 			all_loop = false
 	ok("clips_loop", all_loop)
 	# 片段里每条轨道都指向角色场景里真实存在的骨架
-	var scn: Node3D = (load("res://models/chars/disciple_m.scn") as PackedScene).instantiate()
+	var scn: Node3D = DiscipleAnim.instantiate_character(0)
 	root.add_child(scn)
 	var sk: Skeleton3D = scn.get_node("Armature/Skeleton3D")
 	ok("skeleton_65", sk != null and sk.get_bone_count() == 65)
+	# 播放器和骨架会动不代表网格已蒙皮：两个性别的六个部件都必须实际绑定。
+	for gender in 2:
+		var actor: Node3D = scn if gender == 0 else DiscipleAnim.instantiate_character(1)
+		if gender == 1:
+			root.add_child(actor)
+		var skeleton := actor.get_node("Armature/Skeleton3D") as Skeleton3D
+		for part_name in ["Eyebrows", "Eyes", "Body", "Robe", "Hair", "Shoes"]:
+			var part := skeleton.get_node_or_null(part_name) as MeshInstance3D
+			var bound := part != null and part.skin != null and not part.skeleton.is_empty()
+			bound = bound and part.get_node_or_null(part.skeleton) == skeleton and part.get_skin_reference() != null
+			ok("skin_bound_%d_%s" % [gender, part_name], bound)
+		if gender == 1:
+			actor.queue_free()
 	var bad := 0
 	var a: Animation = lib.get_animation("Walk_Loop")
 	for t in a.get_track_count():
@@ -48,8 +61,12 @@ func run() -> void:
 		if not p.begins_with("Armature/Skeleton3D:") or sk.find_bone(p.get_slice(":", 1)) < 0:
 			bad += 1
 	ok("tracks_resolve", bad == 0, str(bad))
-	for nm in ["Body", "Robe", "Hair"]:
+	for nm in ["Body", "Robe", "Hair", "Shoes"]:
 		ok("part_" + nm, scn.find_child(nm, true, false) is MeshInstance3D)
+	for clip in ["Meditate_Loop", "Farm_PlantSeed", "Farm_Harvest"]:
+		ok("shoes_under_robe_" + clip, DiscipleAnim._hides_shoes(clip))
+	for clip in ["Fixing_Kneeling", "Farm_Watering", "Walk_Loop"]:
+		ok("shoes_visible_" + clip, not DiscipleAnim._hides_shoes(clip))
 	# 身体只留头颈手、外加脚（布鞋），不会和袍子穿插
 	var body: MeshInstance3D = scn.find_child("Body", true, false)
 	var tris := 0

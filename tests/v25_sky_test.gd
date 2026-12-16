@@ -53,8 +53,17 @@ func _init() -> void:
 	ok("sky_background", sl.env.background_mode == Environment.BG_SKY and sl.env.sky != null)
 	ok("agx_tonemap", sl.env.tonemap_mode == Environment.TONE_MAPPER_AGX)
 	ok("cloud_sea_exists", sl.sea != null and sl.sea.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
+	var ridges := SkyLook.ridge_mesh()
+	ok("cached_ridges", sl.mountains.mesh == ridges and ridges.get_surface_count() == 1)
+	ok("ridge_budget", ridges.surface_get_array_index_len(0) == 2048 * 3 and sl.mountains.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
+	var verts: PackedVector3Array = ridges.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	for layer in 2:
+		var start := layer * (SkyLook.RIDGE_STEPS + 1) * 2
+		var end := start + SkyLook.RIDGE_STEPS * 2
+		ok("closed_ridge_%d" % layer, verts[start] == verts[end] and verts[start + 1] == verts[end + 1])
 	for q in ["low", "medium", "high"]:
 		sl.apply_quality(q)
+		ok("quality_%s_ridges" % q, sl.mountains.visible == (q != "low") and sl._sea_mat.get_shader_parameter("jade_sea") == sl.mountains.visible)
 		ok("quality_%s_shadow" % q, sl.sun.shadow_enabled == (q != "low"))
 		ok("quality_%s_glow" % q, sl.env.glow_enabled == (q != "low"))
 		ok("quality_%s_msaa" % q, root.msaa_3d == [Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X][["low", "medium", "high"].find(q)])

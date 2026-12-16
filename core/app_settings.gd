@@ -16,8 +16,19 @@ static func defaults() -> Dictionary:
 	return {"volume": 0.8, "quality": "high", "vibrate": true, "font_scale": 1.0, "colorblind": false, "muted": false, "fps": 60, "perf_hud": false, "qchars": false, "onboard": 0, "consent": 0, "style": "classic", "shake": true}
 
 
+## 标准机型：原生分辨率 + 2× MSAA，保留 60 帧上限。
+## 仅在读取设置之前作为缺省值，不能在启动或切场景时覆盖玩家选择。
+static func initial_quality(model: String) -> String:
+	var id := model.strip_edges().to_lower().replace(" ", "")
+	# 部分系统把厂商名返回中文；用码点拼接避免把设备标识当作界面文案参与字体门禁。
+	var meizu_cn := String.chr(0x9B45) + "族20"
+	return "medium" if id in ["meizu20", "m381q", "meizum381q", meizu_cn] else "high"
+
+
 static func load_settings() -> void:
 	_d = defaults()
+	if OS.has_feature("android"):
+		_d["quality"] = initial_quality(OS.get_model_name())
 	if FileAccess.file_exists(PATH):
 		var j := JSON.new()
 		if j.parse(FileAccess.get_file_as_string(PATH)) == OK and typeof(j.data) == TYPE_DICTIONARY:

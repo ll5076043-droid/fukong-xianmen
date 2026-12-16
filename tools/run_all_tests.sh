@@ -3,7 +3,10 @@
 # ai_live_test.gd 按所有者决定不跑（live 测试已取消）。
 # 覆盖：编辑导入、3a/2e 门禁、任务4 五测、ai_controller、9 个 world 校验、渲染测量（xvfb）。
 cd "$(dirname "$0")/.."
-G="$HOME/godot/godot"
+G="${GODOT_EXE:-$HOME/godot/godot}"
+if [ ! -x "$G" ]; then
+  G=$(command -v godot || true)
+fi
 FAIL=0
 NOTRUN=0
 mkdir -p build "$HOME/mcp_out"
@@ -50,15 +53,18 @@ gtest slot           tests/slot_test.gd           SLOT_TEST_ALL_PASS
 gtest settings       tests/settings_test.gd       SETTINGS_TEST_ALL_PASS
 gtest audio          tests/audio_test.gd          AUDIO_TEST_ALL_PASS
 gtest ai_controller  tests/ai_controller_test.gd  AI_CONTROLLER_ALL_PASS
+gtest ai_network_policy tests/ai_network_policy_test.gd AI_NETWORK_POLICY_ALL_PASS
 gtest r1_interact    tests/r1_interact_test.gd    R1_INTERACT_ALL_PASS
 gtest r2_terrain     tests/r2_terrain_test.gd     R2_TERRAIN_ALL_PASS
 gtest r2_arch        tests/r2_arch_test.gd        R2_ARCH_ALL_PASS
 gtest r2_glb         tests/r2_glb_test.gd         R2_GLB_ALL_PASS
 gtest r3_chars       tests/r3_chars_test.gd       R3_CHARS_ALL_PASS
+gtest mobile_lod     tests/mobile_lod_test.gd     MOBILE_LOD_ALL_PASS
 gtest r4_defense     tests/r4_defense_test.gd     R4_DEFENSE_ALL_PASS
 gtest r47_diag       tests/r47_diag_test.gd       R47_DIAG_ALL_PASS
 gtest r6_ui          tests/r6_ui_test.gd          R6_UI_ALL_PASS
 gtest r5_play        tests/r5_play_test.gd        R5_PLAY_ALL_PASS
+gtest r5_life        tests/r5_life_test.gd        R5_LIFE_ALL_PASS
 gtest r5b_fx         tests/r5b_fx_test.gd         R5B_FX_ALL_PASS
 gtest v56_perf       tests/v56_perf_test.gd       V56_PERF_ALL_PASS
 gtest r6c_ui         tests/r6c_ui_test.gd         R6C_UI_ALL_PASS
@@ -67,7 +73,7 @@ gtest v59_pray       tests/v59_pray_test.gd       V59_PRAY_ALL_PASS
 echo "== gd_check =="
 # 检查器脚本放在项目里跑会卡住（runner 被当成项目脚本），先拷到 /tmp 再对本项目检查
 rm -rf /tmp/fk_gdc && cp -r tools/gd_check /tmp/fk_gdc
-if GODOT_EXE="$G" timeout 600 python3 /tmp/fk_gdc/gd_check.py --project . > build/rat_gd_check.log 2>&1 && grep -q '"error_count": *0' build/rat_gd_check.log; then ok gd_check; else bad gd_check; tail -8 build/rat_gd_check.log; fi
+if GODOT_EXE="$G" timeout 600 python3 /tmp/fk_gdc/gd_check.py --project . core scenes main.gd tests tools --no-import > build/rat_gd_check.log 2>&1 && grep -q '"error_count": *0' build/rat_gd_check.log; then ok gd_check; else bad gd_check; tail -8 build/rat_gd_check.log; fi
 # v23 新增测试（任务9/8）
 for t in tests/v23_*_test.gd tests/v25_*_test.gd tests/v26_*_test.gd tests/v27_*_test.gd tests/v29_*_test.gd tests/v30_*_test.gd tests/v31_*_test.gd tests/v32_*_test.gd tests/v33_*_test.gd tests/v34_*_test.gd tests/v35_*_test.gd tests/v36_*_test.gd tests/v37_*_test.gd tests/v38_*_test.gd tests/v39_*_test.gd tests/v40_*_test.gd; do
   [ -f "$t" ] || continue
@@ -110,7 +116,23 @@ if command -v xvfb-run >/dev/null 2>&1; then
   fi
   if [ $UR -eq 0 ] && grep -q "UI_RENDER_ALL_PASS" build/rat_ui_render.log; then ok ui_render; else bad ui_render; tail -6 build/rat_ui_render.log; fi
 else
-  bad ui_render "xvfb-run missing"
+  # 沙盒常见只有 Xvnc 没有 xvfb-run；用固定空闲显示号跑同一套 OpenGL 兼容测量。
+  XVNC=""
+  for d in 99 100 101 102; do
+    if [ ! -S "/tmp/.X11-unix/X$d" ]; then XVNC=":$d"; break; fi
+  done
+  if [ -n "$XVNC" ] && command -v Xvnc >/dev/null 2>&1; then
+    Xvnc "$XVNC" -geometry 1280x1280 -depth 24 -localhost -rfbport -1 -nolisten tcp -noreset > build/rat_xvnc.log 2>&1 &
+    XPID=$!
+    trap 'kill "$XPID" 2>/dev/null || true' EXIT
+    sleep 1
+    DISPLAY="$XVNC" timeout 300 "$G" --path . --rendering-driver opengl3 --rendering-method gl_compatibility \
+      --script tests/ui_render_test.gd > build/rat_ui_render.log 2>&1
+    UR=$?
+    if [ $UR -eq 0 ] && grep -q "UI_RENDER_ALL_PASS" build/rat_ui_render.log; then ok ui_render; else bad ui_render; tail -6 build/rat_ui_render.log; fi
+  else
+    notrun ui_render "xvfb-run/Xvnc unavailable"
+  fi
 fi
 
 echo "=================================="

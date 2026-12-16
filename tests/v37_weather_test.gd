@@ -83,6 +83,13 @@ func run() -> void:
 	SectScenery.tint_clouds(SkyLook.sample(0.5))
 	var day_lit: Color = SectScenery._cloud_mat.get_shader_parameter("lit")
 	ok("cloud_tint_daynight", day_lit.get_luminance() > night_lit.get_luminance() + 0.2)
+	var prev_day := sky.fixed_day_frac
+	sky.fixed_day_frac = 0.5
+	sc._process_body(0.016)
+	sky.fixed_day_frac = 0.0
+	sc._process_body(0.016)
+	ok("night_clouds_on_first_frame", SectScenery._cloud_mat.get_shader_parameter("lit") == night_lit)
+	sky.fixed_day_frac = prev_day
 	# 常驻粒子不画空槽黑斑
 	var vfx: SectVfx = sect.vfx
 	ok("mist_shader", (vfx.mist.mesh as QuadMesh).material is ShaderMaterial and ((vfx.mist.mesh as QuadMesh).material as ShaderMaterial).shader.code.contains("discard"))

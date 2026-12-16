@@ -42,6 +42,34 @@ static func has(kind: String) -> bool:
 	return kind in KINDS
 
 
+## 与 GLB 同轴、同底面、同包围盒（2.10 × 0.96 × 0.967）。
+## 两档都保持灰瓦和朱柱；中景补柱脚、瓦垄和屋脊，远景只保留剪影。
+static func corridor_lod_mesh(far: bool) -> ArrayMesh:
+	return build("corridor_far" if far else "corridor_mid", func(): _corridor_proxy(far), true)
+
+
+static func _corridor_proxy(far: bool) -> void:
+	var tile := Color(0.58, 0.54, 0.48)
+	box(Vector3.ZERO, 1.0, 0.04, 0.37, C_STONE_D)
+	for side in [-1.0, 1.0]:
+		var z: float = side * 0.33
+		for x in [-0.91, 0.0, 0.91]:
+			var p := Vector3(x, 0.04, z)
+			cyl(p, 0.03, 0.58, C_RED_D, 4 if far else 8)
+			if not far:
+				cyl(p, 0.046, 0.055, C_STONE, 8)
+		box(Vector3(0, 0.55, z), 1.0, 0.06, 0.036, C_WOOD)
+		var strips := 1 if far else 32
+		for i in strips:
+			var a := lerpf(-1.05, 1.05, float(i) / strips)
+			var b := lerpf(-1.05, 1.05, float(i + 1) / strips)
+			var eave: float = side * 0.4835
+			var col := tile if i % 2 == 0 else tile.darkened(0.12)
+			_quad(false, Vector3(a, 0.60, eave), Vector3(b, 0.60, eave), Vector3(b, 0.93, 0), Vector3(a, 0.93, 0), Vector3.UP, col)
+		box(Vector3(0, 0.57, side * 0.465), 1.05, 0.03, 0.018, C_RED_D)
+	box(Vector3(0, 0.91, 0), 1.05, 0.05, 0.036, tile.darkened(0.28))
+
+
 static func tier_of(lvl: int) -> int:
 	return 0 if lvl <= 2 else (1 if lvl <= 4 else 2)
 
@@ -269,12 +297,12 @@ static func platform(c: Vector3, sx: float, h: float, sz: float, col := C_STONE,
 
 
 ## 殿身：屋边柱 + 墙 + 正门 + 格窗
-static func walls(c: Vector3, sx: float, h: float, sz: float, wall := C_WALL, column := C_RED, door := true) -> void:
+static func walls(c: Vector3, sx: float, h: float, sz: float, wall := C_WALL, column := C_RED, door := true, posts := 0) -> void:
 	box(c, sx * 0.92, h, sz * 0.9, wall)
 	# 下碱
 	box(c, sx * 0.93, h * 0.16, sz * 0.91, C_STONE_D)
 	# 柱：四角 + 正面等距
-	var nf := maxi(2, int(round(sx / 0.32)) + 1)
+	var nf := posts if posts >= 2 else maxi(2, int(round(sx / 0.32)) + 1)
 	for i in nf:
 		var x := lerpf(-sx, sx, float(i) / (nf - 1))
 		cyl(c + Vector3(x, 0, sz), 0.055, h, column, 6)
@@ -296,7 +324,7 @@ static func walls(c: Vector3, sx: float, h: float, sz: float, wall := C_WALL, co
 
 ## 屋顶：四坡顶（L>0，正脊长 L）或攒尖（L=0）。W/D 为屋边口半宽/半深，H 为举高，lift 为翼角起翘。
 ## 瓦垄用相邻条带明暗交替表现；屋边口一圈彩画封屋边板；屋边下一圈暗色椽底。
-static func roof(base: Vector3, W: float, D: float, H: float, L: float, tile: Color, lift := 0.22, fascia := C_BAND, rings := 6, edge := 8) -> void:
+static func roof(base: Vector3, W: float, D: float, H: float, L: float, tile: Color, lift := 0.22, fascia := C_BAND, rings := 6, edge := 8, gilt := false) -> void:
 	var R: Array = []
 	for k in rings + 1:
 		var t := float(k) / rings
@@ -336,7 +364,13 @@ static func roof(base: Vector3, W: float, D: float, H: float, L: float, tile: Co
 		var a: Vector3 = R[0][i]
 		var b: Vector3 = R[0][(i + 1) % n]
 		var out := Vector3((a.x + b.x) * 0.5 - base.x, 0, (a.z + b.z) * 0.5 - base.z).normalized()
-		_quad(false, a, b, b - Vector3.UP * th, a - Vector3.UP * th, out, fascia)
+		# 大殿用分色压边，金线和青绿边板共用原材质，不叠共面几何。
+		if gilt:
+			var trim := Vector3.UP * 0.021
+			_quad(false, a, b, b - trim, a - trim, out, C_GOLD)
+			_quad(false, a - trim, b - trim, b - Vector3.UP * th, a - Vector3.UP * th, out, fascia)
+		else:
+			_quad(false, a, b, b - Vector3.UP * th, a - Vector3.UP * th, out, fascia)
 		var ai := Vector3(base.x + (a.x - base.x) * 0.72, base.y - th, base.z + (a.z - base.z) * 0.72)
 		var bi := Vector3(base.x + (b.x - base.x) * 0.72, base.y - th, base.z + (b.z - base.z) * 0.72)
 		_quad(false, a - Vector3.UP * th, b - Vector3.UP * th, bi, ai, Vector3.DOWN, C_WOOD.darkened(0.3))
@@ -397,17 +431,43 @@ static func _k_hall(tier: int) -> void:
 	platform(Vector3.ZERO, 1.75, 0.22, 1.35)
 	platform(Vector3(0, 0.22, -0.05), 1.5, 0.18, 1.12)
 	var y := 0.4
-	walls(Vector3(0, y, -0.05), 1.15, 0.95, 0.75)
-	roof(Vector3(0, y + 0.95, -0.05), 1.48, 1.06, 0.38, 2.0, C_TILE_Y, 0.2)
+	# 四柱三开间，留出中门与两侧格窗；斗拱落在柱头上，避免穿过瓦面。
+	walls(Vector3(0, y, -0.05), 1.15, 0.95, 0.75, C_WALL, C_RED, true, 4)
+	# 上层留暖金，下层青瓦压住明度，金边勾出两层飞边。
+	var lacquer := Color(0.075, 0.24, 0.24)
+	roof(Vector3(0, y + 0.95, -0.05), 1.48, 1.06, 0.38, 2.0, Color(0.105, 0.34, 0.32), 0.23, lacquer, 6, 8, true)
+	for i in 4:
+		var bx := lerpf(-1.15, 1.15, i / 3.0)
+		cyl(Vector3(bx, y, 0.70), 0.085, 0.085, C_STONE_D, 8, 0.067)
+		box(Vector3(bx, y + 0.72, 0.72), 0.08, 0.065, 0.09, C_RED_D)
+		box(Vector3(bx, y + 0.785, 0.74), 0.14, 0.025, 0.11, C_GOLD)
+		box(Vector3(bx, y + 0.81, 0.75), 0.17, 0.065, 0.14, C_BAND)
+	# 双扇门、铜钉和横向窗格。
+	box(Vector3(0, y, 0.656), 0.009, 0.645, 0.009, C_LATTICE)
+	for side in [-1.0, 1.0]:
+		box(Vector3(side * 0.05, y + 0.29, 0.664), 0.014, 0.054, 0.012, C_GOLD)
+		for row in 2:
+			box(Vector3(side * 0.6325, y + 0.40 + row * 0.13, 0.652), 0.20, 0.013, 0.007, C_WOOD_L)
 	walls(Vector3(0, y + 1.22, -0.05), 0.82, 0.42, 0.5, C_RED, C_RED, false)
-	roof(Vector3(0, y + 1.64, -0.05), 1.18, 0.8, 0.62, 1.2, C_TILE_Y, 0.3)
+	roof(Vector3(0, y + 1.64, -0.05), 1.18, 0.8, 0.62, 1.2, C_TILE_Y.darkened(0.17), 0.32, lacquer, 6, 8, true)
 	box(Vector3(0, y + 1.3, 0.47), 0.2, 0.2, 0.02, C_BAND)
 	box(Vector3(0, y + 1.33, 0.49), 0.16, 0.14, 0.01, C_GOLD)
+	# 屋脊宝珠：三层收分，与中轴对齐，在远景也形成清楚的金色焦点。
+	cyl(Vector3(0, y + 2.30, -0.05), 0.075, 0.09, C_GOLD, 8, 0.055)
+	cyl(Vector3(0, y + 2.39, -0.05), 0.055, 0.10, C_TILE_Y, 8, 0.025)
+	cyl(Vector3(0, y + 2.49, -0.05), 0.024, 0.12, C_GOLD, 6, 0.0)
 	for s in [-1.0, 1.0]:
 		cyl(Vector3(s * 0.9, 0.4, 1.12), 0.09, 0.22, C_BRONZE, 8, 0.12)
 		cyl(Vector3(s * 0.9, 0.62, 1.12), 0.12, 0.06, C_BRONZE, 8, 0.05)
 	if tier >= 1:
-		lanterns(Vector3(0, y, -0.05), 1.1, 0.8, y + 0.95, 4)
+		# 灯笼挂在下边内侧，挂点用相对台基的高度。
+		for x in [-1.04, -0.45, 0.45, 1.04]:
+			var hook := Vector3(x, y + 0.87, 0.91)
+			box(hook - Vector3.UP * 0.10, 0.006, 0.11, 0.006, C_WOOD)
+			cyl(hook - Vector3.UP * 0.24, 0.062, 0.14, Color(1.0, 0.27, 0.09), 8, 0.062, true)
+			for drop in [0.11, 0.25]:
+				cyl(hook - Vector3.UP * drop, 0.052, 0.018, C_GOLD, 6)
+			box(hook - Vector3.UP * 0.32, 0.012, 0.07, 0.012, C_RED_D)
 	if tier >= 2:
 		ring(Vector3(0, 0.41, 0.95), 0.3, 0.05, C_QI, 20)
 

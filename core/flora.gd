@@ -227,6 +227,97 @@ const SHRUB_PARTS := ["shrub_02_b", "shrub_02_d"]
 const ROCK_PARTS := ["rock08", "rock09", "rock10", "rock12"]
 
 
+## 均衡、流畅：每片草叶用 5 个顶点拼出弯曲的窄叶，不采样透明贴图。
+## 两种草丛各缓存一个网格，精致档才加载扫描草模型。
+const BLADE_SHADER := """
+shader_type spatial;
+render_mode cull_disabled, diffuse_lambert, specular_disabled;
+uniform vec3 root_tint : source_color = vec3(0.21, 0.32, 0.13);
+uniform vec3 tip_tint : source_color = vec3(0.62, 0.74, 0.33);
+void vertex() {
+	float phase = dot(MODEL_MATRIX[3].xz, vec2(0.42, 0.27)) + TIME * 1.7;
+	VERTEX.xz += vec2(0.032, 0.014) * sin(phase) * UV.y * UV.y;
+}
+void fragment() {
+	vec3 leaf = mix(root_tint, tip_tint, UV.y) * UV.x;
+	ALBEDO = leaf;
+	BACKLIGHT = leaf * 0.56;
+	ROUGHNESS = 0.95;
+}
+"""
+
+
+static func grass_mesh(quality: String, rim := false) -> ArrayMesh:
+	if quality == "high":
+		if rim:
+			return scan_bundle("grass_medium_01", ["mid_b", "small_a", "mid_c"], 3.2, 0.3, 11)
+		return scan_bundle("grass_medium_01", GRASS_PARTS, 3.0, 0.4, 3)
+	var key := "blades_rim" if rim else "blades"
+	if _scan.has(key):
+		return _scan[key]
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 11 if rim else 3
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var clumps := 3 if rim else 5
+	for i in clumps:
+		var a := TAU * i / clumps
+		var center := Vector3(cos(a), 0, sin(a)) * (0.18 if rim else 0.31)
+		var h := 0.34 if rim else (0.46 if i == 0 else 0.30)
+		for j in 16:
+			var angle := TAU * (j + rng.randf()) / 16.0
+			var dir := Vector3(cos(angle), 0.0, sin(angle))
+			var base := center + dir * rng.randf_range(0.01, 0.10) - Vector3.UP * 0.065
+			var side := dir.cross(Vector3.UP) * rng.randf_range(0.005, 0.012)
+			var bend := dir * rng.randf_range(0.09, 0.32)
+			var rise := Vector3.UP * h * rng.randf_range(0.50, 1.14)
+			var mid := base + rise * 0.63 + bend * 0.27
+			var light := rng.randf_range(0.72, 1.12)
+			var start := (i * 16 + j) * 5
+			st.set_normal((Vector3.UP + dir * 0.35).normalized())
+			st.set_uv(Vector2(light, 0.0))
+			st.add_vertex(base - side)
+			st.add_vertex(base + side)
+			st.set_uv(Vector2(light, 0.63))
+			st.add_vertex(mid - side * 0.68)
+			st.add_vertex(mid + side * 0.68)
+			st.set_uv(Vector2(light, 1.0))
+			st.add_vertex(base + rise + bend)
+			for idx in [0, 1, 2, 2, 1, 3, 2, 3, 4]:
+				st.add_index(start + idx)
+	var mesh := st.commit()
+	var mat := ShaderMaterial.new()
+	mat.shader = Shader.new()
+	mat.shader.code = BLADE_SHADER
+	mesh.surface_set_material(0, mat)
+	_scan[key] = mesh
+	return mesh
+
+
+## 草丛原图为黑底 JPEG，没有 alpha；用绿色通道去底，避免整张面片参与透明混合。
+## 只读取一次颜色，根部略暗，背光面保留草色。
+const GRASS_SHADER := """
+shader_type spatial;
+render_mode cull_disabled, diffuse_lambert, specular_disabled;
+uniform sampler2D blade_tex : filter_linear_mipmap, repeat_disable;
+uniform vec3 root_tint : source_color = vec3(0.27, 0.39, 0.18);
+uniform vec3 tip_tint : source_color = vec3(0.60, 0.72, 0.32);
+varying float height_tint;
+void vertex() {
+	height_tint = smoothstep(0.0, 0.85, VERTEX.y);
+}
+void fragment() {
+	// 不做 sRGB 解码，保证两种渲染器按同一 JPEG 亮度裁切。
+	float blade = texture(blade_tex, UV).g;
+	if (blade < 0.085) { discard; }
+	vec3 leaf = mix(root_tint, tip_tint, height_tint) * (0.76 + 0.7 * blade);
+	ALBEDO = leaf;
+	BACKLIGHT = leaf * 0.36;
+	ROUGHNESS = 0.95;
+}
+"""
+
+
 ## 把多个实拍网格合成一个（每种物件一个 MultiMesh 一次绘制）
 static func scan_bundle(asset: String, parts: Array, scale: float, spread: float, seed: int) -> ArrayMesh:
 	var key := "bundle_%s_%d" % [asset, seed]
@@ -252,6 +343,12 @@ static func scan_bundle(asset: String, parts: Array, scale: float, spread: float
 		any = true
 	if any:
 		st.commit(out)
+		if asset == "grass_medium_01" and mat is BaseMaterial3D and mat.albedo_texture != null:
+			var grass := ShaderMaterial.new()
+			grass.shader = Shader.new()
+			grass.shader.code = GRASS_SHADER
+			grass.set_shader_parameter("blade_tex", mat.albedo_texture)
+			mat = grass
 		if mat != null:
 			out.surface_set_material(0, mat)
 	_scan[key] = out

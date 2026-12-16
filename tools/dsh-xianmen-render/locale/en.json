@@ -1,0 +1,1 @@
+{"meta":{"title":"Xianmen render checks","description":"Run /xmrender at the project root with full access to capture both scenes using an isolated save. Allow 1–4 minutes in the background. Use /xmrender status for progress and results. Each run creates a new folder under shots with PNGs, frame samples and a performance report. Software rendering is not device FPS."}}
