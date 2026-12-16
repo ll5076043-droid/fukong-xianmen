@@ -53,3 +53,9 @@ Known open: robe self-shadow speckles, beast.gdshader untested on device, owner 
 - 御剑落地：飞行末端悬停在工位上方 LAND_H=0.45、水平速度归零；高度弧改 sin²（起落垂直速度为 0）；水平进度比高度晚起早停，起飞先拔高、落点上方先停再降。新状态 land（LAND_T 0.75 s）：前 60% 缓降并收前倾、边降边旋身向工位，接地放一圈灵光；之后收势 Idle_Loop、飞剑缩小收回；再进 settle（≥0.20 s、<8°）后开工。
 - tests/r8_landing_test.gd（R8_LANDING_ALL_PASS）：真实宗门搬迁灵田触发两条路线（远飞 35.5、受阻短程 9.7），检查顺序 fly→land→settle→arrive、无高度跳变、无滑步回弹、软着陆、不低空穿建筑、落点不在他建筑、剑在降落中显示且开工前收回、片段顺序、站定时长、首帧面向、落地途中远景往返不错片段；同 bid 小挪仍步行。拍图 shots/r8-landing-20261216-godot472/（Xvfb + llvmpipe GL Compatibility，固定 60 Hz 模拟步长）。
 - 观察：飞剑模型按旧简模 SCALE 1.3，配真人比例角色显得很长，未改，待主人定。
+
+## v66 vc66 8.26.0 (2026-12-16) — R5 合并 + 御剑落地 + 闲置/转身
+- R5 快照合入 v65（branch r8-landing → main）；land 模式（LAND_H/LAND_T/LAND_TOUCH）；SWORD_CHAR_K 0.5 飞剑按真人比例。
+- _turn_step 限速 TURN_RATE 4 rad/s，>20° 原地踏步（Walk 0.7x），<6° 收；闲置 IDLE_SET 换姿势、40% 四顾。tests/r9_idle_test.gd R9_IDLE_ALL_PASS；r5_life/r8 settle 允许转身踏步。
+- FukongAI AAR 按 R5 manifest 重编（usesCleartextTraffic=false），否则 export 网络策略检查失败。RUN_ALL_TESTS_PASS 65 步。tag v66-8.26.0，apk-godot 2409e5a。未实机验证。
+- 下一项：小跑、台阶脚底接地、打坐过渡、行礼社交、炼丹采药、发丝衣摆、多人错峰。Crouch_Idle_Loop 在截图里看不出明显下蹲。
