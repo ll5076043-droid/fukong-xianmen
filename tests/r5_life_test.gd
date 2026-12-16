@@ -62,7 +62,8 @@ func ground_arrival(w: Dictionary, station: Dictionary) -> void:
 		if br.mode == "walk":
 			correct_clips = correct_clips and ap.current_animation.begins_with("Walk_")
 		elif br.mode == "settle":
-			correct_clips = correct_clips and ap.current_animation == "Idle_Loop"
+			# 转角大时原地踏步（R5 转身），其余收势站定
+			correct_clips = correct_clips and (ap.current_animation == "Idle_Loop" or (br.get("turning", false) and ap.current_animation.begins_with("Walk_")))
 			settled = settled and ch.position.distance_to(target) < 0.015
 			still_time += DT
 		elif br.mode == "arrive":

@@ -21,6 +21,13 @@ const LAND_H := 0.45
 const LAND_T := 0.75
 const LAND_TOUCH := 0.6
 const FLY_PITCH := 0.12
+## 飞剑本是给旧简模（SCALE 1.3）做的，真人比例角色脚下按这个比例缩，剑长约 0.8 格
+const SWORD_CHAR_K := 0.5
+## R5 原地转身：限速转身（不再整个人瞬间旋过去），转角大时原地踏步；闲置时换姿势、偶尔四顾
+const TURN_RATE := 4.0
+const TURN_ON := deg_to_rad(20.0)
+const TURN_OFF := deg_to_rad(6.0)
+const IDLE_SET := ["Idle_Loop", "Idle_FoldArms_Loop", "Idle_Loop", "Yes", "Idle_FoldArms_Loop", "Crouch_Idle_Loop"]
 const SCALE := 1.3          # 远景下看得清（建筑约 1.9 格宽）
 const FAR := 16.0
 const SPARK_MAX := 96
@@ -160,6 +167,8 @@ func clip_of(br: Dictionary) -> String:
 		return "Idle_FoldArms_Loop"
 	if mode == "land":
 		return "Idle_FoldArms_Loop" if land_u(br) < LAND_TOUCH else "Idle_Loop"
+	if br.get("turning", false) and (mode == "settle" or mode == "arrive"):
+		return "Walk_Formal_Loop" if int(br["rank"]) >= 2 else "Walk_Loop"
 	if mode == "settle":
 		return "Idle_Loop"
 	if act == "work":
@@ -175,6 +184,8 @@ func clip_of(br: Dictionary) -> String:
 		return "Meditate_Loop"
 	if act == "secl":
 		return "Meditate_Loop"
+	if act == "idle" and br.has("idle_clip"):
+		return str(br["idle_clip"])
 	return ["Idle_Loop", "Idle_FoldArms_Loop", "Idle_Talking_Loop", "Idle_Loop"][k % 4]
 
 
@@ -254,7 +265,12 @@ func _write_char(br: Dictionary, ch: Node3D, t: Transform3D, distance: float, dt
 			br["anim_dt"] = elapsed
 			return
 	br["anim_dt"] = 0.0
-	ap.speed_scale = 1.25 * clampf(float(br.get("walk_speed", WALK_SPEED)) / WALK_SPEED, 0.12, 1.0) if str(br["mode"]) == "walk" else 1.0
+	if str(br["mode"]) == "walk":
+		ap.speed_scale = 1.25 * clampf(float(br.get("walk_speed", WALK_SPEED)) / WALK_SPEED, 0.12, 1.0)
+	elif br.get("turning", false):
+		ap.speed_scale = 0.7
+	else:
+		ap.speed_scale = 1.0
 	ap.advance(0.0 if resume_field else elapsed)
 
 
@@ -749,10 +765,11 @@ func _tick(br: Dictionary, dt: float) -> void:
 	elif mode == "settle":
 		var face: Vector3 = br["face"]
 		var want := atan2(face.x - p.x, face.z - p.z)
-		_turn(br, want, dt)
+		_turn_step(br, want, dt)
 		br["settle_t"] = float(br["settle_t"]) + dt
 		if float(br["settle_t"]) >= WORK_SETTLE and absf(angle_difference(float(br["yaw"]), want)) < deg_to_rad(8.0):
 			br["mode"] = "arrive"
+			br["turning"] = false
 			if use_chars and _bld(int(br["plan"].get("bid", -1))).get("type", "") == "field":
 				br["field_step"] = 0
 				br["field_time"] = 0.0
@@ -761,7 +778,11 @@ func _tick(br: Dictionary, dt: float) -> void:
 		var act := str(br["act"])
 		if br.has("face") and act != "idle":
 			var f: Vector3 = br["face"]
-			_turn(br, atan2(f.x - p.x, f.z - p.z) if act == "work" else atan2(p.x - f.x, p.z - f.z), dt)
+			_turn_step(br, atan2(f.x - p.x, f.z - p.z) if act == "work" else atan2(p.x - f.x, p.z - f.z), dt)
+		elif br.has("look"):
+			_turn_step(br, float(br["look"]), dt)
+			if not br["turning"]:
+				br.erase("look")
 		if br.has("field_step") and combat == null:
 			_tick_field(br, dt)
 		if act == "idle":
@@ -769,17 +790,45 @@ func _tick(br: Dictionary, dt: float) -> void:
 			if float(br["wait"]) <= 0.0:
 				if br.get("idled", false):
 					br["idled"] = false
+					br["turning"] = false
+					br.erase("look")
+					br.erase("idle_clip")
 					br.erase("face")
 					_go(br, _spot(br, {"act": "idle"}, {"seed": br["phase"]}))
 				else:
 					br["idled"] = true
 					br["wait"] = 1.5 + _rng.randf() * 3.5
+					_idle_vary(br)
 		elif act == "cult" or act == "secl":
 			var rate := 0.12 if act == "cult" else 0.3
 			if _rng.randf() < rate * dt * 60.0 * 0.25:
 				var col := Color(0.62, 0.95, 1.0, 0.9) if int(br["realm"]) < 2 else Color(1.0, 0.86, 0.5, 0.9)
 				_emit(p + Vector3(_rng.randf_range(-0.35, 0.35), 0.3 + _rng.randf() * 0.5, _rng.randf_range(-0.35, 0.35)), Vector3(0, 0.55, 0), col, 1.1)
 	br["pos"] = p
+
+
+## 站着转身：角速度封顶 TURN_RATE，超过 TURN_ON 才算"转身"（原地踏步），小于 TURN_OFF 收住
+func _turn_step(br: Dictionary, want: float, dt: float) -> void:
+	var y := float(br["yaw"])
+	var d := wrapf(want - y, -PI, PI)
+	var turning: bool = br.get("turning", false)
+	if absf(d) > TURN_ON:
+		turning = true
+	elif absf(d) < TURN_OFF:
+		turning = false
+	br["turning"] = turning
+	var step := signf(d) * minf(absf(d) * minf(1.0, dt * 8.0), TURN_RATE * dt)
+	br["yaw"] = y + step
+
+
+## 闲置换姿势：表现层 RNG，不进存档；偶尔四顾（原地转向一个新方向）
+func _idle_vary(br: Dictionary) -> void:
+	var c := str(IDLE_SET[_rng.randi() % IDLE_SET.size()])
+	br["idle_clip"] = c
+	if c == "Yes":
+		br["wait"] = maxf(float(br["wait"]), _char_lib.get_animation("Yes").length if _char_lib != null else 2.5)
+	if c != "Crouch_Idle_Loop" and _rng.randf() < 0.4:
+		br["look"] = float(br["yaw"]) + (1.0 if _rng.randf() < 0.5 else -1.0) * _rng.randf_range(deg_to_rad(40.0), deg_to_rad(130.0))
 
 
 func _turn(br: Dictionary, want: float, dt: float) -> void:
@@ -845,7 +894,8 @@ func _write(dt := 0.0) -> void:
 			lists[model_of(int(br["rank"]))].append(t)
 		var ss := sword_scale(br)
 		if ss > 0.01:
-			swords.append(Transform3D(Basis(Vector3.UP, float(br["yaw"])).scaled(Vector3.ONE * SCALE * ss), t.origin + Vector3(0, -0.02, 0)))
+			var sk := SCALE * ss * (SWORD_CHAR_K if use_chars else 1.0)
+			swords.append(Transform3D(Basis(Vector3.UP, float(br["yaw"])).scaled(Vector3.ONE * sk), t.origin + Vector3(0, -0.02, 0)))
 	for m in RANKS:
 		_fill(_mm[m], lists[m])
 	_fill(_sword, swords)

@@ -195,7 +195,7 @@ func fly_route(w: Dictionary, label: String) -> void:
 				clip_ok = clip_ok and (lod == 2 or ap.current_animation == "Idle_Loop")
 		elif m == "settle":
 			sword_after_land = sword_after_land or anim.sword_scale(br) > 0.0
-			clip_ok = clip_ok and ap.current_animation == "Idle_Loop"
+			clip_ok = clip_ok and (ap.current_animation == "Idle_Loop" or (br.get("turning", false) and ap.current_animation.begins_with("Walk_")))
 			settle_time += DT
 			settle_still = settle_still and p.distance_to(tgt) < 0.015
 		elif m == "arrive":
