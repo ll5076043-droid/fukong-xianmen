@@ -1465,10 +1465,9 @@ func _bad_color() -> Color:
 	return Color("ffb26b") if AppSettings.get_b("colorblind") else Color("edba8c")
 
 
-const WHATS_NEW := """· 弟子赶中远路会小跑：起步先走、中段小跑、快到时收回走；长老照旧缓步
-· 走路按动作步幅配速，脚下不再打滑
-· 坡地和台阶上脚底贴地：上台阶抬脚、下台阶压胯，脚掌朝向不乱翘
-· 上一版：御剑落地、闲置换姿势、原地转身踏步"""
+const WHATS_NEW := """· 打坐有了过渡：入坐先站定对正、屈膝下蹲、再盘腿坐下
+· 起身先撒手蹲起、站直，再动身赶路，不再一帧跳起就走
+· 上一版：赶路小跑、走路不打滑、台阶脚底贴地"""
 
 
 func settings_page() -> void:

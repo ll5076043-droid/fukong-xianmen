@@ -68,6 +68,7 @@ gtest r5_life        tests/r5_life_test.gd        R5_LIFE_ALL_PASS
 gtest r8_landing     tests/r8_landing_test.gd     R8_LANDING_ALL_PASS
 gtest r9_idle        tests/r9_idle_test.gd        R9_IDLE_ALL_PASS
 gtest r10_gait        tests/r10_gait_test.gd        R10_GAIT_ALL_PASS
+gtest r11_sit         tests/r11_sit_test.gd         R11_SIT_ALL_PASS
 gtest r5b_fx         tests/r5b_fx_test.gd         R5B_FX_ALL_PASS
 gtest v56_perf       tests/v56_perf_test.gd       V56_PERF_ALL_PASS
 gtest r6c_ui         tests/r6c_ui_test.gd         R6C_UI_ALL_PASS

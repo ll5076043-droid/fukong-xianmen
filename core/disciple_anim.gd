@@ -17,6 +17,10 @@ const JOG_ON := 1.6
 const JOG_OFF := 1.35
 const WALK_NATIVE := 0.71    # Walk_Loop 1.0 倍速时支撑脚后扫的世界速度（实测 1.05×CH_SCALE）
 const JOG_NATIVE := 4.0      # Jog_Fwd_Loop 同上：着地只占 0.13s，支撑段约 6.0/s×CH_SCALE
+## R5 打坐过渡：入坐先屈膝下蹲（SIT_CROUCH 秒）再盘腿；起身先蹲起（RISE_CROUCH）再站直，RISE_T 后才出发
+const SIT_CROUCH := 0.55
+const RISE_CROUCH := 0.45
+const RISE_T := 0.95
 ## 脚底接地关掉的片段：盘腿、跪地、蹲、坐着时两脚不按站姿落地
 const NO_FOOT_CLIPS := ["Jog_Fwd_Loop", "Meditate_Loop", "Sitting_Idle_Loop", "Fixing_Kneeling", "Crouch_Idle_Loop", "Farm_PlantSeed", "Farm_Harvest"]
 const WALK_ACCEL := 6.0      # 世界单位/秒²；短程用三角速度曲线，长程中间保持匀速
@@ -170,6 +174,8 @@ func clip_of(br: Dictionary) -> String:
 	var k := int(absf(float(br.get("yaw0", 0.0))) * 7.0)
 	if br.has("shoot_t"):
 		return "Spell_Simple_Shoot"
+	if mode == "rise":
+		return "Crouch_Idle_Loop" if float(br.get("rise_t", 0.0)) < RISE_CROUCH else "Idle_Loop"
 	if combat != null and mode == "arrive":
 		return "Sword_Idle"
 	if mode == "walk":
@@ -194,9 +200,9 @@ func clip_of(br: Dictionary) -> String:
 		var ty2 := str(_bld(int(br["plan"].get("bid", -1))).get("type", ""))
 		if ty2 in SWORD_TYPES:
 			return ["Sword_Regular_Combo", "Sword_Attack", "Spell_Simple_Idle_Loop"][k % 3]
-		return "Meditate_Loop"
+		return _sit_clip(br)
 	if act == "secl":
-		return "Meditate_Loop"
+		return _sit_clip(br)
 	if act == "idle" and br.has("idle_clip"):
 		return str(br["idle_clip"])
 	return ["Idle_Loop", "Idle_FoldArms_Loop", "Idle_Talking_Loop", "Idle_Loop"][k % 4]
@@ -245,7 +251,15 @@ func _write_char(br: Dictionary, ch: Node3D, t: Transform3D, distance: float, dt
 			ap.stop(true)
 		var blend := 0.0
 		if last != 2 and lod != 2 and not previous.is_empty():
-			if clip == "Meditate_Loop" or previous == "Meditate_Loop":
+			if previous == "Crouch_Idle_Loop" and clip == "Meditate_Loop":
+				blend = 0.5   # 蹲到底再慢慢盘腿坐下
+			elif previous == "Meditate_Loop" and clip == "Crouch_Idle_Loop":
+				blend = 0.4   # 撒手、抽腿蹲起
+			elif previous == "Crouch_Idle_Loop" and (clip == "Idle_Loop" or str(br["mode"]) == "rise"):
+				blend = 0.4
+			elif clip == "Crouch_Idle_Loop" and meditates(br):
+				blend = 0.35  # 站姿屈膝下蹲
+			elif clip == "Meditate_Loop" or previous == "Meditate_Loop":
 				blend = 0.42
 			elif clip.begins_with("Walk_") or previous.begins_with("Walk_"):
 				blend = 0.14
@@ -634,7 +648,32 @@ func sword_scale(br: Dictionary) -> float:
 	return 0.0
 
 
+func meditates(br: Dictionary) -> bool:
+	var act := str(br["act"])
+	if act == "secl":
+		return true
+	return act == "cult" and not str(_bld(int(br["plan"].get("bid", -1))).get("type", "")) in SWORD_TYPES
+
+
+func _sit_clip(br: Dictionary) -> String:
+	var st := float(br.get("sit_t", 0.0))
+	if st <= 0.0:
+		return "Idle_Loop"   # 还在对正朝向：先站定，转好了才下蹲
+	return "Crouch_Idle_Loop" if st < SIT_CROUCH else "Meditate_Loop"
+
+
 func _go(br: Dictionary, target: Vector3) -> void:
+	# 正在打坐：先起身（rise），起身完再按最新目标出发；起身中又换目标只更新去处
+	if str(br["mode"]) == "rise":
+		br["rise_to"] = target
+		return
+	if str(br["mode"]) == "arrive" and float(br.get("sit_t", 0.0)) >= SIT_CROUCH and combat == null:
+		br["mode"] = "rise"
+		br["rise_t"] = 0.0
+		br["rise_to"] = target
+		br["sit_t"] = 0.0
+		return
+	br["sit_t"] = 0.0
 	br.erase("land_t")
 	br.erase("field_step")
 	br.erase("field_time")
@@ -792,6 +831,15 @@ func _tick(br: Dictionary, dt: float) -> void:
 			p = tgt
 			br.erase("land_t")
 			_reach(br)
+	elif mode == "rise":
+		br["rise_t"] = float(br.get("rise_t", 0.0)) + dt
+		if float(br["rise_t"]) >= RISE_T:
+			var dest: Vector3 = br["rise_to"]
+			br.erase("rise_t")
+			br.erase("rise_to")
+			br["mode"] = "arrive"
+			_go(br, dest)
+			return
 	elif mode == "settle":
 		var face: Vector3 = br["face"]
 		var want := atan2(face.x - p.x, face.z - p.z)
@@ -830,6 +878,8 @@ func _tick(br: Dictionary, dt: float) -> void:
 					br["wait"] = 1.5 + _rng.randf() * 3.5
 					_idle_vary(br)
 		elif act == "cult" or act == "secl":
+			if meditates(br) and combat == null and not br.get("turning", false):
+				br["sit_t"] = float(br.get("sit_t", 0.0)) + dt
 			var rate := 0.12 if act == "cult" else 0.3
 			if _rng.randf() < rate * dt * 60.0 * 0.25:
 				var col := Color(0.62, 0.95, 1.0, 0.9) if int(br["realm"]) < 2 else Color(1.0, 0.86, 0.5, 0.9)
