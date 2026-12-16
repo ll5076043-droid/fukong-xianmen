@@ -59,3 +59,12 @@ Known open: robe self-shadow speckles, beast.gdshader untested on device, owner 
 - _turn_step 限速 TURN_RATE 4 rad/s，>20° 原地踏步（Walk 0.7x），<6° 收；闲置 IDLE_SET 换姿势、40% 四顾。tests/r9_idle_test.gd R9_IDLE_ALL_PASS；r5_life/r8 settle 允许转身踏步。
 - FukongAI AAR 按 R5 manifest 重编（usesCleartextTraffic=false），否则 export 网络策略检查失败。RUN_ALL_TESTS_PASS 65 步。tag v66-8.26.0，apk-godot 2409e5a。未实机验证。
 - 下一项：小跑、台阶脚底接地、打坐过渡、行礼社交、炼丹采药、发丝衣摆、多人错峰。Crouch_Idle_Loop 在截图里看不出明显下蹲。
+
+## v67 vc67 8.27.0 (2026-12-16) R5 小跑 + 脚底接地
+- 走路按 Walk_Loop 实测步幅配速：WALK_SPEED 1.7→1.05，speed_scale = v/WALK_NATIVE(0.71)；以前约 2 倍打滑。
+- 小跑：地面路程 > JOG_DIST 5 且非长老，巡航 JOG_SPEED 3.2，Jog_Fwd_Loop scale = v/JOG_NATIVE(4.0)，JOG_ON 1.6/JOG_OFF 1.35 滞回，起步走→跑→收回走。小跑后踢腿会把鞋甩出袍摆：小跑时 tuck_feet + 隐藏鞋。
+- 脚底接地：core/foot_ground.gd（FootGround 读动画脚位、按 sect.ground 算偏移，下坡压胯，MAX_OFF 0.22 超出视为岛沿不修）+ 引擎 TwoBoneIK3D（LegIK）+ core/foot_ground_post.gd（还原脚掌朝向）。只近景 LOD、站/走/落地后开启；盘腿/跪/蹲/播种/采收/小跑关。
+- 修饰器结果只在 skeleton_updated 时可读（之后骨架还原动画姿势），测试在信号里取脚位。
+- tests/r10_gait_test.gd R10_GAIT_ALL_PASS（台阶单测 +0.120/-0.119，走→跑→走，支撑脚中位滑动 0.245），v34_anim/mobile_lod 阈值随新配速更新。shots ~/mcp_out/r10/{gait,step}。
+- 已知：走路时后脚鞋面仍会露出袍摆（袍子蒙皮跟腿不够，v66 前就有），留给“发丝衣摆”轮修袍摆权重。宗门地面大多平，接地效果主要在坡和台阶边。
+- tag v67-8.27.0, apk-godot v67-8.27.0/, sha256 85ca3eda…aab0a, 115,586,629 bytes。未实机验证。
