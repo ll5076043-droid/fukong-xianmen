@@ -25,6 +25,7 @@ func run() -> void:
 	assert(stub.checked == [lan, lan, lan])
 	assert(transport.url_check("http://127.0.0.1:11434/v1").is_empty())
 	assert(transport.url_check("https://example.test/v1").is_empty())
-	transport.free()
+	transport.queue_free()
+	await process_frame
 	print("AI_NETWORK_POLICY_ALL_PASS")
 	quit()

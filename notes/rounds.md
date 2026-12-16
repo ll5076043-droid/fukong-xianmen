@@ -47,3 +47,9 @@ Known open: robe self-shadow speckles, beast.gdshader untested on device, owner 
 - 节奏 A：WorldExtended.coalition() = 0.2×(我方州数-2)，封顶 1.4；与我方交战的势力在攻城和战事日结（war_power）中加 coalition×我方战力。占到六州一次性「群雄合纵」：余下势力实力 ×1.3、好感 -20（W.x.coal）。JS_COMPAT 下全部关闭。
 - 攻城按钮显示胜算，世界页一统卡显示合纵加成。
 - 机器人 8h：3 州 25 分、5 州 46 分、7 州 126 分、9 州 183 分（v64 为 174 分）。打 6~7 州每州约 2~3 分钟，第 9 州约 9 分钟。主要门槛仍是宗门阶位（治理上限）。
+
+## R5 合入 + 御剑落地（2026-12-16，分支 r8-landing，未出 APK）
+- 合入并行 R5 快照（基于 v59 工作树，提交 e606be6）：地面入岗起停、灵田播种/浇水/采收轮作、4.7.2 骨架路径补缺、远中近 LOD 60/30/0、AI 网络配置等。冲突两处：scenes/sect.gd（两边都保留），core/disciple_anim.gd（用 R5 的 _write_char，保留 v60 打坐收脚 tuck_feet，并让它同时收独立鞋面）。
+- 御剑落地：飞行末端悬停在工位上方 LAND_H=0.45、水平速度归零；高度弧改 sin²（起落垂直速度为 0）；水平进度比高度晚起早停，起飞先拔高、落点上方先停再降。新状态 land（LAND_T 0.75 s）：前 60% 缓降并收前倾、边降边旋身向工位，接地放一圈灵光；之后收势 Idle_Loop、飞剑缩小收回；再进 settle（≥0.20 s、<8°）后开工。
+- tests/r8_landing_test.gd（R8_LANDING_ALL_PASS）：真实宗门搬迁灵田触发两条路线（远飞 35.5、受阻短程 9.7），检查顺序 fly→land→settle→arrive、无高度跳变、无滑步回弹、软着陆、不低空穿建筑、落点不在他建筑、剑在降落中显示且开工前收回、片段顺序、站定时长、首帧面向、落地途中远景往返不错片段；同 bid 小挪仍步行。拍图 shots/r8-landing-20261216-godot472/（Xvfb + llvmpipe GL Compatibility，固定 60 Hz 模拟步长）。
+- 观察：飞剑模型按旧简模 SCALE 1.3，配真人比例角色显得很长，未改，待主人定。
