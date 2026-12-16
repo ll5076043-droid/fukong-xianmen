@@ -68,3 +68,9 @@ Known open: robe self-shadow speckles, beast.gdshader untested on device, owner 
 - tests/r10_gait_test.gd R10_GAIT_ALL_PASS（台阶单测 +0.120/-0.119，走→跑→走，支撑脚中位滑动 0.245），v34_anim/mobile_lod 阈值随新配速更新。shots ~/mcp_out/r10/{gait,step}。
 - 已知：走路时后脚鞋面仍会露出袍摆（袍子蒙皮跟腿不够，v66 前就有），留给“发丝衣摆”轮修袍摆权重。宗门地面大多平，接地效果主要在坡和台阶边。
 - tag v67-8.27.0, apk-godot v67-8.27.0/, sha256 85ca3eda…aab0a, 115,586,629 bytes。未实机验证。
+
+## v68 vc68 8.28.0 (2026-12-17) R5 打坐过渡
+- core/disciple_anim.gd: 入坐 = 对正朝向时站定(Idle) → Crouch_Idle_Loop(SIT_CROUCH 0.55s, blend 0.35) → Meditate_Loop(blend 0.5)。sit_t 只在 arrive+meditates()+非战斗+不转身时累加。
+- 起身: _go() 遇到已坐下的弟子先进 mode "rise"(RISE_T 0.95s: Crouch 0.45s → Idle)，原地不动，完后按最新 rise_to 出发；起身中再换目标只更新 rise_to。
+- tests/r11_sit_test.gd R11_SIT_ALL_PASS（搬走打坐建筑触发：坐>蹲>站>赶路>站定>蹲>坐，起身不位移，赶路不坐姿）。全套 RUN_ALL_TESTS_PASS。
+- APK 115,590,725 B sha256 759732de…1853；apk-godot v68-8.28.0/。未实机验证。下一项 R5：行礼/社交。
