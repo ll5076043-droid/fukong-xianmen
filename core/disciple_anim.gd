@@ -18,7 +18,7 @@ const JOG_OFF := 1.35
 const WALK_NATIVE := 0.71    # Walk_Loop 1.0 倍速时支撑脚后扫的世界速度（实测 1.05×CH_SCALE）
 const JOG_NATIVE := 4.0      # Jog_Fwd_Loop 同上：着地只占 0.13s，支撑段约 6.0/s×CH_SCALE
 ## 脚底接地关掉的片段：盘腿、跪地、蹲、坐着时两脚不按站姿落地
-const NO_FOOT_CLIPS := ["Meditate_Loop", "Sitting_Idle_Loop", "Fixing_Kneeling", "Crouch_Idle_Loop", "Farm_PlantSeed", "Farm_Harvest"]
+const NO_FOOT_CLIPS := ["Jog_Fwd_Loop", "Meditate_Loop", "Sitting_Idle_Loop", "Fixing_Kneeling", "Crouch_Idle_Loop", "Farm_PlantSeed", "Farm_Harvest"]
 const WALK_ACCEL := 6.0      # 世界单位/秒²；短程用三角速度曲线，长程中间保持匀速
 const WORK_SETTLE := 0.20
 const FIELD_CYCLE := [&"Farm_PlantSeed", &"Farm_Watering", &"Farm_Harvest"]
@@ -127,7 +127,7 @@ func _make_char(key: float, rank: int) -> Node3D:
 
 
 ## v60：打坐时鞋子会从袍摆里穿出来（盘腿姿势），打坐期间把鞋面收起，脚当作藏在袍下
-const TUCK_CLIPS := ["Meditate_Loop"]
+const TUCK_CLIPS := ["Meditate_Loop", "Jog_Fwd_Loop"]  # 小跑后踢腿会把鞋甩出袍摆，跑动时脚收在袍下
 static var _hide_mat: ShaderMaterial
 static func hide_material() -> ShaderMaterial:
 	if _hide_mat == null:
@@ -297,7 +297,7 @@ func _write_char(br: Dictionary, ch: Node3D, t: Transform3D, distance: float, dt
 
 static func _hides_shoes(clip: String) -> bool:
 	# 宗门近景：盘腿、播种和采收时独立鞋面露在长袍轮廓之外；走路、浇水仍保留。
-	return clip in ["Meditate_Loop", "Farm_PlantSeed", "Farm_Harvest"]
+	return clip in ["Meditate_Loop", "Farm_PlantSeed", "Farm_Harvest", "Jog_Fwd_Loop"]
 
 
 ## 远景真人剪影与近景同高（约 1.24），避免切成大头 Q 版后人物突然变大。

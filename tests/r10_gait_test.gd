@@ -175,6 +175,7 @@ func run() -> void:
 	var sk: Skeleton3D = ch.get_node("Armature/Skeleton3D")
 	var fg := ch.get_meta("foot") as FootGround
 	var seq: Array[String] = []
+	var jog_shoe_seen := false
 	var peak := 0.0
 	var slips: Array[float] = []
 	var since_switch := 0
@@ -200,6 +201,9 @@ func run() -> void:
 			seq.append(c)
 			since_switch = 0
 		since_switch += 1
+		var shoes := sk.get_node_or_null("Shoes") as MeshInstance3D
+		if c == "Jog_Fwd_Loop" and shoes != null and shoes.visible:
+			jog_shoe_seen = true
 		var l := raw_ball(sk, "l")
 		var r := raw_ball(sk, "r")
 		var fl := ball(sk, "l")
@@ -249,6 +253,7 @@ func run() -> void:
 			break
 	var js := seq.find("Jog_Fwd_Loop")
 	check(js > 0 and seq[0].begins_with("Walk_") and seq.slice(js).any(func(s): return s.begins_with("Walk_")), "walk -> jog -> walk", " > ".join(seq))
+	check(not jog_shoe_seen, "shoes tucked under robe while jogging")
 	check(peak <= DiscipleAnim.JOG_SPEED + 0.01 and peak > DiscipleAnim.JOG_ON, "jog cruise speed", "%.2f" % peak)
 	slips.sort()
 	var slip_med := slips[slips.size() / 2] if not slips.is_empty() else 99.0
