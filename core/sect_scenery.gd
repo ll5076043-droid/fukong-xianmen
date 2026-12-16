@@ -132,6 +132,7 @@ func apply_quality(q: String) -> void:
 
 
 var _tint_acc := 99.0
+var _last_tint_day := -1.0
 
 
 func _process(delta: float) -> void:
@@ -143,11 +144,14 @@ func _process(delta: float) -> void:
 func _process_body(delta: float) -> void:
 	_t += delta
 	_tint_acc += delta
-	if _tint_acc >= 1.0:
+	# 常态每秒染色一次，跨时辰跳转时当帧同步，避免夜空里残留日间白云。
+	var sky := get_parent().get("sky_look") as SkyLook if get_parent() != null else null
+	var day := sky.day_frac() if sky != null else 0.0
+	if _tint_acc >= 1.0 or absf(day - _last_tint_day) > 0.01:
 		_tint_acc = 0.0
-		var sk: Variant = get_parent().get("sky_look") if get_parent() != null else null
-		if sk != null:
-			tint_clouds(SkyLook.sample((sk as SkyLook).day_frac(), (sk as SkyLook).weather()))
+		_last_tint_day = day
+		if sky != null:
+			tint_clouds(SkyLook.sample(day, sky.weather()))
 		if _cloud_mat != null:
 			_cloud_mat.set_shader_parameter("t", _t)
 	var q := AppSettings.get_s("quality")

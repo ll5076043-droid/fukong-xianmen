@@ -1502,7 +1502,7 @@ func settings_page() -> void:
 	begin_card("画面与性能", UiTheme.GOLD_DIM, "GfxCard")
 	label("画质（帧率偏低时自动降档）")
 	var q := OptionButton.new()
-	for qt in ["流畅（无阴影 · 3D 0.6 倍）", "均衡（软阴影 + 2× 抗锯齿 · 3D 0.8 倍）", "精致（4× 抗锯齿 + 泛光 · 原生分辨率）"]:
+	for qt in ["流畅（无阴影 · 3D 0.75 倍）", "均衡（软阴影 + 2× 抗锯齿 · 原生分辨率）", "精致（4× 抗锯齿 + 泛光 · 原生分辨率）"]:
 		q.add_item(qt)
 	q.selected = maxi(0, AppSettings.QUALITIES.find(AppSettings.get_s("quality")))
 	q.item_selected.connect(func(i: int): AppSettings.setv("quality", AppSettings.QUALITIES[mini(i, AppSettings.QUALITIES.size() - 1)]); apply_settings())
@@ -1854,7 +1854,13 @@ func ai_page() -> void:
 	ai_model_edit.custom_minimum_size.y = 52
 	content.add_child(ai_model_edit)
 	button(content, "保存地址与模型", func():
-		ai.cfg["base"] = ai_base_edit.text
+		var base := ai_base_edit.text.strip_edges()
+		if not base.is_empty():
+			var problem := runtime.ai_transport.url_check(base)
+			if not problem.is_empty():
+				status.text = "地址未保存：" + problem
+				return
+		ai.cfg["base"] = base
 		ai.cfg["model"] = ai_model_edit.text
 		ai.save_cfg()
 		status.text = "已保存服务商设置"

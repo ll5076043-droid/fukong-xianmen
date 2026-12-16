@@ -115,11 +115,16 @@ var _bld_seen: Dictionary = {}
 var _bld_nodes: Dictionary = {}    # id -> [mesh, marker, hash]
 var _orb_nodes: Dictionary = {}    # uid -> MeshInstance3D
 var _terrain_nodes: Array = []
+var _corridors: Dictionary = {}   # id -> MeshInstance3D，只轮询长廊
+var _lod_acc := 0.0
 var _dis_mm: Dictionary = {}       # model -> MultiMeshInstance3D
 var _waterfall: MeshInstance3D
 var _orb_mesh: SphereMesh
 var _gcell: Dictionary = {}        # Vector2i -> PackedInt32Array（三角形起始下标）
 const GCELL := 4.0
+const CORRIDOR_NEAR := 32.0
+const CORRIDOR_FAR := 80.0
+const LOD_MARGIN := 4.0
 var _data: Dictionary = {}
 var rebuild_count := 0             # 测试/浮窗用：地形整体重建次数
 func state_signature() -> String:
@@ -226,6 +231,9 @@ func _sync_buildings(all:bool) -> void:
 			entity.mesh=ArchGen.mesh(b["type"],ArchGen.tier_of(int(b["lvl"])))
 			var k:=1.0+0.08*(float(b["lvl"])-1.0)
 			entity.transform=Transform3D(Basis(Vector3.UP,deg_to_rad(float(b["rot"])*90)).scaled(Vector3.ONE*k),pos)
+			if b["type"] == "corridor" and GlbKit.has("corridor") and entity.mesh == GlbKit.mesh("corridor"):
+				_corridors[id] = entity
+				entity.set_meta("lod_scale", k)
 		else:
 			entity.mesh=Prefab.get_mesh(model)
 			entity.transform=Prefab.place(model,size,pos,float(b["rot"])*90,true)
@@ -259,7 +267,23 @@ func _sync_pets() -> void:
 		var k:=1.0+0.08*(float(b["lvl"])-1.0)
 		homes[id]=[e.position+Vector3.UP*0.092*k, deg_to_rad(float(b["rot"])*90)]
 	pets.sync(homes)
+
+## 只替换网格，保留节点、点选、隐藏状态和建造动画。按原始等级缩放计算距离，避免弹跳时切档。
+func _update_corridors(eye: Vector3) -> void:
+	for id in _corridors:
+		var mi: MeshInstance3D = _corridors[id]
+		var distance := eye.distance_to(mi.global_position) / float(mi.get_meta("lod_scale"))
+		var last := int(mi.get_meta("lod", -1))
+		var near_limit := CORRIDOR_NEAR + (LOD_MARGIN if last == 0 else -LOD_MARGIN)
+		var far_limit := CORRIDOR_FAR + (-LOD_MARGIN if last == 2 else LOD_MARGIN)
+		var lod := 0 if distance < near_limit else (2 if distance > far_limit else 1)
+		if last != lod:
+			mi.mesh = GlbKit.mesh("corridor") if lod == 0 else ArchGen.corridor_lod_mesh(lod == 2)
+			mi.set_meta("lod", lod)
+
+
 func _free_bld(id:int) -> void:
+	_corridors.erase(id)
 	for n in [_bld_nodes[id][0],_bld_nodes[id][1]]:
 		if is_instance_valid(n):
 			n.name=n.name+"_old"
@@ -330,6 +354,13 @@ func _process(delta:float)->void:
 	Prof.add("宗门场景",_p0)
 func _process_body(delta:float)->void:
 	_timer+=delta
+	if not _corridors.is_empty():
+		_lod_acc -= delta
+		if _lod_acc <= 0.0:
+			_lod_acc = 0.1
+			var cam := get_viewport().get_camera_3d()
+			if cam != null:
+				_update_corridors(cam.global_position)
 	_rise_tick(delta)
 	if runtime!=null and runtime.has_meta("defend_req") and defense!=null:
 		runtime.remove_meta("defend_req")

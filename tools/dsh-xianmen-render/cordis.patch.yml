@@ -1,0 +1,3 @@
+- insert:
+    - id: local-xianmen-render
+      name: '@local/xianmen-render'

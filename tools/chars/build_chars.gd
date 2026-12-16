@@ -162,6 +162,7 @@ func build_char(g: String) -> void:
 	for ap in root.find_children("*", "AnimationPlayer", true, false):
 		ap.get_parent().remove_child(ap)
 		ap.free()
+	preload("res://tools/chars/finish_chars.gd").apply(sk, g == "f")
 	_own(root, root)
 	var ps := PackedScene.new()
 	ps.pack(root)

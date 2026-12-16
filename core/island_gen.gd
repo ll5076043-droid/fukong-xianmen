@@ -155,16 +155,21 @@ static func build_into(st: SurfaceTool, tiles: Array, seed: float, depth_scale :
 		var p: Vector2 = pos[k]
 		var out := (p - cen).normalized()
 		pos[k] = p + out * (vnoise(p.x * 0.35, p.y * 0.35, seed) - 0.45) * 1.1
-	# 高度：岛面接近 0（建筑放在这里），外沿略低；岛底按离外沿距离加深成倒锥
+	# 保持岛面和建造格不变，仅用已有的两段崖壁和底面顶点塑形。
 	var top := {}
 	var bot := {}
+	var ledge := {}
 	for k in verts:
 		var p: Vector2 = pos[k]
 		var d := float(dist.get(k, 0))
 		var n1 := vnoise(p.x * 0.18, p.y * 0.18, seed + 3.0)
 		if boundary.has(k):
 			top[k] = -0.22 - n1 * 0.25
-			bot[k] = -(0.9 + n1 * 1.1) * depth_scale
+			# 同一顶点只算一次崖肩；交错的长短岩柱不改变上沿或岛底的接缝。
+			var strata := vnoise(p.x * 0.32, p.y * 0.32, seed + 17.0)
+			bot[k] = -(1.45 + n1 * 1.45 + strata * strata * 2.8) * depth_scale
+			var lip := p + (p - cen).normalized() * (0.16 + 0.38 * strata)
+			ledge[k] = Vector3(lip.x, lerpf(top[k], bot[k], 0.24 + n1 * 0.25), lip.y)
 		else:
 			top[k] = (n1 - 0.5) * 0.18 * minf(1.0, d / 2.0)
 			var r := d / float(maxd)
@@ -229,8 +234,8 @@ static func build_into(st: SurfaceTool, tiles: Array, seed: float, depth_scale :
 			var b1: Vector3 = P.call(m, top[m])
 			var a3: Vector3 = P.call(k, bot[k])
 			var b3: Vector3 = P.call(m, bot[m])
-			var a2 := a1.lerp(a3, 0.35) + Vector3(((a1 - Vector3(cen.x, 0, cen.y)) * Vector3(1, 0, 1)).normalized().x * 0.25, 0, ((a1 - Vector3(cen.x, 0, cen.y)) * Vector3(1, 0, 1)).normalized().z * 0.25)
-			var b2 := b1.lerp(b3, 0.35) + Vector3(((b1 - Vector3(cen.x, 0, cen.y)) * Vector3(1, 0, 1)).normalized().x * 0.25, 0, ((b1 - Vector3(cen.x, 0, cen.y)) * Vector3(1, 0, 1)).normalized().z * 0.25)
+			var a2: Vector3 = ledge[k]
+			var b2: Vector3 = ledge[m]
 			var mid := (a1 + b1) * 0.5
 			var out := Vector3(mid.x - cen.x, 0, mid.z - cen.y).normalized()
 			quad(st, a1, b1, b2, a2, out, earth.lerp(rock_hi, 0.4))

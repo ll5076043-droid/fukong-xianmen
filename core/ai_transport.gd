@@ -24,12 +24,16 @@ static func url_host(url:String)->String:
 func url_check(url:String)->String:
 	var host:=url_host(url)
 	if host.is_empty():return "地址格式不正确"
+	# The Android plugin consults the installed APK's per-host policy. Don't
+	# silently fall back to the broader desktop LAN rules on Android.
+	if native:return str(native.urlCheck(url))
 	if url.begins_with("https://"):return ""
+	if OS.has_feature("android"):return "本机网络策略不可用，请使用 HTTPS"
 	if host=="localhost" or host.ends_with(".local"):return ""
 	var parts:PackedStringArray=host.split(".")
 	if parts.size()==4:
 		for part in parts:
-			if not part.is_valid_int() or int(part)<0 or int(part)>255:return "地址格式不正确"
+			if not part.is_valid_int() or int(part)<0 or int(part)>255 or str(int(part))!=part:return "地址格式不正确"
 		var x:=int(parts[0]);var y:=int(parts[1])
 		if x==127 or x==10 or (x==192 and y==168) or (x==172 and y>=16 and y<=31):return ""
 	return "公网地址必须使用 HTTPS"

@@ -1,0 +1,3 @@
+- insert:
+    - id: local-xianmen-console
+      name: '@local/xianmen-console'

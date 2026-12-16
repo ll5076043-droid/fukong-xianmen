@@ -1,0 +1,1 @@
+{"meta":{"title":"浮空仙门 · Android APK builder","description":"Run /xmapk at the project root with Full access to build an ARM64 debug APK with a separate application ID. Use /xmapk status for progress, checks and output paths. Allow several minutes; Gradle may download dependencies. No production signing or device installation."}}

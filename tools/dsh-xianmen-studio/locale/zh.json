@@ -1,0 +1,1 @@
+{"meta":{"title":"浮空仙门 · 创作与测试工坊","description":"在项目根目录以完全访问模式输入 /xmstudio all，后台生成配乐与音效、移动端贴图副本、Blender 仙亭与弟子模型、AI 山水原画，并执行隔离的 Godot 离线回归。预计 10–20 分钟，单项失败仍继续。输入 /xmstudio 查看单项示例。/xmstudio status 查看分项结果和路径，/xmstudio stop 停止本会话的任务。使用本地 CPU，不上传素材、不覆盖原件、不连接设备。停用插件会停止运行。"}}

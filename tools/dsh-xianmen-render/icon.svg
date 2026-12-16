@@ -1,0 +1,5 @@
+<svg width="36" height="36" viewBox="0 0 36 36" xmlns="http://www.w3.org/2000/svg" fill="none">
+  <defs><linearGradient id="xm-lens" x1="8" y1="10" x2="28" y2="27" gradientUnits="userSpaceOnUse"><stop stop-color="#46B9A5"/><stop offset="1" stop-color="#517DDB"/></linearGradient></defs>
+  <path d="M8 14Q8 12 10 12H13L15 9H21L23 12H26Q28 12 28 14V24Q28 26 26 26H10Q8 26 8 24Z" stroke="url(#xm-lens)" stroke-width="2.6" stroke-linejoin="round"/>
+  <circle cx="18" cy="18.6" r="4.2" stroke="#488EBD" stroke-width="2.6"/>
+</svg>

@@ -475,7 +475,8 @@ func _upd_projs(dt: float) -> void:
 			continue
 		var mv := minf(d, float(p["sp"]) * dt)
 		g.global_position += dv / d * mv
-		if dv.length() > 0.01:
+		# 移动后可能已经与目标重合，保留上一帧的朝向。
+		if d - mv > 0.01:
 			g.look_at(tp, Vector3.UP if absf(dv.normalized().y) < 0.98 else Vector3.RIGHT)
 			g.rotate_object_local(Vector3.UP, PI)
 

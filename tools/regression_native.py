@@ -7,7 +7,13 @@ from pathlib import Path
 import subprocess, sys, time, os
 root = Path(__file__).resolve().parents[1]
 home = Path.home()
-godot = str(home / 'godot/godot')
+godot = os.environ.get('GODOT_EXE') or str(home / 'godot/godot')
+if not Path(godot).exists():
+    godot = 'godot'
+sdk = Path(os.environ.get('ANDROID_HOME', str(home / 'android-sdk')))
+android_jar = sdk / 'platforms/android-35/android.jar'
+if not android_jar.exists():
+    android_jar = sdk / 'platforms/android-36/android.jar'
 (root / 'build').mkdir(exist_ok=True)
 
 
@@ -32,7 +38,7 @@ run('ai_security', gd('tests/ai_security_test.gd'), 'AI_SECURITY_ALL_PASS 32')
 subprocess.run([sys.executable, 'tools/prepare_ai_android.py'], cwd=root, check=True, capture_output=True)
 out = Path('/tmp/fukong-ai-java-tests'); out.mkdir(parents=True, exist_ok=True)
 src = root / 'android_ai/src/main/java/com/fukong/xianmen'
-p = subprocess.run(['javac', '-classpath', str(root / 'android_ai/libs/godot-api.jar') + ':' + str(home / 'android-sdk/platforms/android-35/android.jar'),
+p = subprocess.run(['javac', '-classpath', str(root / 'android_ai/libs/godot-api.jar') + ':' + str(android_jar),
                     '-d', str(out), *map(str, src.glob('*.java')), str(root / 'android_ai/AiHttpTest.java'), str(root / 'android_ai/KeyPolicyTest.java')],
                    capture_output=True, text=True)
 assert p.returncode == 0, p.stderr

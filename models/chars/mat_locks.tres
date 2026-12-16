@@ -1,0 +1,20 @@
+[gd_resource type="ShaderMaterial" load_steps=3 format=3]
+
+[ext_resource type="Texture2D" path="res://models/chars/tex/hair1.png" id="1"]
+
+[sub_resource type="Shader" id="Shader_locks"]
+code = "shader_type spatial;
+uniform sampler2D strands : source_color, filter_linear_mipmap;
+uniform vec3 ink : source_color = vec3(0.21,0.20,0.24);
+void fragment() {
+	// 发饰的颜色烘在顶点上；不输出 ALPHA，保持不透明批次。
+	vec3 hair = texture(strands, UV).rgb * ink;
+	vec3 metal = OUTPUT_IS_SRGB ? COLOR.rgb : pow(COLOR.rgb, vec3(2.2));
+	ALBEDO = mix(metal, hair, COLOR.a);
+	ROUGHNESS = mix(0.36,0.63,COLOR.a);
+	SPECULAR = mix(0.48,0.26,COLOR.a);
+}"
+
+[resource]
+shader = SubResource("Shader_locks")
+shader_parameter/strands = ExtResource("1")

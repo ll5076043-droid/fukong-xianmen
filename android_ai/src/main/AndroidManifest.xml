@@ -1,1 +1,9 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android"><uses-permission android:name="android.permission.INTERNET"/><application><meta-data android:name="org.godotengine.plugin.v2.FukongAI" android:value="com.fukong.xianmen.FukongAI"/></application></manifest>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.INTERNET" />
+    <application
+        android:usesCleartextTraffic="false"
+        android:networkSecurityConfig="@xml/fukong_network_security_config">
+        <meta-data android:name="org.godotengine.plugin.v2.FukongAI"
+            android:value="com.fukong.xianmen.FukongAI" />
+    </application>
+</manifest>

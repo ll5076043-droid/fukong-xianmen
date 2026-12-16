@@ -145,9 +145,11 @@ func run() -> void:
 			var c0 := anim.chars.values()[0] as Node3D
 			DiscipleAnim.tuck_feet(c0, true)
 			var body := c0.find_children("Body", "MeshInstance3D", true, false)
-			ok(not body.is_empty() and (body[0] as MeshInstance3D).get_surface_override_material(1) == DiscipleAnim.hide_material(), "tuck hides shoes")
+			var shoes := c0.get_node_or_null("Armature/Skeleton3D/Shoes") as MeshInstance3D
+			var multi := not body.is_empty() and (body[0] as MeshInstance3D).mesh.get_surface_count() > 1
+			ok((shoes != null and not shoes.visible) or (multi and (body[0] as MeshInstance3D).get_surface_override_material(1) == DiscipleAnim.hide_material()), "tuck hides shoes")
 			DiscipleAnim.tuck_feet(c0, false)
-			ok((body[0] as MeshInstance3D).get_surface_override_material(1) == null, "untuck shows shoes")
+			ok(not multi or (body[0] as MeshInstance3D).get_surface_override_material(1) == null, "untuck clears body override")
 	ok(tucked == med, "meditating disciples tucked %d/%d" % [tucked, med])
 	var src := FileAccess.get_file_as_string("res://core/sect_pets.gd") + FileAccess.get_file_as_string("res://core/qilin.gdshader")
 	ok(not src.contains("Image.create("), "no deprecated Image.create")

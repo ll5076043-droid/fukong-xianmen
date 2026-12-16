@@ -1,0 +1,10 @@
+{
+  "name": "@local/xianmen-render",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Capture and profile both 浮空仙门 scenes with Godot",
+  "exports": { ".": "./index.js", "./locale/*.json": "./locale/*.json", "./icon": "./icon.svg" },
+  "files": ["SETUP.md", "index.js", "render.js", "capture.gd", "cordis.patch.yml", "locale/*.json", "icon.svg"],
+  "dsh": { "bundle": { "patch": "./cordis.patch.yml" } }
+}

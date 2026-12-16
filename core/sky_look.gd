@@ -43,16 +43,24 @@ vec3 aurora(vec3 d) {
 	vec3 col = mix(vec3(0.35, 1.0, 0.75), vec3(0.65, 0.5, 1.0), smoothstep(0.02, 0.5, y + 0.15 * c));
 	return col * m * aur_k * 2.2;
 }
-vec3 sky_at(vec3 d) {
+// 宗门天际的雾色与山脚、云海一致，避免 HDR 下半球黑边。保留原始反射。
+uniform bool jade_sky = false;
+uniform vec3 horizon : source_color;
+uniform vec3 zenith : source_color;
+vec3 sky_at(vec3 d, bool background) {
 	vec3 c = mix(pano(tex_a, d, rot_a) * exp_a, pano(tex_b, d, rot_b) * exp_b, k);
 	if (wx > 0.001) { c = mix(c, pano(tex_c, d, rot_b) * exp_c, wx); }
+	if (jade_sky && background) {
+		vec3 air = mix(horizon, zenith, smoothstep(0.0, 0.38, d.y));
+		c = mix(air, max(c, air * 0.65), smoothstep(0.0, 0.34, d.y));
+	}
 	if (aur_k > 0.001) { c += aurora(d); }
 	return min(c, vec3(hdr_cap));
 }
 """
-const SKY_SHADER := "shader_type sky;\nrender_mode use_debanding;\n" + SKY_FUNCS + "void sky() { COLOR = sky_at(EYEDIR); }\n"
+const SKY_SHADER := "shader_type sky;\nrender_mode use_debanding;\n" + SKY_FUNCS + "void sky() { COLOR = sky_at(EYEDIR, !AT_CUBEMAP_PASS); }\n"
 ## 截图用（软件 Vulkan 跑不了天空的计算着色器）：一个大球面画同样的天空
-const DOME_SHADER := "shader_type spatial;\nrender_mode unshaded, cull_front, depth_draw_never, fog_disabled;\n" + SKY_FUNCS + "varying vec3 dir;\nvoid vertex() { dir = normalize(VERTEX); }\nvoid fragment() { ALBEDO = sky_at(normalize(dir)); }\n"
+const DOME_SHADER := "shader_type spatial;\nrender_mode unshaded, cull_front, depth_draw_never, fog_disabled;\n" + SKY_FUNCS + "varying vec3 dir;\nvoid vertex() { dir = normalize(VERTEX); }\nvoid fragment() { ALBEDO = sky_at(normalize(dir), true); }\n"
 
 ## HDR 关键帧：f=一天中的比例；el/th=太阳（月亮）仰角与水平方位（度，th 按 atan(x,-z)）；ex=曝光倍数；src_th=图里太阳所在方位
 const HDRI := {
@@ -103,6 +111,76 @@ static func sky_sample(f: float) -> Dictionary:
 		"el": lerpf(float(a["el"]), float(b["el"]), k), "th": lerpf(float(a["th"]), float(b["th"]), k)}
 
 
+## 宗门远山：两条封闭山脊合在一个不透明网格中。横向随镜头平移，
+## 高度仍在世界空间，拉高时山脚自然隐入云海。UV.x 为远近层，UV.y 为山脊明暗。
+const RIDGE_STEPS := 512
+const RIDGE_SHADER := """
+shader_type spatial;
+render_mode unshaded, cull_disabled, fog_disabled;
+uniform vec3 mist : source_color;
+uniform vec3 jade : source_color;
+uniform sampler2D noise_tex : filter_linear_mipmap, repeat_enable;
+varying float altitude;
+void vertex() {
+	altitude = VERTEX.y;
+}
+void fragment() {
+	float veil = texture(noise_tex, vec2(UV2.x, altitude * 0.012)).r;
+	float ink = smoothstep(1.0, 55.0, altitude + (veil - 0.5) * 19.0);
+	ink *= mix(0.85, 0.42, UV.x) * (0.78 + UV.y * 0.22);
+	ALBEDO = mix(mist, jade, ink);
+}
+"""
+static var _ridges: ArrayMesh
+var mountains: MeshInstance3D
+var _ridge_mat: ShaderMaterial
+
+
+static func ridge_mesh() -> ArrayMesh:
+	if _ridges != null:
+		return _ridges
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for layer in 2:
+		var radius := 235.0 if layer == 0 else 390.0
+		var start := layer * (RIDGE_STEPS + 1) * 2
+		for i in RIDGE_STEPS + 1:
+			var u := float(i) / RIDGE_STEPS
+			var a := float(i % RIDGE_STEPS) * TAU / RIDGE_STEPS
+			var dir := Vector3(cos(a), 0.0, sin(a))
+			var s := 123.0 + layer * 17.0
+			var mass := IslandGen.vnoise(dir.x * 6.0, dir.z * 6.0, s)
+			var spire := IslandGen.vnoise(dir.x * 21.0, dir.z * 21.0, s + 1.0)
+			var grain := IslandGen.h2(i % RIDGE_STEPS, layer, s)
+			var height := 16.0 + 36.0 * mass + 31.0 * spire * spire + grain * 4.0
+			if layer == 1:
+				height *= 1.95
+			for y in [-1.0, height]:
+				st.set_uv(Vector2(layer, spire))
+				st.set_uv2(Vector2(u * 8.0, 0.0))
+				st.add_vertex(dir * radius + Vector3.UP * y)
+			if i > 0:
+				var j := start + (i - 1) * 2
+				for index in [j, j + 1, j + 2, j + 2, j + 1, j + 3]:
+					st.add_index(index)
+	_ridges = st.commit()
+	return _ridges
+
+
+func _build_mountains() -> void:
+	mountains = MeshInstance3D.new()
+	mountains.name = "JadeRidges"
+	mountains.mesh = ridge_mesh()
+	mountains.position.y = sea_y
+	mountains.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_ridge_mat = ShaderMaterial.new()
+	_ridge_mat.shader = Shader.new()
+	_ridge_mat.shader.code = RIDGE_SHADER
+	_ridge_mat.set_shader_parameter("noise_tex", sea_noise())
+	mountains.material_override = _ridge_mat
+	add_child(mountains)
+
+
 const SEA_SHADER := """
 shader_type spatial;
 render_mode unshaded, cull_disabled, depth_draw_opaque;
@@ -114,6 +192,7 @@ uniform vec3 light_col : source_color = vec3(1.0, 0.95, 0.85);
 uniform float glint = 0.5;
 uniform float t = 0.0;
 uniform int octaves = 3;
+uniform bool jade_sea = false;
 uniform float aur_k = 0.0;
 uniform float aur_t = 0.0;
 varying vec3 wp;
@@ -127,9 +206,12 @@ float fbm(vec2 p) {
 }
 void vertex() { wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
 void fragment() {
-	vec2 p = wp.xz * 0.018 + vec2(t * 0.006, t * 0.003);
-	float n = fbm(p) * 0.7 + fbm(p * 2.3 + vec2(5.2, 1.3) - t * 0.004) * 0.3;
-	float v = smoothstep(0.28, 0.78, n);
+	// 两层以不同尺度和速度漂移，均衡档仍只取四次噪声。
+	vec2 p = wp.xz * (jade_sea ? vec2(0.044, 0.068) : vec2(0.018)) + vec2(t * 0.006, t * 0.003);
+	float broad = fbm(p);
+	float fine = fbm(p * 2.3 + vec2(5.2, 1.3) - t * 0.004);
+	float n = broad * 0.7 + fine * 0.3;
+	float v = jade_sea ? smoothstep(0.30, 0.62, n) : smoothstep(0.28, 0.78, n);
 	vec3 c = mix(col_b, col_a, v);
 	// v37：日光 / 月光在云顶上的一片亮光，远处融进地平线
 	vec3 vd = normalize(CAMERA_POSITION_WORLD - wp);
@@ -137,7 +219,8 @@ void fragment() {
 	float sp = pow(max(hv.y, 0.0), 90.0) * v;
 	c += light_col * sp * glint;
 	float dist = length(wp.xz - CAMERA_POSITION_WORLD.xz);
-	c = mix(c, hor, smoothstep(260.0, 640.0, dist) * 0.85);
+	float haze = jade_sea ? smoothstep(105.0, 235.0, dist) : smoothstep(260.0, 640.0, dist) * 0.85;
+	c = mix(c, hor, haze);
 	// R5 灵潮：云海上映出流动的极光带
 	if (aur_k > 0.001) {
 		float rib = vnoise(vec2(wp.x * 0.07 + aur_t * 0.25, wp.z * 0.014 - aur_t * 0.08));
@@ -295,6 +378,9 @@ func _ready() -> void:
 	sea.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	sea.position = Vector3(0, sea_y, 0)
 	add_child(sea)
+	if profile == "sect":
+		_sky_mat.set_shader_parameter("jade_sky", true)
+		_build_mountains()
 	var layer := CanvasLayer.new()
 	layer.layer = 50
 	add_child(layer)
@@ -402,14 +488,28 @@ func update_daynight(f: float) -> void:
 		_last_wx = wx
 		_sky_mat.set_shader_parameter("k", k["k"])
 		_sky_mat.set_shader_parameter("wx", wx)
+		if profile == "sect":
+			_sky_mat.set_shader_parameter("horizon", s["hor"])
+			_sky_mat.set_shader_parameter("zenith", s["top"])
 	_sea_mat.set_shader_parameter("col_a", s["sea_a"])
-	_sea_mat.set_shader_parameter("col_b", s["sea_b"])
 	var night := float(s["night"])
+	var shade: Color = s["sea_b"]
+	if mountains != null:
+		var horizon: Color = s["hor"]
+		var ink := Color("236963").lerp(Color("101d39"), night)
+		ink = ink.lerp(horizon, 0.12 + wx * 0.4)
+		shade = shade.lerp(ink, 0.32)
+		_ridge_mat.set_shader_parameter("mist", horizon)
+		_ridge_mat.set_shader_parameter("jade", ink)
+	_sea_mat.set_shader_parameter("col_b", shade)
 	if use_dome:
 		env.ambient_light_color = (s["hor"] as Color).lerp(Color.WHITE, 0.4)
 		env.ambient_light_energy = s["amb"] * 0.32
 	else:
-		env.ambient_light_sky_contribution = 1.0
+		# 宗门下方是云海。补上 HDR 下半球缺少的漫反射，保留天空反射。
+		if profile == "sect":
+			env.ambient_light_color = (s["hor"] as Color).lerp(Color("ccdfed"), 0.28)
+			env.ambient_light_sky_contribution = 0.77
 		env.ambient_light_energy = lerpf(1.0, 2.2, night) * (1.0 - wx * 0.15)
 	# 阳光：白天 3 左右（HDR），傍晚变暖，夜里月光冷而弱；阴雨压暗
 	var el := float(k["el"])
@@ -432,6 +532,9 @@ func apply_quality(q: String) -> void:
 	if not (q in QUALITY_NAMES):
 		q = "medium"
 	_quality = q
+	if mountains != null:
+		mountains.visible = q != "low"
+		_sea_mat.set_shader_parameter("jade_sea", mountains.visible)
 	var vp := get_viewport()
 	sun.shadow_enabled = q != "low"
 	sun.shadow_blur = 1.0 if q == "medium" else 1.6
@@ -493,10 +596,14 @@ func _process(delta: float) -> void:
 
 
 func _process_body(delta: float) -> void:
-	if _dome != null:
+	if _dome != null or (mountains != null and mountains.visible):
 		var cam := get_viewport().get_camera_3d()
 		if cam != null:
-			_dome.global_position = cam.global_position
+			if _dome != null:
+				_dome.global_position = cam.global_position
+			if mountains != null:
+				var eye := to_local(cam.global_position)
+				mountains.position = Vector3(eye.x, sea_y, eye.z)
 	_clock += delta
 	_sea_mat.set_shader_parameter("t", _clock)
 	_wx_acc += delta
