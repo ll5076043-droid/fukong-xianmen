@@ -33,6 +33,9 @@ func run() -> void:
 		ok("clip_" + c, lib.has_animation(c))
 	var all_loop := true
 	for c in lib.get_animation_list():
+		if c == "Bow":   # v69 烘焙的拱手礼是一次性片段
+			ok("bow_one_shot", lib.get_animation(c).loop_mode == Animation.LOOP_NONE)
+			continue
 		if lib.get_animation(c).loop_mode != Animation.LOOP_LINEAR:
 			all_loop = false
 	ok("clips_loop", all_loop)
