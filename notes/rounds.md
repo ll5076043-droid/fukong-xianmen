@@ -74,3 +74,9 @@ Known open: robe self-shadow speckles, beast.gdshader untested on device, owner 
 - 起身: _go() 遇到已坐下的弟子先进 mode "rise"(RISE_T 0.95s: Crouch 0.45s → Idle)，原地不动，完后按最新 rise_to 出发；起身中再换目标只更新 rise_to。
 - tests/r11_sit_test.gd R11_SIT_ALL_PASS（搬走打坐建筑触发：坐>蹲>站>赶路>站定>蹲>坐，起身不位移，赶路不坐姿）。全套 RUN_ALL_TESTS_PASS。
 - APK 115,590,725 B sha256 759732de…1853；apk-godot v68-8.28.0/。未实机验证。下一项 R5：行礼/社交。
+
+## v69 vc69 8.29.0 (2026-12-17) R5 行礼/社交
+- 素材库无行礼片段：tools/bake_bow.gd 以 Idle_Loop 为底，解析两骨 IK 合手于胸前 + 腰背前躬，烘焙 models/chars/anim_bow.res（Bow 2.2s 不循环），char_assets() 并入 _char_lib。预览 tests/r12_bow_shots.gd。
+- disciple_anim: _social_scan 每 0.5s：闲着(idle/arrive/rank<2/冷却过)的弟子，ELDER_R 3.2 内有长老→转向长老行礼；两人相距 SOC_R 2.4→相对转身、Bow、交谈 3–7s（一人 Idle_Talking，一人 FoldArms/Yes），结束冷却 SOC_COOL 25–50s 后散开；被派差事/对方离开/开战即作罢。
+- tests/r12_social_test.gd R12_SOCIAL_ALL_PASS（拆修炼位/产业让 7 人闲下：3 对行礼、1 次向长老行礼）。r3_chars 豁免 Bow 循环检查。全套 RUN_ALL_TESTS_PASS。
+- APK 115,619,475 B sha256 95cbdcec…e4c8；apk-godot v69-8.29.0/。未实机验证。下一项 R5：炼丹采药。
