@@ -516,7 +516,7 @@ func update_daynight(f: float) -> void:
 		if profile == "sect":
 			env.ambient_light_color = (s["hor"] as Color).lerp(Color("ccdfed"), 0.28)
 			env.ambient_light_sky_contribution = 0.77
-		env.ambient_light_energy = lerpf(1.0, 2.2, night) * (1.0 - wx * 0.15)
+		env.ambient_light_energy = lerpf(1.0, 2.2, night) * (1.0 - wx * 0.28)
 	# 阳光：白天 3 左右（HDR），傍晚变暖，夜里月光冷而弱；阴雨压暗
 	var el := float(k["el"])
 	var sun_e := clampf(sin(deg_to_rad(el)) * 3.2, 0.8, 2.3) * (1.0 - wx * 0.7)
@@ -524,6 +524,13 @@ func update_daynight(f: float) -> void:
 	var warm := clampf((25.0 - el) / 20.0, 0.0, 1.0)
 	sun.light_color = Color(0.62, 0.71, 1.0).lerp(Color(1.0, 0.97, 0.92).lerp(Color(1.0, 0.72, 0.48), warm), 1.0 - night)
 	env.fog_light_color = s["hor"]
+	# v74：阴雨天雾气压近，远处岛屿和山影隐进雨幕；雾色偏冷灰
+	if profile == "sect":
+		# 雷暴整体再压暗一点（曝光），阴雨更沉
+		env.tonemap_exposure = 1.0 - 0.16 * wx * wx
+		env.fog_depth_begin = lerpf(170.0, 38.0, wx)
+		env.fog_depth_end = lerpf(900.0, 300.0, wx)
+		env.fog_light_color = (s["hor"] as Color).lerp(Color(0.62, 0.66, 0.7).lerp(Color(0.16, 0.18, 0.24), night), wx * 0.55)
 	_sea_mat.set_shader_parameter("hor", s["hor"])
 	var d := dir_of(maxf(el, 12.0), float(k["th"]))
 	_sea_mat.set_shader_parameter("light_dir", d)

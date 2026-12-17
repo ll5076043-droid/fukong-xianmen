@@ -113,7 +113,7 @@ var _dis_key := 0
 var _bld_key_prev := 0
 var _bld_seen: Dictionary = {}
 var _bld_nodes: Dictionary = {}    # id -> [mesh, marker, hash]
-var _orb_nodes: Dictionary = {}    # uid -> MeshInstance3D
+var _orb_nodes: Dictionary = {}    # uid -> Node3D（OrbLook）
 var _terrain_nodes: Array = []
 var _corridors: Dictionary = {}   # id -> MeshInstance3D，只轮询长廊
 var _lod_acc := 0.0
@@ -291,12 +291,7 @@ func _free_bld(id:int) -> void:
 			n.queue_free()
 	_bld_nodes.erase(id)
 func _sync_orbs(all:bool) -> void:
-	if _orb_mesh==null:
-		_orb_mesh=SphereMesh.new()
-		_orb_mesh.radius=0.45;_orb_mesh.height=0.9;_orb_mesh.radial_segments=16;_orb_mesh.rings=8
-		var material:=StandardMaterial3D.new()
-		material.albedo_color=Color("92eddf");material.emission_enabled=true;material.emission=Color("69c7c2")
-		_orb_mesh.material=material
+	var motes:bool=str(AppSettings.get_s("quality"))!="low"
 	var seen:={}
 	for orb in runtime.sim.orb_payloads:
 		var uid:=int(orb["uid"])
@@ -305,12 +300,11 @@ func _sync_orbs(all:bool) -> void:
 		var tile:Vector2i=orb["tile"]
 		var pos:=Vector3(tile.x*2,ground(tile.x*2,tile.y*2)+2.5,tile.y*2)
 		_orb_points[uid]=pos
-		var entity:MeshInstance3D=_orb_nodes.get(uid)
+		var entity:Node3D=_orb_nodes.get(uid)
 		if entity==null:
-			entity=MeshInstance3D.new()
+			# v74：灵核 + 旋涡气晕 + 盘旋灵丝（OrbLook）
+			entity=OrbLook.make(uid,motes)
 			entity.name="Orb_"+str(uid)
-			entity.mesh=_orb_mesh
-			entity.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			_live.add_child(entity)
 			_orb_nodes[uid]=entity
 		entity.position=pos

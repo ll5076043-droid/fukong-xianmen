@@ -74,7 +74,186 @@ void fragment() {
 
 # ------------------------------------------------------------------- 树 ----
 ## kind: BLOSSOM / GREEN；variant 换种子。缓存。
-static func tree_mesh(kind: int, variant := 0) -> ArrayMesh:
+## v74：真实树模型（tevy.dev CC0：樱花、欧洲水青冈、悬铃木、糖枫），合并成一个 ArrayMesh 以便 MultiMesh 摆放。
+## lod 0 = 近景高模（建筑树），1 = 中模（成片摆放）。高度归一到 TREE_H，树干基部在原点。
+const TREE_FILES := {BLOSSOM: ["cherry-blossom-tree"], GREEN: ["european-beech", "plane-tree", "sugar-maple"]}
+const TREE_H := {BLOSSOM: 4.4, GREEN: 6.0}
+const TREE_SKIP := ["leaves_autumn", "leaves_autumn_lod1", "tree_grate", "bamboo_prop"]
+static var _real: Dictionary = {}
+static var _real_leaf: Dictionary = {}
+
+
+static func real_tree(kind: int, variant := 0, lod := 0) -> ArrayMesh:
+	var files: Array = TREE_FILES[kind]
+	var name: String = files[variant % files.size()]
+	var key := "%s_%d" % [name, lod]
+	if _real.has(key):
+		return _real[key]
+	var path := "res://models/trees/%s_lod%d.glb" % [name, lod]
+	if not ResourceLoader.exists(path):
+		return null
+	var ps: PackedScene = load(path)
+	var root := ps.instantiate()
+	var parts: Array = []   # [mesh, xform, node_name]
+	_collect(root, Transform3D.IDENTITY, parts, true)
+	root.free()
+	# 包围盒
+	var lo := Vector3(INF, INF, INF)
+	var hi := Vector3(-INF, -INF, -INF)
+	for pt in parts:
+		var a: AABB = (pt[1] as Transform3D) * (pt[0] as Mesh).get_aabb()
+		lo = lo.min(a.position)
+		hi = hi.max(a.end)
+	var k: float = float(TREE_H[kind]) / maxf(0.01, hi.y - lo.y)
+	var base := Vector3(0.0, lo.y, 0.0)
+	# 树干中心：取名字含 trunk 的部件底部中心，没有就用包围盒中心
+	var cx := (lo.x + hi.x) * 0.5
+	var cz := (lo.z + hi.z) * 0.5
+	for pt in parts:
+		if str(pt[2]).to_lower().contains("trunk"):
+			var ta: AABB = (pt[1] as Transform3D) * (pt[0] as Mesh).get_aabb()
+			cx = ta.get_center().x
+			cz = ta.get_center().z
+	base.x = cx
+	base.z = cz
+	var crown_r := maxf(0.5, maxf(hi.x - lo.x, hi.z - lo.z) * 0.5 * k)
+	var fix := Transform3D(Basis().scaled(Vector3.ONE * k), -base * k)
+	var out := ArrayMesh.new()
+	for pt in parts:
+		var mesh: Mesh = pt[0]
+		var xf: Transform3D = fix * (pt[1] as Transform3D)
+		for si in mesh.get_surface_count():
+			var arr: Array = mesh.surface_get_arrays(si)
+			var mat: Material = mesh.surface_get_material(si)
+			var leafy := mat is BaseMaterial3D and (mat as BaseMaterial3D).transparency != BaseMaterial3D.TRANSPARENCY_DISABLED
+			var vs: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+			var ns: PackedVector3Array = arr[Mesh.ARRAY_NORMAL]
+			var nb := xf.basis.inverse().transposed()
+			var cols := PackedColorArray()
+			cols.resize(vs.size())
+			for i in vs.size():
+				var v := xf * vs[i]
+				vs[i] = v
+				if i < ns.size():
+					ns[i] = (nb * ns[i]).normalized()
+				# COLOR：r 相位，g 明暗（树冠外侧亮），a 风摆权重（离树干越远越大）
+				var rad := Vector2(v.x, v.z).length() / crown_r
+				var hy := clampf(v.y / float(TREE_H[kind]), 0.0, 1.0)
+				var ph := fposmod(v.x * 0.37 + v.z * 0.53 + v.y * 0.21, 1.0)
+				var w := clampf(rad * 0.8 + hy * 0.35, 0.0, 1.0) if leafy else clampf(rad * 0.5, 0.0, 0.35) * hy
+				cols[i] = Color(ph, clampf(0.45 + 0.6 * rad * hy, 0.0, 1.0), 0.0, w)
+			arr[Mesh.ARRAY_VERTEX] = vs
+			arr[Mesh.ARRAY_NORMAL] = ns
+			arr[Mesh.ARRAY_COLOR] = cols
+			var tg = arr[Mesh.ARRAY_TANGENT]
+			if tg is PackedFloat32Array and (tg as PackedFloat32Array).size() == vs.size() * 4:
+				var t4: PackedFloat32Array = tg
+				for i in vs.size():
+					var t := (xf.basis * Vector3(t4[i * 4], t4[i * 4 + 1], t4[i * 4 + 2])).normalized()
+					t4[i * 4] = t.x
+					t4[i * 4 + 1] = t.y
+					t4[i * 4 + 2] = t.z
+				arr[Mesh.ARRAY_TANGENT] = t4
+			for extra in [Mesh.ARRAY_CUSTOM0, Mesh.ARRAY_CUSTOM1, Mesh.ARRAY_CUSTOM2, Mesh.ARRAY_CUSTOM3, Mesh.ARRAY_BONES, Mesh.ARRAY_WEIGHTS]:
+				arr[extra] = null
+			out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+			out.surface_set_material(out.get_surface_count() - 1, real_leaf_material(kind, mat) if leafy else _bark_from(mat))
+	_real[key] = out
+	return out
+
+
+static func _collect(n: Node, xf: Transform3D, out: Array, is_root: bool) -> void:
+	var t := xf
+	if n is Node3D and not is_root:
+		t = xf * (n as Node3D).transform
+	if str(n.name) in TREE_SKIP:
+		return
+	if n is MeshInstance3D and (n as MeshInstance3D).mesh != null:
+		out.append([(n as MeshInstance3D).mesh, t, str(n.name)])
+	for c in n.get_children():
+		_collect(c, t, out, false)
+
+
+static func _bark_from(mat: Material) -> Material:
+	if mat is StandardMaterial3D:
+		var m := (mat as StandardMaterial3D).duplicate() as StandardMaterial3D
+		m.vertex_color_use_as_albedo = false
+		m.roughness = maxf(m.roughness, 0.85)
+		m.albedo_color = m.albedo_color * Color(0.78, 0.76, 0.74)
+		return m
+	return bark_material()
+
+
+## 叶片：保留真实叶片贴图与法线，加风摆与逆光透光
+static func real_leaf_material(kind: int, src: Material) -> ShaderMaterial:
+	var tex: Texture2D = null
+	var nor: Texture2D = null
+	if src is BaseMaterial3D:
+		tex = (src as BaseMaterial3D).albedo_texture
+		nor = (src as BaseMaterial3D).normal_texture
+	var key := "%d_%s" % [kind, str(tex.get_rid().get_id()) if tex != null else "x"]
+	if _real_leaf.has(key):
+		return _real_leaf[key]
+	var sh := Shader.new()
+	sh.code = REAL_LEAF_SHADER
+	var m := ShaderMaterial.new()
+	m.shader = sh
+	m.set_shader_parameter("tex", tex)
+	m.set_shader_parameter("nor", nor)
+	m.set_shader_parameter("use_nor", nor != null)
+	m.set_shader_parameter("tint", Color(1.0, 0.97, 0.98) if kind == BLOSSOM else Color(0.95, 1.0, 0.92))
+	m.set_shader_parameter("back", Color(1.0, 0.72, 0.8) if kind == BLOSSOM else Color(0.7, 0.92, 0.35))
+	m.set_shader_parameter("lift", 0.16 if kind == BLOSSOM else 0.08)
+	_real_leaf[key] = m
+	return m
+
+
+const REAL_LEAF_SHADER := """
+shader_type spatial;
+render_mode cull_disabled, depth_prepass_alpha;
+uniform sampler2D tex : source_color, filter_linear_mipmap_anisotropic;
+uniform sampler2D nor : hint_normal, filter_linear_mipmap;
+uniform bool use_nor = true;
+uniform vec4 tint : source_color = vec4(1.0);
+uniform vec4 back : source_color = vec4(0.7, 0.9, 0.4, 1.0);
+uniform float sway = 1.0;
+uniform float lift = 0.1;
+varying float v_g;
+void vertex() {
+	vec3 wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	float t = TIME * 1.1 + COLOR.r * 6.283 + wp.x * 0.05 + wp.z * 0.04;
+	float w = COLOR.a * sway;
+	float gust = 0.6 + 0.4 * sin(TIME * 0.31 + wp.x * 0.02);
+	VERTEX.x += (sin(t) * 0.06 + sin(t * 2.7) * 0.02) * w * gust;
+	VERTEX.z += cos(t * 0.83) * 0.05 * w * gust;
+	VERTEX.y += sin(t * 1.9) * 0.025 * w;
+	v_g = COLOR.g;
+}
+void fragment() {
+	vec4 c = texture(tex, UV);
+	if (c.a < 0.5) { discard; }
+	ALBEDO = c.rgb * tint.rgb * mix(0.86, 1.1, v_g);
+	if (use_nor) { NORMAL_MAP = texture(nor, UV).rgb; NORMAL_MAP_DEPTH = 0.7; }
+	ROUGHNESS = 0.72;
+	SPECULAR = 0.3;
+	AO = mix(0.78, 1.0, v_g);
+	AO_LIGHT_AFFECT = 0.4;
+	BACKLIGHT = back.rgb * 0.5;
+	// 叶冠阴面补一点透光，免得樱花下沿发灰发紫
+	EMISSION = ALBEDO * lift * (1.0 - v_g * 0.5);
+}
+"""
+
+
+static func tree_mesh(kind: int, variant := 0, lod := 0) -> ArrayMesh:
+	var real := real_tree(kind, variant, lod)
+	if real != null:
+		return real
+	return proc_tree_mesh(kind, variant)
+
+
+## 旧版程序化枝叶树（素材缺失时兜底）
+static func proc_tree_mesh(kind: int, variant := 0) -> ArrayMesh:
 	var key := "%d_%d" % [kind, variant]
 	if _trees.has(key):
 		return _trees[key]

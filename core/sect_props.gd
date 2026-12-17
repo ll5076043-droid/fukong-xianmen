@@ -71,7 +71,7 @@ static func censer_mesh() -> ArrayMesh:
 
 ## R2：樱花树换成自建枝干 + 樱花簇卡片模型（Flora）；旧的球形树冠保留为 tree_mesh_v36 备查
 static func tree_mesh() -> ArrayMesh:
-	return Flora.tree_mesh(Flora.BLOSSOM, 0)
+	return Flora.tree_mesh(Flora.BLOSSOM, 0, 1)
 
 
 static func tree_mesh_v36() -> ArrayMesh:
@@ -193,7 +193,7 @@ static func _pmat(tex: Texture2D) -> StandardMaterial3D:
 func _ready() -> void:
 	lanterns = _mmi("Lanterns", lantern_mesh())
 	trees = _mmi("SakuraTrees", tree_mesh())
-	green_trees = _mmi("LingTrees", Flora.tree_mesh(Flora.GREEN, 0))
+	green_trees = _mmi("LingTrees", Flora.tree_mesh(Flora.GREEN, 0, 1))
 	grass = _mmi("GrassClumps", Flora.grass_mesh(AppSettings.get_s("quality")))
 	grass.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	ferns = _mmi("Ferns", Flora.scan_bundle("fern_02", Flora.FERN_PARTS, 2.4, 0.35, 5))

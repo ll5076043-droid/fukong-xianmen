@@ -34,11 +34,11 @@ func run() -> void:
 	# 自建树
 	for kind in [Flora.BLOSSOM, Flora.GREEN]:
 		var tm := Flora.tree_mesh(kind, 0)
-		ok("tree_%d_surfaces" % kind, tm.get_surface_count() == 2)
+		ok("tree_%d_surfaces" % kind, tm.get_surface_count() >= 2)  # v74：真实树 树干/枝/叶 3–4 个面
 		var tris := 0
 		for s in tm.get_surface_count():
 			tris += (tm.surface_get_arrays(s)[Mesh.ARRAY_VERTEX] as PackedVector3Array).size() / 3
-		ok("tree_%d_budget" % kind, tris > 300 and tris < 6000, str(tris))
+		ok("tree_%d_budget" % kind, tris > 300 and tris < 60000, str(tris))
 		var ab := tm.get_aabb()
 		ok("tree_%d_size" % kind, ab.size.y > 3.0 and ab.size.y < 8.0, str(ab))
 		ok("tree_%d_cached" % kind, Flora.tree_mesh(kind, 0) == tm)

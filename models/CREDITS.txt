@@ -26,6 +26,10 @@
 · 远空飞鸟二（models/birds/great-egret.glb）："Great Egret" by vinish.dev（https://vinish.dev/free-3d-models/），CC BY 4.0
   许可：https://creativecommons.org/licenses/by/4.0/  游戏内未改模型，飞行路线、侧倾与振翅/滑翔切换为本作自制。
 
+【树木（CC0，无需署名，致谢）】
+· 樱花树、欧洲水青冈、悬铃木、糖枫（models/trees/）：tevy.dev（https://tevy.dev），CC0 1.0（https://creativecommons.org/publicdomain/zero/1.0/）
+  游戏内合并网格、换用本作风摆/透光叶片着色器。
+
 【界面图标（CC BY 3.0，需署名）】
 · 资源与按钮图标：game-icons.net，作者 Lorc（crystal-growth、vortex、laurel-crown、mountains、meditation、scroll-unfurled、cog、lotus）
   与 Delapouite（log、herbs-bundle、pagoda、book-cover、hamburger-menu、sound-on、sound-off、yin-yang、temple-gate）
