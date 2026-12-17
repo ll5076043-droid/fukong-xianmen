@@ -1465,9 +1465,9 @@ func _bad_color() -> Color:
 	return Color("ffb26b") if AppSettings.get_b("colorblind") else Color("edba8c")
 
 
-const WHATS_NEW := """· 打坐有了过渡：入坐先站定对正、屈膝下蹲、再盘腿坐下
-· 起身先撒手蹲起、站直，再动身赶路，不再一帧跳起就走
-· 上一版：赶路小跑、走路不打滑、台阶脚底贴地"""
+const WHATS_NEW := """· 弟子有了礼数：闲着的两人碰面会转身相对、拱手作揖，聊上几句再各自散开
+· 长老在旁时，闲着的弟子会转向长老行礼
+· 上一版：打坐入坐、起身有过渡"""
 
 
 func settings_page() -> void:

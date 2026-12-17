@@ -17,6 +17,15 @@ const JOG_ON := 1.6
 const JOG_OFF := 1.35
 const WALK_NATIVE := 0.71    # Walk_Loop 1.0 倍速时支撑脚后扫的世界速度（实测 1.05×CH_SCALE）
 const JOG_NATIVE := 4.0      # Jog_Fwd_Loop 同上：着地只占 0.13s，支撑段约 6.0/s×CH_SCALE
+## R5 行礼/社交：两名闲着的弟子相距 SOC_R 内会转身相对、拱手行礼（Bow），再交谈几秒后各自散开；
+## 闲着的弟子身旁 ELDER_R 内有长老，转向长老行礼。每人行礼后冷却 SOC_COOL 秒，避免一群人反复作揖。
+const SOC_R := 2.4
+const ELDER_R := 3.2
+const SOC_COOL := 25.0
+const SOC_SCAN := 0.5
+const BOW_LEN := 2.2
+var _soc_scan := 0.0
+var _clock := 0.0
 ## R5 打坐过渡：入坐先屈膝下蹲（SIT_CROUCH 秒）再盘腿；起身先蹲起（RISE_CROUCH）再站直，RISE_T 后才出发
 const SIT_CROUCH := 0.55
 const RISE_CROUCH := 0.45
@@ -92,6 +101,10 @@ static func char_assets() -> bool:
 		if ResourceLoader.exists("res://models/chars/disciple_m.scn") and ResourceLoader.exists("res://models/chars/anims.res"):
 			_char_scenes = [load("res://models/chars/disciple_m.scn"), load("res://models/chars/disciple_f.scn")]
 			_char_lib = load("res://models/chars/anims.res")
+			# 素材库没有行礼：tools/bake_bow.gd 烘焙的拱手礼并入同一库（只加一次，共享缓存资源）
+			if _char_lib != null and not _char_lib.has_animation("Bow") and ResourceLoader.exists("res://models/chars/anim_bow.res"):
+				var extra: AnimationLibrary = load("res://models/chars/anim_bow.res")
+				_char_lib.add_animation("Bow", extra.get_animation("Bow"))
 	return _char_lib != null and _char_scenes.size() == 2 and _char_scenes[0] != null and _char_scenes[1] != null
 
 
@@ -176,6 +189,14 @@ func clip_of(br: Dictionary) -> String:
 		return "Spell_Simple_Shoot"
 	if mode == "rise":
 		return "Crouch_Idle_Loop" if float(br.get("rise_t", 0.0)) < RISE_CROUCH else "Idle_Loop"
+	if br.has("social") and mode == "arrive" and combat == null:
+		var so: Dictionary = br["social"]
+		var st := float(so["t"])
+		if st < 0.0:
+			return "Walk_Loop" if br.get("turning", false) else "Idle_Loop"   # 还在转身相对
+		if st < BOW_LEN:
+			return "Bow"
+		return "Idle_Talking_Loop" if int(so["role"]) == 0 else ("Yes" if fmod(st, 5.0) > 3.0 else "Idle_FoldArms_Loop")
 	if combat != null and mode == "arrive":
 		return "Sword_Idle"
 	if mode == "walk":
@@ -757,14 +778,102 @@ func _ground_at(x: float, z: float) -> float:
 
 ## 推进 dt 秒（测试可直接调用）
 func advance(dt: float) -> void:
+	_clock += dt
+	_soc_scan -= dt
+	if _soc_scan <= 0.0:
+		_soc_scan = SOC_SCAN
+		_social_scan()
 	for k in brains:
 		_tick(brains[k], dt)
 	_tick_sparks(dt)
 	_write(dt)
 
 
+func can_socialize(br: Dictionary) -> bool:
+	return str(br["act"]) == "idle" and str(br["mode"]) == "arrive" and not br.has("social") \
+		and int(br.get("rank", 0)) < 2 and _clock >= float(br.get("soc_cool", 0.0)) and not br.get("turning", false)
+
+
+func _start_social(br: Dictionary, face: Vector3, role: int, dur: float) -> void:
+	br["social"] = {"t": -1.0, "role": role, "dur": dur, "face": face}
+	br.erase("idle_clip")
+	br.erase("look")
+	br["wait"] = 999.0
+
+
+## 每 SOC_SCAN 秒配一次对：先长老（离得近就行礼），再两两配对；只看近景角色，远处不演
+func _social_scan() -> void:
+	if combat != null:
+		return
+	var free: Array = []
+	for k in brains:
+		var br: Dictionary = brains[k]
+		if can_socialize(br):
+			free.append(k)
+	var el: Object = sect.get("elders") if sect != null else null
+	var used := {}
+	for k in free:
+		var br: Dictionary = brains[k]
+		var p: Vector3 = br["pos"]
+		if el != null:
+			var e: Dictionary = el.call("nearest", p)
+			if not e.is_empty() and (e["pos"] as Vector3).distance_to(p) < ELDER_R:
+				_start_social(br, e["pos"], 1, BOW_LEN + 0.3)
+				br["social"]["elder"] = true
+				used[k] = true
+				continue
+		for k2 in free:
+			if k2 == k or used.has(k2) or used.has(k):
+				continue
+			var b2: Dictionary = brains[k2]
+			var q: Vector3 = b2["pos"]
+			if p.distance_to(q) < SOC_R and absf(p.y - q.y) < 0.5:
+				var dur := BOW_LEN + 3.0 + _rng.randf() * 4.0
+				_start_social(br, q, 0, dur)
+				_start_social(b2, p, 1, dur)
+				br["social"]["with"] = k2
+				b2["social"]["with"] = k
+				used[k] = true
+				used[k2] = true
+				break
+
+
+func _tick_social(br: Dictionary, dt: float) -> void:
+	var so: Dictionary = br["social"]
+	if so.has("with"):
+		var other: Dictionary = brains.get(so["with"], {})
+		if other.is_empty() or not other.has("social"):
+			_end_social(br)   # 对方被叫走了
+			return
+	var p: Vector3 = br["pos"]
+	var f: Vector3 = so["face"]
+	_turn_step(br, atan2(f.x - p.x, f.z - p.z), dt)
+	if float(so["t"]) < 0.0:
+		if not br["turning"]:
+			so["t"] = 0.0
+		elif so.has("wait_t"):
+			so["wait_t"] = float(so["wait_t"]) + dt
+			if float(so["wait_t"]) > 3.0:
+				so["t"] = 0.0
+		else:
+			so["wait_t"] = 0.0
+		return
+	so["t"] = float(so["t"]) + dt
+	if float(so["t"]) >= float(so["dur"]):
+		_end_social(br)
+
+
+func _end_social(br: Dictionary) -> void:
+	br.erase("social")
+	br["soc_cool"] = _clock + SOC_COOL + _rng.randf() * SOC_COOL
+	br["idled"] = true
+	br["wait"] = 0.3 + _rng.randf() * 1.2   # 说完了，稍站一下就各自走开
+
+
 func _tick(br: Dictionary, dt: float) -> void:
 	br["phase"] = float(br["phase"]) + dt * 6.0
+	if br.has("social") and (str(br["mode"]) != "arrive" or str(br["act"]) != "idle" or combat != null):
+		br.erase("social")   # 被派了差事/开打：立即作罢
 	var p: Vector3 = br["pos"]
 	var mode := str(br["mode"])
 	var tgt: Vector3 = br["target"]
@@ -863,7 +972,9 @@ func _tick(br: Dictionary, dt: float) -> void:
 				br.erase("look")
 		if br.has("field_step") and combat == null:
 			_tick_field(br, dt)
-		if act == "idle":
+		if act == "idle" and br.has("social"):
+			_tick_social(br, dt)
+		elif act == "idle":
 			br["wait"] = float(br["wait"]) - dt
 			if float(br["wait"]) <= 0.0:
 				if br.get("idled", false):
