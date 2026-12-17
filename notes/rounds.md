@@ -107,3 +107,11 @@ Known open: robe self-shadow speckles, beast.gdshader untested on device, owner 
 - Birds: SectScenery spawns skinned white-stork ×3 + great-egret ×2 (vinish.dev CC BY 4.0, models/birds/), Fly/Glide alternate (FLAP 3.2 / GLIDE 4.5, climb = Fly), bank into turn, low quality shows 3. Old crane MultiMesh hidden fallback.
 - Day length (90 s/day) NOT changed: S["day"] drives daily limits/bells/commerce/AI → balance; asked owner.
 - tests/r16_sky_ui_test.gd, shots tests/r16_shots.gd. Commit 59166c0, tag v73-8.33.0, apk-godot e60afa7. sha256 35ec65af…
+
+## v74 (8.34.0, vc74, 2026-12-18) — owner: 树、灵气建模太差，天气渲染与光影不好
+- Trees: tevy.dev CC0 real trees (cherry-blossom; european-beech, plane-tree, sugar-maple) in models/trees/*_lod0/1.glb. Flora.real_tree merges GLB parts into one ArrayMesh (height TREE_H 4.4/6.0, base at origin), REAL_LEAF_SHADER (wind sway from COLOR, normal map, backlight, lift). lod0 for building trees, lod1 for SectProps MultiMesh. proc_tree_mesh kept as fallback.
+- 灵气: core/orb_look.gd OrbLook (fresnel flow core, swirl billboard halo, orbiting CPU motes; low quality drops motes). sect.gd _sync_orbs uses it.
+- Weather: SectFx near camera-following rain streaks (RAIN_SHADER velocity-aligned, wind slant) + far rain sheet; soft snow flakes with sway near/far; storm lightning (flash_curve double pulse DirectionalLight + jagged bolt ribbon). SkyLook: rain/mist fog pulls in (fog_depth 170→38 / 900→300), cooler fog, ambient -28%, storm exposure -16%.
+- Clear-day lighting unchanged (asked owner which part bothers).
+- tests/r17_scene_test.gd (R17_SCENE_ALL_PASS); r2_terrain/v36_props tree asserts updated. Shots tests/r17_shots.gd (WX=rain|snow|storm). Font lacks 榉 → 水青冈.
+- commit 3b6f4e8, tag v74-8.34.0, apk-godot 0a78526 v74-8.34.0/ (4 parts), 153,739,893 B, sha256 519bb751…. 未实机验证.
