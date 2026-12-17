@@ -92,3 +92,11 @@ Known open: robe self-shadow speckles, beast.gdshader untested on device, owner 
 - 后脚鞋：mat_shoe 改 ShaderMaterial，ClothSway.feet 按 ball 骨前后差（BALL_GAP 0.3，或抬脚 LIFT_Y 0.15 且落后 LIFT_GAP 0.1）把袍后那只鞋整只丢片元；站姿一前一后时也隐后脚。近景+中景。
 - tests/r14_cloth_test.gd R14_CLOTH_ALL_PASS；截图台 tests/r14_cloth_shots.gd（CLIP/VIEW/G/N/MOVE/PROFILE=stop/NOCLOTH）。
 - 全套测试通过。未实机验证。下一项 R5：多人错峰。
+
+## v72 vc72 8.32.0 (2026-12-17) R5 多人错峰 — R5 全部完成
+- core/disciple_anim.gd：sync 里一批（≥STAGGER_BATCH 3）老面孔同时换岗时进 _depart 排队：go_to/go_plan/go_wait，按种子 stagger_of 0.15–1.92 s（长老 +0.45，上限 STAGGER_MAX 2.4），等待期间保持旧差事，动身才换 act/plan；单人改派、新进场、开打立即走；_go 清排队。
+- pace_of：每人步速 ±PACE_SPREAD 0.1（长老 ×0.93），动画 speed_scale 跟实际速度走，不打滑。
+- _lanes：行人 LANE_R 1.5 内互相让侧道（迎面都靠右），偏移 ≤LANE_MAX 0.38，sin 包络两端归零，到达清除。
+- 片段起始相位改为 种子+片段名 散列。
+- tests/r15_crowd_test.gd（R15_CROWD_ALL_PASS）；r5_life 加 settle_departures；v34 job_replan 认 go_plan。全套 RUN_ALL_TESTS_PASS。
+- commit 68a446a(+uid 454c764)，tag v72-8.32.0，apk-godot 4db9a0d v72-8.32.0/（3 段）。APK sha256 e02da382…f694。未实机验证。
