@@ -34,7 +34,25 @@ func remove_station(bid: int) -> bool:
 		return false
 	rt.sim.step()
 	sect.refresh_state()
+	settle_departures()
 	return true
+
+
+## R5 多人错峰：一批人同时换岗时各自晚一点动身；推进到被观察的那位刚出发（未设定时等所有人）
+var watch_br: Dictionary = {}
+func settle_departures() -> void:
+	for i in ceili((DiscipleAnim.STAGGER_MAX + 0.2) / DT):
+		var pending := false
+		if not watch_br.is_empty():
+			pending = watch_br.has("go_to")
+		else:
+			for k in anim.brains:
+				if anim.brains[k].has("go_to"):
+					pending = true
+					break
+		if not pending:
+			return
+		anim.advance(DT)
 
 func xz(p: Vector3) -> Vector2:
 	return Vector2(p.x, p.z)
@@ -189,6 +207,7 @@ func run() -> void:
 	for i in 600:
 		anim.advance(1.0 / 30.0)
 	var farmer := worker(field_a)
+	watch_br = farmer.get("br", {})
 	var wood := worker(wood_id)
 	var mine := worker(mine_id)
 	if not check(not farmer.is_empty() and not wood.is_empty() and not mine.is_empty(), "simulation assigned field, wood and mine workers"):

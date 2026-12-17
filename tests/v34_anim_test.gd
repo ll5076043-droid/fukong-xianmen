@@ -157,7 +157,9 @@ func run() -> void:
 	var old_job: String = d1["job"]
 	d1["job"] = "cult" if old_job != "cult" else "idle"
 	sect.refresh_state()
-	ok("job_replan", anim.brains[k1]["act"] == ("cult" if old_job != "cult" else "idle") or float(d1.get("secl", 0)) > 0, str(anim.brains[k1]["act"]))
+	# R5 多人错峰：一批人同时换岗时可能还在等动身，新差事记在 go_plan
+	var planned: String = str(anim.brains[k1]["go_plan"]["act"]) if anim.brains[k1].has("go_plan") else str(anim.brains[k1]["act"])
+	ok("job_replan", planned == ("cult" if old_job != "cult" else "idle") or float(d1.get("secl", 0)) > 0, str(anim.brains[k1]["act"]))
 	d1["job"] = old_job
 	# 绘制次数：3 档弟子 + 飞剑 + 灵光 = 至多 5 个 MultiMesh
 	var mmc := 0

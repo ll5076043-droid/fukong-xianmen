@@ -12,6 +12,16 @@ extends Node3D
 const WALK_SPEED := 1.05     # R5：按动作原始步幅（约 0.71 格/秒）配速，脚不再打滑
 ## R5 小跑：路程超过 JOG_DIST 的地面赶路换小跑（长老不跑），起步先走后跑、快到时收回走
 const JOG_SPEED := 3.2
+## R5 多人错峰：同一次结算里一批人换岗时不再同一帧动身（按种子错开 STAGGER_MIN..STAGGER_MAX 秒，
+## 长老最后动身）；每人走速按种子在 PACE_SPREAD 内浮动（动画按实际速度配步幅，不打滑）；
+## 迎面或并行的行人在 LANE_R 内互相让出侧向车道，起点终点处让位归零，不偏离工位。
+const STAGGER_BATCH := 3
+const STAGGER_MIN := 0.15
+const STAGGER_MAX := 2.4
+const PACE_SPREAD := 0.1
+const LANE_R := 1.5
+const LANE_MAX := 0.38
+const LANE_RATE := 1.6
 const JOG_DIST := 5.0
 const JOG_ON := 1.6
 const JOG_OFF := 1.35
@@ -326,7 +336,8 @@ func _write_char(br: Dictionary, ch: Node3D, t: Transform3D, distance: float, dt
 		elif resume_alch:
 			resume_at = fmod(float(br.get("alch_time", 0.0)), maxf(0.01, _char_lib.get_animation(clip).length))
 		elif changed:
-			var offset := fposmod(absf(float(br["yaw0"])) * 3.7, 1.0)
+			# 多人错峰：种子 + 片段名一起散列，同片段的人不同拍，同一人换片段也不总从同一处起
+			var offset := fposmod(sin(float(br["yaw0"]) * 12.9898 + float(clip.hash() % 997) * 0.731) * 43758.5453, 1.0)
 			resume_at = offset * ap.current_animation_length
 		ap.seek(resume_at, false)
 	var fg := ch.get_meta("foot", null) as FootGround
@@ -502,6 +513,7 @@ func sync() -> void:
 			_land[t] = 1
 	var plans := _assign()
 	var seen := {}
+	var departures: Array = []   # [br, target]：本次结算里要换岗的老面孔
 	for d in runtime.state["disciples"]:
 		var key: float = float(d["seed"])
 		if d.get("away", false):
@@ -529,9 +541,15 @@ func sync() -> void:
 			changed = changed or plan["site"] != br["plan"].get("site")
 		br["isl"] = isl
 		if changed:
-			br["act"] = plan["act"]
-			br["plan"] = plan
-			_go(br, _spot(br, plan, d))
+			var to := _spot(br, plan, d)
+			if br.get("fresh", true):
+				br["act"] = plan["act"]
+				br["plan"] = plan
+				_go(br, to)   # 刚进场的人直接去（进场本身已经错开）
+			else:
+				departures.append([br, to, plan])
+		br["fresh"] = false
+	_depart(departures)
 	for k in brains.keys():
 		if not seen.has(k):
 			brains.erase(k)
@@ -539,6 +557,25 @@ func sync() -> void:
 				(chars[k] as Node).queue_free()
 				chars.erase(k)
 	_write()
+
+
+## 换岗：人少或在打仗就立即走；一批人同时换岗时按种子错开动身，正在等的人再换目标只改去处
+func _depart(list: Array) -> void:
+	var batch := list.size() >= STAGGER_BATCH and combat == null
+	for item in list:
+		var br: Dictionary = item[0]
+		var to: Vector3 = item[1]
+		var plan: Dictionary = item[2]
+		if batch:
+			# 等待动身期间仍按旧差事演（打坐的继续坐着），动身时才换上新差事
+			br["go_plan"] = plan
+			br["go_to"] = to
+			if not br.has("go_wait"):
+				br["go_wait"] = stagger_of(float(br["yaw0"]), int(br.get("rank", 0)))
+		else:
+			br["act"] = plan["act"]
+			br["plan"] = plan
+			_go(br, to)
 
 
 func count() -> int:
@@ -715,6 +752,9 @@ func _sit_clip(br: Dictionary) -> String:
 
 func _go(br: Dictionary, target: Vector3) -> void:
 	# 正在打坐：先起身（rise），起身完再按最新目标出发；起身中又换目标只更新去处
+	br.erase("go_to")
+	br.erase("go_wait")
+	br.erase("go_plan")
 	if str(br["mode"]) == "rise":
 		br["rise_to"] = target
 		return
@@ -724,6 +764,9 @@ func _go(br: Dictionary, target: Vector3) -> void:
 		br["rise_to"] = target
 		br["sit_t"] = 0.0
 		return
+	br.erase("go_to")
+	br.erase("go_wait")
+	br.erase("go_plan")
 	br["sit_t"] = 0.0
 	br.erase("land_t")
 	br.erase("field_step")
@@ -750,13 +793,32 @@ func _go(br: Dictionary, target: Vector3) -> void:
 		br["walk_t"] = 0.0
 		br["walk_speed"] = 0.0
 		br["jogging"] = false
-		var cruise := JOG_SPEED if dist > JOG_DIST and int(br["rank"]) < 2 else WALK_SPEED
+		var cruise := (JOG_SPEED if dist > JOG_DIST and int(br["rank"]) < 2 else WALK_SPEED) * pace(br)
 		var peak := minf(cruise, sqrt(dist * WALK_ACCEL))
 		br["walk_ramp"] = peak / WALK_ACCEL
 		br["walk_len"] = dist / peak + peak / WALK_ACCEL
 
 
+## 个人步速系数：种子决定，同一人始终一样；长老从容些
+static func pace_of(seed: float, rank: int) -> float:
+	var h := fposmod(absf(seed) * 7.31 + 0.17, 1.0)
+	return (1.0 + PACE_SPREAD * (h * 2.0 - 1.0)) * (0.93 if rank >= 3 else 1.0)
+
+
+func pace(br: Dictionary) -> float:
+	return pace_of(float(br.get("yaw0", 0.0)), int(br.get("rank", 0)))
+
+
+## 错峰动身的延迟：种子打散 + 长老压后
+static func stagger_of(seed: float, rank: int) -> float:
+	var h := fposmod(sin(seed * 78.233 + 1.7) * 43758.5453, 1.0)
+	var t := lerpf(STAGGER_MIN, STAGGER_MAX * 0.8, h)
+	return minf(STAGGER_MAX, t + (0.45 if rank >= 3 else 0.0))
+
+
 func _reach(br: Dictionary) -> void:
+	br.erase("lane")
+	br.erase("lane_want")
 	br.erase("walk_speed")
 	br["jogging"] = false
 	if br["act"] == "work" and br.has("face"):
@@ -913,14 +975,59 @@ func advance(dt: float) -> void:
 	if _soc_scan <= 0.0:
 		_soc_scan = SOC_SCAN
 		_social_scan()
+	_lanes(dt)
 	for k in brains:
 		_tick(brains[k], dt)
 	_tick_sparks(dt)
 	_write(dt)
 
 
+## 行人让道：两人相距 LANE_R 内且都在走，各往自己右手边（相对行进方向）让，
+## 已经在右边的继续往右；无人时回到中线。只改侧向偏移量，不改路线和到达时间。
+func _lanes(dt: float) -> void:
+	var walkers: Array = []
+	for k in brains:
+		var br: Dictionary = brains[k]
+		if str(br["mode"]) == "walk":
+			br["lane_want"] = 0.0
+			walkers.append(br)
+	var n := walkers.size()
+	for i in n:
+		var a: Dictionary = walkers[i]
+		var pa: Vector3 = a["pos"]
+		var da := _walk_dir(a)
+		for j in range(i + 1, n):
+			var b: Dictionary = walkers[j]
+			var pb: Vector3 = b["pos"]
+			var d := Vector2(pb.x - pa.x, pb.z - pa.z)
+			if d.length_squared() > LANE_R * LANE_R or absf(pb.y - pa.y) > 1.0:
+				continue
+			var db := _walk_dir(b)
+			var push := 1.0 - d.length() / LANE_R
+			# 右手方向 = (dir.z, -dir.x)；b 在 a 右边则 a 往左让
+			var ra := Vector2(da.y, -da.x)
+			var rb := Vector2(db.y, -db.x)
+			var sa := -signf(d.dot(ra)) if absf(d.dot(ra)) > 0.02 else 1.0
+			var sb := signf(d.dot(rb)) if absf(d.dot(rb)) > 0.02 else 1.0
+			if da.dot(db) < -0.3:
+				sa = 1.0   # 迎面：都靠右
+				sb = 1.0
+			a["lane_want"] = clampf(float(a["lane_want"]) + sa * LANE_MAX * push * 2.0, -LANE_MAX, LANE_MAX)
+			b["lane_want"] = clampf(float(b["lane_want"]) + sb * LANE_MAX * push * 2.0, -LANE_MAX, LANE_MAX)
+	for br in walkers:
+		var cur := float(br.get("lane", 0.0))
+		br["lane"] = move_toward(cur, float(br["lane_want"]), LANE_RATE * dt * LANE_MAX)
+
+
+func _walk_dir(br: Dictionary) -> Vector2:
+	var a: Vector3 = br["from"]
+	var b: Vector3 = br["target"]
+	var d := Vector2(b.x - a.x, b.z - a.z)
+	return d.normalized() if d.length_squared() > 0.0001 else Vector2(0, 1)
+
+
 func can_socialize(br: Dictionary) -> bool:
-	return str(br["act"]) == "idle" and str(br["mode"]) == "arrive" and not br.has("social") \
+	return str(br["act"]) == "idle" and str(br["mode"]) == "arrive" and not br.has("social") and not br.has("go_to") \
 		and int(br.get("rank", 0)) < 2 and _clock >= float(br.get("soc_cool", 0.0)) and not br.get("turning", false)
 
 
@@ -1002,6 +1109,13 @@ func _end_social(br: Dictionary) -> void:
 
 func _tick(br: Dictionary, dt: float) -> void:
 	br["phase"] = float(br["phase"]) + dt * 6.0
+	if br.has("go_to"):
+		br["go_wait"] = float(br.get("go_wait", 0.0)) - dt
+		if float(br["go_wait"]) <= 0.0 or combat != null:
+			var plan: Dictionary = br["go_plan"]
+			br["act"] = plan["act"]
+			br["plan"] = plan
+			_go(br, br["go_to"])
 	if br.has("social") and (str(br["mode"]) != "arrive" or str(br["act"]) != "idle" or combat != null):
 		br.erase("social")   # 被派了差事/开打：立即作罢
 	var p: Vector3 = br["pos"]
@@ -1029,6 +1143,11 @@ func _tick(br: Dictionary, dt: float) -> void:
 			elif duration - t < ramp:
 				distance -= 0.5 * WALK_ACCEL * pow(t - duration + ramp, 2.0)
 			p = start + dir * distance
+			# 让道：侧向偏移在两端按 sin 包络归零，保证正好走到工位
+			var lane := float(br.get("lane", 0.0))
+			if absf(lane) > 0.001:
+				var env := sin(PI * clampf(distance / maxf(0.01, Vector2(tgt.x - start.x, tgt.z - start.z).length()), 0.0, 1.0))
+				p += Vector3(dir.z, 0.0, -dir.x) * lane * env
 			p.y = sect.ground(p.x, p.z)
 	elif mode == "fly":
 		br["fly_t"] = float(br["fly_t"]) + dt

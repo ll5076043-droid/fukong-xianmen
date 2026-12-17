@@ -1465,9 +1465,10 @@ func _bad_color() -> Color:
 	return Color("ffb26b") if AppSettings.get_b("colorblind") else Color("edba8c")
 
 
-const WHATS_NEW := """· 衣摆和发丝有了惯性：起步时袍摆往后拖，停步时向前一荡再垂下，转身时向外甩，御剑时向后飘
-· 走路、站立时后脚的鞋不再从袍摆后面戳出来
-· 上一版：炼丹房工序、灵田收药搬运"""
+const WHATS_NEW := """· 多人错峰：一批弟子换岗时前后错开动身，长老最后起身；每人步速略有不同
+· 迎面走来的弟子会各自靠右让道，到工位前回到原路
+· 同一个动作的弟子不再同拍
+· 上一版：袍摆发丝惯性、后脚不再戳出袍摆"""
 
 
 func settings_page() -> void:
