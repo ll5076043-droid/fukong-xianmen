@@ -1465,10 +1465,9 @@ func _bad_color() -> Color:
 	return Color("ffb26b") if AppSettings.get_b("colorblind") else Color("edba8c")
 
 
-const WHATS_NEW := """· 炼丹房有了工序：丹师抓药、投药入鼎、运功催火、蹲下看火，两人错开轮换
-· 催火时鼎口冒火星，投药时腾起一缕青烟
-· 灵田收完一茬，弟子会抱着灵药走到田边放下，再空手走回接着种
-· 上一版：弟子碰面拱手作揖"""
+const WHATS_NEW := """· 衣摆和发丝有了惯性：起步时袍摆往后拖，停步时向前一荡再垂下，转身时向外甩，御剑时向后飘
+· 走路、站立时后脚的鞋不再从袍摆后面戳出来
+· 上一版：炼丹房工序、灵田收药搬运"""
 
 
 func settings_page() -> void:

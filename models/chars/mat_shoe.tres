@@ -1,5 +1,23 @@
-[gd_resource type="StandardMaterial3D" format=3]
+[gd_resource type="ShaderMaterial" load_steps=2 format=3]
+
+[sub_resource type="Shader" id="Shader_shoe"]
+code = "shader_type spatial;
+// R14 布鞋：后脚蹬地、抬起后摆时鞋会伸出袍摆背面。ClothSway.feet 按骨骼判定哪只脚在袍后，
+// 把那只鞋（脚踝到脚掌中点 0.3 以内）整只不画，真实里被下摆盖住；前脚、站立的脚照常显示。
+uniform vec3 albedo : source_color = vec3(0.09, 0.08, 0.08);
+instance uniform vec4 hide_a = vec4(0.0);
+instance uniform vec4 hide_b = vec4(0.0);
+varying vec3 mp;
+void vertex() {
+	mp = VERTEX;
+}
+void fragment() {
+	if ((hide_a.w > 0.5 && distance(mp, hide_a.xyz) < 0.3) || (hide_b.w > 0.5 && distance(mp, hide_b.xyz) < 0.3)) {
+		discard;
+	}
+	ALBEDO = albedo;
+	ROUGHNESS = 0.8;
+}"
 
 [resource]
-albedo_color = Color(0.09, 0.08, 0.08, 1)
-roughness = 0.8
+shader = SubResource("Shader_shoe")

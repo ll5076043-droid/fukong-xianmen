@@ -6,6 +6,7 @@ render_mode cull_disabled;
 instance uniform vec3 robe_col : source_color = vec3(0.48, 0.62, 0.72);
 instance uniform vec3 trim_col : source_color = vec3(0.30, 0.45, 0.60);
 instance uniform vec3 sash_col : source_color = vec3(0.35, 0.52, 0.40);
+instance uniform vec3 sway = vec3(0.0);   // R14 ClothSway：袍摆惯性位移（模型米）
 uniform sampler2D cloth_a : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D cloth_n : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform float tile = 4.0;
@@ -19,6 +20,10 @@ void vertex() {
 		float phase = TIME * 2.2 + dot(MODEL_MATRIX[3].xz, vec2(0.37, 0.21)) + h * 1.6;
 		float wave = sin(phase + UV2.x * 5.0);
 		VERTEX.xz += vec2(0.029, 0.016) * wave * skirt;
+		// 越往下摆越滞后；离地近的下摆略抬，免得拖地穿进地面
+		float k = skirt * skirt;
+		VERTEX.xz += sway.xz * k;
+		VERTEX.y += length(sway.xz) * k * 0.2;
 	}
 }
 

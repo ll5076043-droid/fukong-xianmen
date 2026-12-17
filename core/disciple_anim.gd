@@ -273,6 +273,15 @@ func _write_char(br: Dictionary, ch: Node3D, t: Transform3D, distance: float, dt
 	if last != lod:
 		ch.visible = lod != 2
 	ch.transform = t
+	# R14 发丝衣摆：只在近景算弹簧；进出近景时清零，远处的位移不当成猛加速
+	if lod == 0:
+		if last != 0:
+			ClothSway.reset(ch)
+		ClothSway.step(ch, dt)
+	elif last == 0:
+		ClothSway.reset(ch)
+	if lod != 2:
+		ClothSway.feet(ch)
 	_paint(ch, int(br["rank"]))
 	var ap: AnimationPlayer = ch.get_node("AP")
 	var clip := clip_of(br)
