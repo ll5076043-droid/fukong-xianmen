@@ -260,6 +260,10 @@ var _dome: MeshInstance3D
 var _sky_ids := ["", ""]
 var _last_k := -1.0
 var _last_wx := -1.0
+## v73：天气对天色的影响（阴天程度、压暗）平滑过渡，换天气时约 WX_FADE 秒渐变，不再一帧跳变
+const WX_FADE := 10.0
+var wx_over_s := -1.0
+var wx_dim_s := -1.0
 var _sea_mat: ShaderMaterial
 var _quality := ""
 var _t_acc := 0.0
@@ -438,7 +442,7 @@ func weather() -> String:
 
 
 ## 关键帧插值；返回本帧用到的全部颜色与强度（纯函数，便于测试）
-static func sample(f: float, wx := "clear") -> Dictionary:
+static func sample(f: float, wx := "clear", dim_override := -1.0) -> Dictionary:
 	f = fposmod(f, 1.0)
 	var i := 0
 	while i < KEYS.size() - 2 and f > float(KEYS[i + 1]["t"]):
@@ -456,7 +460,7 @@ static func sample(f: float, wx := "clear") -> Dictionary:
 		"amb": lerpf(float(a["amb"]), float(b["amb"]), k), "night": 1.0 - day, "is_night": m < 0.02,
 		"sun_dir": Vector3(cos(p), maxf(m, -0.3), 0.45).normalized()}
 	out["sun_energy"] = 0.35 if out["is_night"] else 0.25 + day * (0.95 if true else 0.0)
-	var dim: float = WX_DIM.get(wx, 0.0)
+	var dim: float = WX_DIM.get(wx, 0.0) if dim_override < 0.0 else dim_override
 	if dim > 0.0:
 		var grey := Color(0.55, 0.58, 0.63)
 		for key in ["top", "hor", "sea_a", "sea_b"]:
@@ -467,9 +471,11 @@ static func sample(f: float, wx := "clear") -> Dictionary:
 
 
 func update_daynight(f: float) -> void:
-	var s := sample(f, weather())
+	if wx_dim_s < 0.0:
+		wx_fade(999.0)
+	var s := sample(f, weather(), wx_dim_s)
 	var k := sky_sample(f)
-	var wx := float(WX_OVERCAST.get(weather(), 0.0))
+	var wx := wx_over_s
 	# 天空：只在换图时换贴图；曝光/混合每帧平滑
 	if _sky_ids[0] != k["a"]:
 		_sky_ids[0] = k["a"]
@@ -589,6 +595,18 @@ func weather_tick(dt: float) -> void:
 	DetailMat.set_weather(snow_amt, wet_amt, night_amt)
 
 
+func wx_fade(dt: float) -> void:
+	var w := weather()
+	var to_over := float(WX_OVERCAST.get(w, 0.0))
+	var to_dim := float(WX_DIM.get(w, 0.0))
+	if wx_over_s < 0.0 or dt >= WX_FADE:
+		wx_over_s = to_over
+		wx_dim_s = to_dim
+		return
+	wx_over_s = move_toward(wx_over_s, to_over, dt / WX_FADE)
+	wx_dim_s = move_toward(wx_dim_s, to_dim, dt / WX_FADE * 0.6)
+
+
 func _process(delta: float) -> void:
 	var _p0 := Prof.t0()
 	_process_body(delta)
@@ -611,6 +629,7 @@ func _process_body(delta: float) -> void:
 		weather_tick(_wx_acc)
 		_wx_acc = 0.0
 	# R0：光照每帧平滑更新（原来每秒跳一次，阴影一顿一顿）
+	wx_fade(delta)
 	update_daynight(day_frac())
 	_t_acc += delta
 	if _t_acc >= 1.0:

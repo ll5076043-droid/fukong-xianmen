@@ -23,6 +23,9 @@ const ZONES := [["hall", "shanmen", "bell", "lingguan", "merit", "law"], ["field
 	["alchemy", "forge", "crystal", "beast"], ["train", "library", "chuangong", "cave", "array", "corridor", "arena"],
 	["ancestor", "mystic", "pond", "tele"]]
 const WX_POOL := ["clear", "clear", "mist", "rain", "snow", "storm"]
+## v73：天气轮换间隔（秒）。原版 45 秒一换太频繁；抽签池与概率不变，只是每种天气持续更久（期望占比不变）。
+## 三.js 对照测试（JS_COMPAT）仍按 45。
+const WX_EVERY := 150
 const MAXLVL := 5
 
 var B: Dictionary
@@ -481,7 +484,7 @@ func sim_tick() -> void:
 		S["wxT"] -= 1.0
 		if S["wxT"] <= 0.0:
 			set_wx("clear")
-	elif tick % 45 == 0:
+	elif tick % (45 if WorldExtended.JS_COMPAT else WX_EVERY) == 0:
 		var wp := WX_POOL.duplicate()
 		if S["level"] < 2:
 			wp.pop_back()

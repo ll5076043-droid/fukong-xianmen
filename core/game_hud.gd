@@ -715,8 +715,13 @@ func _process_body(delta: float) -> void:
 ## 布局：竖屏 720×1280 / 横屏 1280×720（GameUI.responsive 已把 content_scale_size 设为这两个之一）
 func layout(is_land: bool, si: Vector4) -> void:
 	landscape = is_land
-	var W := 1280.0 if is_land else 720.0
-	var H := 720.0 if is_land else 1280.0
+	# 按实际画布排版（20:9 等长屏比 720×1280 更高），底栏贴住屏幕底边
+	var px: Vector2i = get_tree().root.size if is_inside_tree() else Vector2i.ZERO
+	var cv := Vector2i(1280, 720) if is_land else Vector2i(720, 1280)
+	if px.x > 0 and px.y > 0 and (px.x > px.y) == is_land:
+		cv = GameUI.canvas_for(px, 1 if is_land else 0)
+	var W := float(cv.x)
+	var H := float(cv.y)
 	topbar.position = Vector2(0, 0)
 	topbar.size = Vector2(W, 0)
 	topbar.custom_minimum_size = Vector2(W, 0)

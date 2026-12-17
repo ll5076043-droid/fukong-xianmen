@@ -1465,10 +1465,10 @@ func _bad_color() -> Color:
 	return Color("ffb26b") if AppSettings.get_b("colorblind") else Color("edba8c")
 
 
-const WHATS_NEW := """· 多人错峰：一批弟子换岗时前后错开动身，长老最后起身；每人步速略有不同
-· 迎面走来的弟子会各自靠右让道，到工位前回到原路
-· 同一个动作的弟子不再同拍
-· 上一版：袍摆发丝惯性、后脚不再戳出袍摆"""
+const WHATS_NEW := """· 底部操作栏贴住屏幕底边（长屏手机不再悬在半空）
+· 天气约两分半钟才换一次，换天气时天色渐变
+· 远空飞鸟换成真实骨骼动画的白色涉禽：振翅与滑翔交替，转弯时侧倾
+· 上一版：多人错峰换岗、靠右让道"""
 
 
 func settings_page() -> void:
@@ -1597,10 +1597,21 @@ func preview_contract(f:int)->void:
 ## 任务9：弹窗统一规则——最大高度 = 视口 − 安全区 − 边距；超出部分由内容区自己滚动。
 const POPUP_MARGIN := 24
 
+## 画布尺寸：基准 720×1280（横屏 1280×720），stretch aspect=expand 时较长的一边按屏幕比例延伸
+## （例如 20:9 的手机竖屏为 720×1600）。HUD 和弹窗都按这个尺寸排版，底栏才贴到屏幕底部。
 func design_size() -> Vector2i:
 	var window := get_tree().root
 	var px: Vector2i = window.size
-	return Vector2i(1280, 720) if px.x > px.y else Vector2i(720, 1280)
+	return GameUI.canvas_for(px)
+
+
+static func canvas_for(px: Vector2i, land := -1) -> Vector2i:
+	var is_land := px.x > px.y if land < 0 else land == 1
+	var base := Vector2i(1280, 720) if is_land else Vector2i(720, 1280)
+	if px.x <= 0 or px.y <= 0:
+		return base
+	var k := minf(float(px.x) / float(base.x), float(px.y) / float(base.y))
+	return Vector2i(maxi(base.x, roundi(float(px.x) / k)), maxi(base.y, roundi(float(px.y) / k)))
 
 
 ## 安全区在设计分辨率下的四边内缩：x=左 y=上 z=右 w=下。
@@ -1776,7 +1787,7 @@ func responsive()->void:
 		hud.layout(landscape,si)
 		sheet.offset_top=hud.top_height()+8+si.y
 		if not landscape and not sheet_full:
-			sheet.offset_top=maxf(sheet.offset_top, round(target.y*0.36))
+			sheet.offset_top=maxf(sheet.offset_top, round(design_size().y*0.36))
 	if expand_btn!=null:
 		expand_btn.visible=not landscape
 		expand_btn.text="半屏" if sheet_full else "展开"

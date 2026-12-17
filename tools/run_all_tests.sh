@@ -73,6 +73,7 @@ gtest r12_social      tests/r12_social_test.gd      R12_SOCIAL_ALL_PASS
 gtest r13_alchemy     tests/r13_alchemy_test.gd     R13_ALCHEMY_ALL_PASS
 gtest r14_cloth       tests/r14_cloth_test.gd       R14_CLOTH_ALL_PASS
 gtest r15_crowd       tests/r15_crowd_test.gd       R15_CROWD_ALL_PASS
+gtest r16_sky_ui      tests/r16_sky_ui_test.gd      R16_SKY_UI_ALL_PASS
 gtest r5b_fx         tests/r5b_fx_test.gd         R5B_FX_ALL_PASS
 gtest v56_perf       tests/v56_perf_test.gd       V56_PERF_ALL_PASS
 gtest r6c_ui         tests/r6c_ui_test.gd         R6C_UI_ALL_PASS

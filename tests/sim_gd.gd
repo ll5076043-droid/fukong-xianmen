@@ -2,6 +2,7 @@ extends SceneTree
 ## 2b 数值对照（Godot 侧）：godot --headless --path . --script res://tests/sim_gd.gd -- <场景.json> <种子> <tick 数> <输出.json>
 
 func _init() -> void:
+	WorldExtended.JS_COMPAT = true  # v73：对拍 three.js 用旧规则（天气 45 秒一换）
 	var a := OS.get_cmdline_user_args()
 	var d: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(a[0]))
 	var seed := int(a[1])
