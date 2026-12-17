@@ -80,3 +80,8 @@ Known open: robe self-shadow speckles, beast.gdshader untested on device, owner 
 - disciple_anim: _social_scan 每 0.5s：闲着(idle/arrive/rank<2/冷却过)的弟子，ELDER_R 3.2 内有长老→转向长老行礼；两人相距 SOC_R 2.4→相对转身、Bow、交谈 3–7s（一人 Idle_Talking，一人 FoldArms/Yes），结束冷却 SOC_COOL 25–50s 后散开；被派差事/对方离开/开战即作罢。
 - tests/r12_social_test.gd R12_SOCIAL_ALL_PASS（拆修炼位/产业让 7 人闲下：3 对行礼、1 次向长老行礼）。r3_chars 豁免 Bow 循环检查。全套 RUN_ALL_TESTS_PASS。
 - APK 115,619,475 B sha256 95cbdcec…e4c8；apk-godot v69-8.29.0/。未实机验证。下一项 R5：炼丹采药。
+
+## v70 vc70 8.30.0 (2026-12-17) R5 炼丹采药
+- 炼丹房：ALCH_CYCLE 抓药 PickUp_Table 1.6 → 投药 Interact 2.0 → 催火 Spell_Simple_Idle_Loop 4.2 → 看火 Crouch_Idle_Loop 2.9；两位丹师按工位错开半轮；丹师面朝门前大鼎 furnace_mouth()（ArchGen._k_alchemy 鼎位）；催火鼎口火星、投药青烟（仅近景，_emit 新增 size）。
+- 灵田：收完一茬 _start_carry 抱药 Walk_Carry_Loop 走到田边 CARRY_D 1.4 放下（PickUp_Table）再空手走回（carry_t，先转身再迈步），挡路则跳过。
+- tests/r13_alchemy_test.gd；r5_life 加搬运检查；r9_idle/v34_anim 对搬运放宽。未实机验证。
