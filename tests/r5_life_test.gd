@@ -99,6 +99,8 @@ func field_cycle(w: Dictionary) -> void:
 	var order_ok := true
 	var stable := true
 	var max_error := 0.0
+	var carries := 0
+	var carry_ok := true
 	var dt_options := [1.0 / 120.0, DT, 1.0 / 30.0]
 	# 首轮每段内从近景转中景再返回；次轮全程中景。以 AP 资源时长为独立时钟。
 	for frame in 4800:
@@ -114,6 +116,23 @@ func field_cycle(w: Dictionary) -> void:
 			clock -= lengths[index]
 			runs += 1
 			index = runs % FARM.size()
+			# v70 采药：收完一茬抱药到田边放下再走回（carry_t），回到工位从播种第 0 帧重新开始
+			if index == 0 and w.br.has("carry_t"):
+				var far_pt := 0.0
+				var carry_clips := {}
+				for cf in 600:
+					if not w.br.has("carry_t"):
+						break
+					anim.advance(DT)
+					carry_clips[ap.current_animation] = true
+					far_pt = maxf(far_pt, ch.position.distance_to(start))
+				carries += 1
+				carry_ok = carry_ok and far_pt > DiscipleAnim.CARRY_D * 0.9 and carry_clips.has("Walk_Carry_Loop") \
+					and carry_clips.has("PickUp_Table") and ch.position.distance_to(start) < 0.015
+				print("INFO carry far=%.2f clips=%s" % [far_pt, str(carry_clips.keys())])
+				clock = ap.current_animation_position
+			if runs == 6:
+				break
 			if ap.current_animation != FARM[index]:
 				order_ok = false
 				break
@@ -123,6 +142,7 @@ func field_cycle(w: Dictionary) -> void:
 		if runs == 6 or clock > lengths[index] + 0.075:
 			break
 	check(runs == 6 and order_ok, "two full plant / water / harvest cycles in library time", "transitions=%d clip=%s" % [runs, ap.current_animation])
+	check(carries >= 1 and carry_ok, "after harvest the herbs are carried to the field edge and back", str(carries))
 	check(stable and sample_ok, "continuous playback at near and mid distance", "max cursor error=%.4fs" % max_error)
 
 func run() -> void:

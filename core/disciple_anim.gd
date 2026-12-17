@@ -35,6 +35,15 @@ const NO_FOOT_CLIPS := ["Jog_Fwd_Loop", "Meditate_Loop", "Sitting_Idle_Loop", "F
 const WALK_ACCEL := 6.0      # 世界单位/秒²；短程用三角速度曲线，长程中间保持匀速
 const WORK_SETTLE := 0.20
 const FIELD_CYCLE := [&"Farm_PlantSeed", &"Farm_Watering", &"Farm_Harvest"]
+## R5 采药：收完一茬，抱着灵药走到田边 CARRY_D 处放下（PickUp_Table），空手走回再开始下一轮。
+const CARRY_D := 1.4
+const CARRY_OUT := 1.8       # 走出去
+const CARRY_DROP := 0.8      # 弯腰放下
+const CARRY_T := 4.4         # 含走回
+## R5 炼丹：抓药 -> 投药入炉 -> 运功催火（炉口火星） -> 蹲下看火，两位丹师错开半轮。
+const ALCH_CYCLE := [["PickUp_Table", 1.6], ["Interact", 2.0], ["Spell_Simple_Idle_Loop", 4.2], ["Crouch_Idle_Loop", 2.9]]
+const ALCH_FIRE := 2
+const ALCH_DROP := 1
 const FLY_SPEED := 9.0
 const FLY_RISE := 3.2
 ## R5 御剑落地：飞行末端悬停 LAND_H 高处、水平速度归零；land 段内先缓降接地（垂直速度两端为 0），
@@ -207,14 +216,21 @@ func clip_of(br: Dictionary) -> String:
 		return "Idle_FoldArms_Loop"
 	if mode == "land":
 		return "Idle_FoldArms_Loop" if land_u(br) < LAND_TOUCH else "Idle_Loop"
-	if br.get("turning", false) and (mode == "settle" or mode == "arrive"):
+	if br.get("turning", false) and (mode == "settle" or mode == "arrive") and not br.has("carry_t"):
 		return "Walk_Formal_Loop" if int(br["rank"]) >= 2 else "Walk_Loop"
 	if mode == "settle":
 		return "Idle_Loop"
 	if act == "work":
 		var ty := str(_bld(int(br["plan"].get("bid", -1))).get("type", ""))
 		if ty == "field":
+			if br.has("carry_t"):
+				var ct := float(br["carry_t"])
+				if br.get("carry_turn", false):
+					return "Walk_Carry_Loop" if ct <= 0.0 else "Walk_Loop"
+				return "Walk_Carry_Loop" if ct < CARRY_OUT else ("PickUp_Table" if ct < CARRY_OUT + CARRY_DROP else "Walk_Loop")
 			return FIELD_CYCLE[int(br.get("field_step", 0))]
+		if ty == "alchemy" and br.has("alch_step"):
+			return str(ALCH_CYCLE[int(br["alch_step"])][0])
 		var opts: Array = WORK_CLIPS.get(ty, ["Interact", "Idle_Talking_Loop"])
 		return str(opts[k % opts.size()])
 	if act == "cult":
@@ -263,7 +279,8 @@ func _write_char(br: Dictionary, ch: Node3D, t: Transform3D, distance: float, dt
 	var previous := str(ch.get_meta("clip"))
 	var changed := previous != clip
 	var switching := changed or (last == 2 and lod != 2)
-	var resume_field := switching and br.has("field_step") and clip in FIELD_CYCLE
+	var resume_field := switching and br.has("field_step") and clip in FIELD_CYCLE and not br.has("carry_t")
+	var resume_alch := switching and br.has("alch_step") and clip == str(ALCH_CYCLE[int(br.get("alch_step", 0))][0])
 	if switching:
 		# 隐藏期间不累积混合轨道；拉近时直接采样当前动作，不能混入旧姿势。
 		# 同一段动作切回近景时保留进度，避免所有弟子同时从第 0 帧重播。
@@ -297,6 +314,8 @@ func _write_char(br: Dictionary, ch: Node3D, t: Transform3D, distance: float, dt
 		if resume_field:
 			# 田务按工序而非种子取相位；返回近景时恢复到当前工序的时间。
 			resume_at = float(br.get("field_time", 0.0))
+		elif resume_alch:
+			resume_at = fmod(float(br.get("alch_time", 0.0)), maxf(0.01, _char_lib.get_animation(clip).length))
 		elif changed:
 			var offset := fposmod(absf(float(br["yaw0"])) * 3.7, 1.0)
 			resume_at = offset * ap.current_animation_length
@@ -641,6 +660,8 @@ func _spot(br: Dictionary, plan: Dictionary, d: Dictionary) -> Vector3:
 			p = Vector3(best.x * 2.0, 0, best.y * 2.0).lerp(p, 0.25)
 	p.y = sect.ground(p.x, p.z)
 	br["face"] = c
+	if plan["act"] == "work" and str(b.get("type", "")) == "alchemy":
+		br["face"] = furnace_mouth(b)   # 丹师面朝门前大鼎，而非殿心
 	return p
 
 
@@ -698,6 +719,10 @@ func _go(br: Dictionary, target: Vector3) -> void:
 	br.erase("land_t")
 	br.erase("field_step")
 	br.erase("field_time")
+	br.erase("carry_t")
+	br.erase("carry_turn")
+	br.erase("alch_step")
+	br.erase("alch_time")
 	br.erase("walk_speed")
 	br["target"] = target
 	br["from"] = br["pos"]
@@ -741,8 +766,104 @@ func _tick_field(br: Dictionary, dt: float) -> void:
 		t -= length
 		i = (i + 1) % FIELD_CYCLE.size()
 		length = _char_lib.get_animation(FIELD_CYCLE[i]).length
+		if i == 0 and _start_carry(br):
+			t = 0.0
+			break
 	br["field_time"] = t
 	br["field_step"] = i
+
+
+## 放药点：背离田的方向优先，再试左右；被建筑挡住就不去（原地接着种）
+func _start_carry(br: Dictionary) -> bool:
+	var spot: Vector3 = br["target"]
+	var f: Vector3 = br.get("face", spot)
+	var away := Vector3(spot.x - f.x, 0, spot.z - f.z)
+	if away.length() < 0.01:
+		away = Vector3(0, 0, 1)
+	away = away.normalized()
+	for d in [away, away.rotated(Vector3.UP, PI * 0.5), away.rotated(Vector3.UP, -PI * 0.5)]:
+		var drop: Vector3 = spot + (d as Vector3) * CARRY_D
+		if not _blocked(spot, drop) and absf(_ground_at(drop.x, drop.z) - spot.y) < 0.3:
+			br["carry_t"] = 0.0
+			br["carry_to"] = drop
+			return true
+	return false
+
+
+## 采药搬运的位置与朝向：去程面朝放药点，放下后转身走回，回到工位再转回田
+func _tick_carry(br: Dictionary, dt: float) -> void:
+	var spot: Vector3 = br["target"]
+	var drop: Vector3 = br["carry_to"]
+	var ct := float(br["carry_t"])
+	var back_len := CARRY_T - CARRY_OUT - CARRY_DROP
+	var u := 0.0
+	var want := 0.0
+	if ct < CARRY_OUT:
+		u = _smooth(ct / CARRY_OUT)
+		want = atan2(drop.x - spot.x, drop.z - spot.z)
+	elif ct < CARRY_OUT + CARRY_DROP:
+		u = 1.0
+		want = atan2(drop.x - spot.x, drop.z - spot.z)
+	else:
+		want = atan2(spot.x - drop.x, spot.z - drop.z)
+		_turn_step(br, want, dt)
+		br["carry_turn"] = br["turning"]
+		if br["turning"]:
+			br["pos"] = drop
+			return   # 先转过身再走
+		u = 1.0 - _smooth((ct - CARRY_OUT - CARRY_DROP) / back_len)
+	if ct < CARRY_OUT + CARRY_DROP:
+		_turn_step(br, want, dt)
+		if ct <= 0.0 and br["turning"]:
+			br["carry_turn"] = true
+			return   # 抱起药先转身朝外，再迈步
+		br["carry_turn"] = false
+	var p := spot.lerp(drop, u)
+	p.y = _ground_at(p.x, p.z) if sect != null else spot.y
+	br["pos"] = p
+	br["carry_t"] = ct + dt
+	if ct + dt >= CARRY_T:
+		br["pos"] = spot
+		br.erase("carry_t")
+		br.erase("carry_to")
+		br.erase("carry_turn")
+		br["field_step"] = 0
+		br["field_time"] = 0.0
+
+
+## 炼丹房门前三足大鼎的鼎口（与 ArchGen._k_alchemy 的鼎位 (0, 0.38, 0.5) 一致，随等级缩放、随朝向旋转）
+func furnace_mouth(b: Dictionary) -> Vector3:
+	var sz := float(runtime.sim.B.get(b.get("type", ""), {}).get("s", 1)) if runtime != null else 1.0
+	var cx := (float(b.get("x", 0)) + (sz - 1.0) * 0.5) * 2.0
+	var cz := (float(b.get("z", 0)) + (sz - 1.0) * 0.5) * 2.0
+	var rot := deg_to_rad(float(b.get("rot", 0)) * 90.0)
+	var k := 1.0 + 0.08 * (float(b.get("lvl", 1)) - 1.0)
+	var base := Vector3(cx, _ground_at(cx, cz) if sect != null else 0.0, cz)
+	return base + Basis(Vector3.UP, rot) * (Vector3(0, 0.42, 0.5) * k)
+
+
+## 炼丹工序：两位丹师按工位错开半轮；催火时炉口冒火星，投药时一缕青烟
+func _tick_alch(br: Dictionary, dt: float) -> void:
+	var i := int(br["alch_step"])
+	var t := float(br["alch_time"]) + dt
+	while t >= float(ALCH_CYCLE[i][1]):
+		t -= float(ALCH_CYCLE[i][1])
+		i = (i + 1) % ALCH_CYCLE.size()
+		br["alch_puff"] = i == ALCH_DROP + 1
+	br["alch_time"] = t
+	br["alch_step"] = i
+	if int(br.get("lod", 0)) != 0 or not br.has("face"):
+		return
+	var mouth := furnace_mouth(_bld(int(br["plan"].get("bid", -1))))
+	if i == ALCH_FIRE and _rng.randf() < dt * 14.0:
+		_emit(mouth + Vector3(_rng.randf_range(-0.12, 0.12), 0, _rng.randf_range(-0.12, 0.12)),
+			Vector3(_rng.randf_range(-0.15, 0.15), _rng.randf_range(0.45, 0.85), _rng.randf_range(-0.15, 0.15)),
+			Color(1.0, 0.55 + _rng.randf() * 0.25, 0.15, 0.95), 0.6, 0.3)
+	if br.get("alch_puff", false):
+		br["alch_puff"] = false
+		for n in 6:
+			_emit(mouth, Vector3(_rng.randf_range(-0.2, 0.2), _rng.randf_range(0.3, 0.6), _rng.randf_range(-0.2, 0.2)),
+				Color(0.55, 0.95, 0.7, 0.7), 0.9, 0.45)
 
 
 ## 直线是否穿过建筑占地（目标建筑本身除外）
@@ -957,21 +1078,40 @@ func _tick(br: Dictionary, dt: float) -> void:
 		if float(br["settle_t"]) >= WORK_SETTLE and absf(angle_difference(float(br["yaw"]), want)) < deg_to_rad(8.0):
 			br["mode"] = "arrive"
 			br["turning"] = false
-			if use_chars and _bld(int(br["plan"].get("bid", -1))).get("type", "") == "field":
+			var wty := str(_bld(int(br["plan"].get("bid", -1))).get("type", ""))
+			if use_chars and wty == "field":
 				br["field_step"] = 0
 				br["field_time"] = 0.0
+			elif use_chars and wty == "alchemy":
+				# 同炉两位丹师错开半轮（按工位号），不会同时抓药同时催火
+				var slot := int(br["plan"].get("slot", 0))
+				var total := 0.0
+				for c in ALCH_CYCLE:
+					total += float(c[1])
+				var off := fmod(float(slot) * total * 0.5, total)
+				var si := 0
+				while off >= float(ALCH_CYCLE[si][1]):
+					off -= float(ALCH_CYCLE[si][1])
+					si = (si + 1) % ALCH_CYCLE.size()
+				br["alch_step"] = si
+				br["alch_time"] = off
 	else:
 		# 到达：看差事做动作
 		var act := str(br["act"])
-		if br.has("face") and act != "idle":
+		if br.has("carry_t") and combat == null:
+			_tick_carry(br, dt)
+			p = br["pos"]   # _tick 末尾回写 p
+		elif br.has("face") and act != "idle":
 			var f: Vector3 = br["face"]
 			_turn_step(br, atan2(f.x - p.x, f.z - p.z) if act == "work" else atan2(p.x - f.x, p.z - f.z), dt)
 		elif br.has("look"):
 			_turn_step(br, float(br["look"]), dt)
 			if not br["turning"]:
 				br.erase("look")
-		if br.has("field_step") and combat == null:
+		if br.has("field_step") and combat == null and not br.has("carry_t"):
 			_tick_field(br, dt)
+		if br.has("alch_step") and combat == null:
+			_tick_alch(br, dt)
 		if act == "idle" and br.has("social"):
 			_tick_social(br, dt)
 		elif act == "idle":
@@ -1115,10 +1255,10 @@ func flying_count() -> int:
 	return maxi(0, _sword.multimesh.visible_instance_count)
 
 
-func _emit(p: Vector3, v: Vector3, c: Color, life: float) -> void:
+func _emit(p: Vector3, v: Vector3, c: Color, life: float, size := 1.0) -> void:
 	if _sparks.size() >= SPARK_MAX:
 		return
-	_sparks.append([p, v, life, life, c])
+	_sparks.append([p, v, life, life, c, size])
 
 
 func _tick_sparks(dt: float) -> void:
@@ -1135,7 +1275,8 @@ func _tick_sparks(dt: float) -> void:
 	for j in _sparks.size():
 		var s2: Array = _sparks[j]
 		var k := float(s2[2]) / float(s2[3])
-		mm.set_instance_transform(j, Transform3D(Basis().scaled(Vector3.ONE * (0.5 + k * 0.7)), s2[0]))
+		var sz := float(s2[5]) if s2.size() > 5 else 1.0
+		mm.set_instance_transform(j, Transform3D(Basis().scaled(Vector3.ONE * (0.5 + k * 0.7) * sz), s2[0]))
 		var c: Color = s2[4]
 		mm.set_instance_color(j, Color(c.r, c.g, c.b, c.a * k))
 	mm.visible_instance_count = _sparks.size()

@@ -124,6 +124,7 @@ func run() -> void:
 	var idle_n := 0
 	var prev_yaw := {}
 	var prev_pos := {}
+	var carried := {}
 	for frame in 60 * 90:
 		if watch != null:
 			camera.global_position = (anim.brains[watch].pos as Vector3) + Vector3(0, 6, 5)
@@ -143,7 +144,12 @@ func run() -> void:
 			var br: Dictionary = anim.brains[k]
 			var y := float(br.yaw)
 			var p: Vector3 = br.pos
-			if prev_yaw.has(k) and br.mode == "arrive" and anim.combat == null and not br.has("aim"):
+			var carrying: bool = br.has("carry_t") or carried.has(k)   # v70 采药搬运是走动，不算原地转身
+			if br.has("carry_t"):
+				carried[k] = true
+			else:
+				carried.erase(k)
+			if prev_yaw.has(k) and br.mode == "arrive" and anim.combat == null and not br.has("aim") and not carrying:
 				var rate := absf(wrapf(y - float(prev_yaw[k]), -PI, PI)) / DT
 				max_rate = maxf(max_rate, rate)
 				slide = maxf(slide, Vector2(p.x, p.z).distance_to(Vector2(prev_pos[k].x, prev_pos[k].z)))

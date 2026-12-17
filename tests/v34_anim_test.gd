@@ -77,7 +77,7 @@ func run() -> void:
 		if br["act"] != "work":
 			continue
 		tot += 1
-		if str(br["mode"]) == "arrive" and (br["pos"] as Vector3).distance_to(br["target"]) < 0.05:
+		if str(br["mode"]) == "arrive" and ((br["pos"] as Vector3).distance_to(br["target"]) < 0.05 or br.has("carry_t")):  # v70 采药搬运离工位 1.4m
 			near += 1
 	ok("workers_arrived", tot == 0 or near == tot, "%d/%d" % [near, tot])
 	# 姿态：干活弯腰 / 打坐压低浮起

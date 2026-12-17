@@ -1465,9 +1465,10 @@ func _bad_color() -> Color:
 	return Color("ffb26b") if AppSettings.get_b("colorblind") else Color("edba8c")
 
 
-const WHATS_NEW := """· 弟子有了礼数：闲着的两人碰面会转身相对、拱手作揖，聊上几句再各自散开
-· 长老在旁时，闲着的弟子会转向长老行礼
-· 上一版：打坐入坐、起身有过渡"""
+const WHATS_NEW := """· 炼丹房有了工序：丹师抓药、投药入鼎、运功催火、蹲下看火，两人错开轮换
+· 催火时鼎口冒火星，投药时腾起一缕青烟
+· 灵田收完一茬，弟子会抱着灵药走到田边放下，再空手走回接着种
+· 上一版：弟子碰面拱手作揖"""
 
 
 func settings_page() -> void:
