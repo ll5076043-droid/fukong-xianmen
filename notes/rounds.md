@@ -100,3 +100,10 @@ Known open: robe self-shadow speckles, beast.gdshader untested on device, owner 
 - 片段起始相位改为 种子+片段名 散列。
 - tests/r15_crowd_test.gd（R15_CROWD_ALL_PASS）；r5_life 加 settle_departures；v34 job_replan 认 go_plan。全套 RUN_ALL_TESTS_PASS。
 - commit 68a446a(+uid 454c764)，tag v72-8.32.0，apk-godot 4db9a0d v72-8.32.0/（3 段）。APK sha256 e02da382…f694。未实机验证。
+
+## v73 vc73 8.33.0 (2026-12-18) owner screenshot fixes
+- Bottom bar floated at 1280 on 20:9 phones: GameUI.design_size()/canvas_for() now return the expand canvas (720×1600 on 1080×2400); GameHud.layout uses it (base size when window orientation mismatches).
+- Weather: WX_EVERY 150 s (JS_COMPAT keeps 45; sim_gd.gd sets JS_COMPAT); SkyLook wx_fade WX_FADE 10 s (overcast/dim no longer jump).
+- Birds: SectScenery spawns skinned white-stork ×3 + great-egret ×2 (vinish.dev CC BY 4.0, models/birds/), Fly/Glide alternate (FLAP 3.2 / GLIDE 4.5, climb = Fly), bank into turn, low quality shows 3. Old crane MultiMesh hidden fallback.
+- Day length (90 s/day) NOT changed: S["day"] drives daily limits/bells/commerce/AI → balance; asked owner.
+- tests/r16_sky_ui_test.gd, shots tests/r16_shots.gd. Commit 59166c0, tag v73-8.33.0, apk-godot e60afa7. sha256 35ec65af…
