@@ -85,3 +85,10 @@ Known open: robe self-shadow speckles, beast.gdshader untested on device, owner 
 - 炼丹房：ALCH_CYCLE 抓药 PickUp_Table 1.6 → 投药 Interact 2.0 → 催火 Spell_Simple_Idle_Loop 4.2 → 看火 Crouch_Idle_Loop 2.9；两位丹师按工位错开半轮；丹师面朝门前大鼎 furnace_mouth()（ArchGen._k_alchemy 鼎位）；催火鼎口火星、投药青烟（仅近景，_emit 新增 size）。
 - 灵田：收完一茬 _start_carry 抱药 Walk_Carry_Loop 走到田边 CARRY_D 1.4 放下（PickUp_Table）再空手走回（carry_t，先转身再迈步），挡路则跳过。
 - tests/r13_alchemy_test.gd；r5_life 加搬运检查；r9_idle/v34_anim 对搬运放宽。未实机验证。
+
+## v71 vc71 8.31.0 (2026-12-17) — R5 发丝衣摆
+- core/cloth_sway.gd ClothSway：每角色弹簧阻尼（K 46, C 8.5），输入根节点局部速度/加速度/转向；VEL_DRAG 0.05 速度后飘、ACC_GAIN 0.022 起停滞后回弹、TURN_GAIN 外甩，MAX_OFF 0.22。写 Robe/Hair 实例参数 sway。只在近景；进出近景 reset。
+- robe.gdshader：sway×skirt² 位移 + 下摆略抬；mat_locks：发尾按高度加权摆动。
+- 后脚鞋：mat_shoe 改 ShaderMaterial，ClothSway.feet 按 ball 骨前后差（BALL_GAP 0.3，或抬脚 LIFT_Y 0.15 且落后 LIFT_GAP 0.1）把袍后那只鞋整只丢片元；站姿一前一后时也隐后脚。近景+中景。
+- tests/r14_cloth_test.gd R14_CLOTH_ALL_PASS；截图台 tests/r14_cloth_shots.gd（CLIP/VIEW/G/N/MOVE/PROFILE=stop/NOCLOTH）。
+- 全套测试通过。未实机验证。下一项 R5：多人错峰。
