@@ -184,7 +184,7 @@ func _ready() -> void:
 	AudioKit.ensure(root)
 func _show_offline_summary(s: Dictionary) -> void:
 	var lines: Array = []
-	lines.append("你离开了约 %d 小时，离线推进 %d 天（每日上限 3 天）：" % [int(s.get("away_hours", 0)), int(s.get("days", 0))])
+	lines.append("你离开了约 %d 小时，离线推进 %s（上限 %s）：" % [int(s.get("away_hours", 0)), DayClock.dur(float(s.get("days", 0))), DayClock.dur(float(OfflineSettle.MAX_DAYS))])
 	var rd: Dictionary = s.get("res_delta", {})
 	if not rd.is_empty():
 		var parts: Array = []
@@ -197,8 +197,8 @@ func _show_offline_summary(s: Dictionary) -> void:
 		var rv: float = float(s["rep_delta"])
 		lines.append("声望 %s%d" % ["+" if rv > 0 else "", int(roundf(rv))])
 	lines.append("宗门日：第%d天 → 第%d天；九州日：第%d天 → 第%d天" % [
-		int(s["sect_day_before"]), int(s["sect_day_after"]),
-		int(s["world_day_before"]), int(s["world_day_after"])])
+		DayClock.vd(s["sect_day_before"]), DayClock.vd(s["sect_day_after"]),
+		DayClock.vd(s["world_day_before"]), DayClock.vd(s["world_day_after"])])
 	var mn: int = int(s.get("missions_after", 0)) - int(s.get("missions_before", 0))
 	if mn != 0:
 		lines.append("出发中的弟子任务：%d → %d" % [int(s["missions_before"]), int(s["missions_after"])])
@@ -208,7 +208,7 @@ func _show_offline_summary(s: Dictionary) -> void:
 		var show: int = mini(6, chron.size())
 		for i in show:
 			var e: Dictionary = chron[chron.size() - show + i]
-			lines.append("· 第%d天 %s" % [int(e.get("d", 0)), str(e.get("t", ""))])
+			lines.append("· 第%d天 %s" % [DayClock.vd(e.get("d", 0)), str(e.get("t", ""))])
 		if chron.size() > show:
 			lines.append("…共%d条，详见「九州」编年史" % chron.size())
 	var dlg := AcceptDialog.new()
@@ -321,7 +321,7 @@ func execute(id: String, p: Dictionary = {}) -> Dictionary:
 	status.add_theme_color_override("font_color", _ok_color() if result.get("ok", false) else _bad_color())
 	if result.get("compensation",false):
 		pending=execute.bind("diplomacy",{"kind":"peace","f":p["f"],"compensate":true})
-		confirmation.dialog_text="对方占据优势，确认赔偿400灵石以停战10日？"
+		confirmation.dialog_text="对方占据优势，确认赔偿400灵石以停战%s？" % DayClock.dur(10, "")
 		_popup(confirmation,Vector2i(520,220))
 	if id == "layout" and result.get("ok", false) and layout_hook.is_valid():
 		layout_hook.call()
@@ -406,7 +406,7 @@ func refresh_header() -> void:
 		AudioKit.sfx("event")
 	_last_pending = pend
 	var s := runtime.state
-	header.text = "浮空仙门 · %d 阶 · 世界第 %d 日%s\n灵石 %d  灵木 %d  灵药 %d  灵丹 %d  灵气 %d · 声望 %d" % [s["level"], runtime.world.day(), " · 已暂停" if not runtime.running else "", s["res"]["stone"], s["res"]["wood"], s["res"]["herb"], s["res"]["pill"], s["res"]["qi"], s["rep"]]
+	header.text = "浮空仙门 · %d 阶 · 世界第 %d 日%s\n灵石 %d  灵木 %d  灵药 %d  灵丹 %d  灵气 %d · 声望 %d" % [s["level"], DayClock.vday_f(float(runtime.world.W["d"])), " · 已暂停" if not runtime.running else "", s["res"]["stone"], s["res"]["wood"], s["res"]["herb"], s["res"]["pill"], s["res"]["qi"], s["rep"]]
 func _process(delta: float) -> void:
 	var _p0 := Prof.t0()
 	_process_body(delta)
@@ -442,7 +442,7 @@ func unified_lines() -> Array:
 	for f in w.W["fac"]:
 		if not bool(f["alive"]): dead += 1
 	var lines: Array = ["一统九州", ""]
-	lines.append("第 %d 日，九州尽归浮空仙门。" % int(s["unified"]["d"]))
+	lines.append("第 %d 日，九州尽归浮空仙门。" % DayClock.vd(s["unified"]["d"]))
 	lines.append("自此山门之下，再无烽烟。")
 	lines.append("")
 	lines.append("宗门 %d 阶 · 声望 %d" % [int(s["level"]), int(s["rep"])])
@@ -481,7 +481,7 @@ func cost_text(cost: Dictionary) -> String:
 	return "、".join(parts) if not parts.is_empty() else "无消耗"
 func overview_text() -> String:
 	var s := runtime.state
-	return "宗门第 %d 日 · 弟子 %d / %d\n执役 %d · 修炼 %d · 建筑 %d\n天气 %s · 律令灵机 %d%%\n待办事件 %d · 外出任务 %d · 进行中战争 %d" % [s["day"], s["disciples"].size(), runtime.actions.capacity(), s["work"], s["cult"], s["buildings"].size(), {"clear":"晴","mist":"雾","rain":"雨","snow":"雪","storm":"雷暴"}.get(s["wx"],s["wx"]), s["edict"]["charge"], runtime.world.W["evq"].size(), runtime.world.W["missions"].size(), runtime.world.W["wars"].size()]
+	return "宗门第 %d 日 · 弟子 %d / %d\n执役 %d · 修炼 %d · 建筑 %d\n天气 %s · 律令灵机 %d%%\n待办事件 %d · 外出任务 %d · 进行中战争 %d" % [DayClock.sect_day(s), s["disciples"].size(), runtime.actions.capacity(), s["work"], s["cult"], s["buildings"].size(), {"clear":"晴","mist":"雾","rain":"雨","snow":"雪","storm":"雷暴"}.get(s["wx"],s["wx"]), s["edict"]["charge"], runtime.world.W["evq"].size(), runtime.world.W["missions"].size(), runtime.world.W["wars"].size()]
 func overview_page() -> void:
 	heading("云海之上 · 宗门总览")
 	label("开宗指引：营造灵田、灵林与矿脉获取资源；招募弟子执役，建修炼台与炼丹炉培养门人。点场景中的建筑可管理，点灵光可拾取；九州事务在待办事件中处理。")
@@ -570,7 +570,7 @@ static func should_onboard() -> bool:
 func overview_stats() -> Array:
 	var s := runtime.state
 	return [
-		["records", "宗门日", "第 %d 日" % int(s["day"])],
+		["records", "宗门日", "第 %d 日" % DayClock.sect_day(s)],
 		["disciples", "弟子", "%d / %d" % [s["disciples"].size(), runtime.actions.capacity()]],
 		["build", "建筑", str(s["buildings"].size())],
 		["wood", "执役", str(s["work"])],
@@ -960,7 +960,7 @@ func unify_card() -> void:
 	bar.custom_minimum_size = Vector2(0, 12)
 	c.add_child(bar)
 	if runtime.state.has("unified"):
-		lab(c, "第 %d 日，九州尽归浮空仙门。天下已定，宗门可继续经营。" % int(runtime.state["unified"]["d"]), 18)
+		lab(c, "第 %d 日，九州尽归浮空仙门。天下已定，宗门可继续经营。" % DayClock.vd(runtime.state["unified"]["d"]), 18)
 	else:
 		lab(c, "宗门 %d 阶可治理 %d 州%s" % [int(runtime.state["level"]), cap, "，已到上限，先升宗门阶位" if own >= cap else ""], 18)
 		lab(c, "无主之地可直接占领；他派之地先宣战、攻城把战局打到 6（都城 10），再占领。", 17, UiTheme.DIM)
@@ -1008,7 +1008,7 @@ func world_page() -> void:
 		UiTheme.danger(action("宣战","diplomacy",{"kind":"war","f":i},w.allowed("faction.declare_war",{"a":"P","b":i}),"确认向"+w.fname(i)+"宣战？无故攻伐可能增加恶业。"))
 		action("议和 · 停战十日","diplomacy",{"kind":"peace","f":i},at_war)
 		action("索要朝贡 · 需1.5倍战力","diplomacy",{"kind":"demand","f":i},f["alive"] and w.player_power()>=f["pow"]*1.5)
-		action("进献朝贡 · 每3日80灵石","diplomacy",{"kind":"offer","f":i},f["alive"],"确认向该势力称臣纳贡12日？")
+		action("进献朝贡 · 每%s80灵石" % DayClock.dur(3, ""),"diplomacy",{"kind":"offer","f":i},f["alive"],"确认向该势力称臣纳贡%s？" % DayClock.dur(12, ""))
 		action("邀约大比 · 100灵石","diplomacy",{"kind":"duel","f":i},f["alive"] and not at_war)
 		button(content,"商议供货契约",func():preview_contract(i),"contract_offer_"+str(i)).disabled=not f["alive"] or at_war or w.relation(i,"P")<0
 		UiTheme.danger(world_action2("解除同盟","faction.break_alliance",{"a":"P","b":i},ally,"确认撕毁盟约？"))
@@ -1103,7 +1103,7 @@ func market_page() -> void:
 		end_card()
 	else:
 		begin_card("万宝拍卖", UiTheme.GOLD_DIM, "AuctionCard", [], "auction")
-		lab(content, "下一场拍卖：世界第 %d 日" % w.W["auc"]["next"], 18, UiTheme.DIM)
+		lab(content, "下一场拍卖：世界第 %d 日" % DayClock.vd(w.W["auc"]["next"]), 18, UiTheme.DIM)
 	end_card()
 	begin_card("黑市", Color("a8503a"), "BlackCard", [["有被骗风险", Color("d9704f")]], "black")
 	region_picker()
@@ -1113,7 +1113,7 @@ func market_page() -> void:
 	heading("供货契约 · %d" % w.W["contracts"].size())
 	for c0 in w.W["contracts"].duplicate():
 		begin_card(w.fname(c0["f"]), UiTheme.JADE, "Contract", [["已履约 %d 次" % c0["done"], UiTheme.JADE]], "contract")
-		lab(content, "每 %d 日交 %s ×%d，收 %d 灵石" % [c0["every"],w.defs["GOODS"][c0["good"]]["n"],c0["qty"],c0["pay"]], 18)
+		lab(content, "每 %s交 %s ×%d，收 %d 灵石" % [DayClock.dur(float(c0["every"])),w.defs["GOODS"][c0["good"]]["n"],c0["qty"],c0["pay"]], 18)
 		UiTheme.danger(action("解除契约","break_contract",{"id":c0["id"]},true,"解约会损失关系与声望，确认？"))
 		end_card()
 	lab(content, "供货提案可在商贾来访时签订。", 17, UiTheme.DIM)
@@ -1135,8 +1135,8 @@ func events_page() -> void:
 		var h := card_head(c, plain(str(ev["t"])), 23, "map")
 		h.get_node("HeadText").size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		(h.get_node("HeadText") as Label).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		chip(h, "第 %d 日" % ev["d"], UiTheme.ACCENT_WORLD)
-		lab(c, str(ev["txt"]), 19)
+		chip(h, "第 %d 日" % DayClock.vd(ev["d"]), UiTheme.ACCENT_WORLD)
+		lab(c, DayClock.fix_text(str(ev["txt"])), 19)
 		if not w.bodies.has(int(ev["uid"])):
 			w.bodies[int(ev["uid"])]=w.build_body(ev["id"],ev["data"])
 			w.bodies[int(ev["uid"])]["txt"]=ev["txt"]
@@ -1151,7 +1151,7 @@ func events_page() -> void:
 					if runtime.state["res"].get(k,0)<cc["need"][k]:
 						enabled=false
 						short = "（%s不足）" % RES.get(k, k)
-			action(str(cc["l"]) + short,"event",{"uid":ev["uid"],"choice":i},enabled,"",g2)
+			action(DayClock.fix_text(str(cc["l"])) + short,"event",{"uid":ev["uid"],"choice":i},enabled,"",g2)
 	button(content,"刷新待办",render)
 func war_page() -> void:
 	var report:=runtime.world.war_report()
@@ -1165,14 +1165,14 @@ func war_page() -> void:
 			var tags: Array = [["我方", UiTheme.ACCENT_EVENT]] if mine else ([["盟友", UiTheme.JADE]] if int(w["mine"]) == 1 else [])
 			if key == "past": tags.append(["已结束", UiTheme.DIM])
 			begin_card(str(w["an"]) + " 对 " + str(w["bn"]), UiTheme.ACCENT_EVENT if key == "active" else UiTheme.GOLD_DIM, "War", tags, "war")
-			lab(content, "第 %d 日起 · 战局 %.1f%s" % [w["since"], w["score"], (" · " + str(w["why"])) if str(w["why"]) != "" else ""], 18, UiTheme.DIM)
+			lab(content, "第 %d 日起 · 战局 %.1f%s" % [DayClock.vd(w["since"]), w["score"], (" · " + str(w["why"])) if str(w["why"]) != "" else ""], 18, UiTheme.DIM)
 			_war_bar(float(w["score"]))
 			var tr: Array = w["tr"]
 			if not tr.is_empty(): lab(content, "趋势：" + " ".join(tr.map(func(v): return str(v))), 16, UiTheme.DIM)
 			var lg:Array=w["lg"]
 			var from:int=0 if war_expanded else maxi(0,lg.size()-3)
 			if from>0: lab(content, "（已折叠较早的 %d 条战报）" % from, 16, UiTheme.DIM)
-			for ei in range(from,lg.size()): lab(content, "%d 日 · %s" % [lg[ei]["d"],lg[ei]["t"]], 18)
+			for ei in range(from,lg.size()): lab(content, "%d 日 · %s" % [DayClock.vd(lg[ei]["d"]),lg[ei]["t"]], 18)
 			end_card()
 	button(content,"收起战报" if war_expanded else "展开全部战报",func(): war_expanded=not war_expanded; render(),"war_fold")
 ## 战局条：中间为势均力敌，偏左 = 后者占优，偏右 = 前者占优（战局 ±10 封顶显示）
@@ -1229,32 +1229,36 @@ func _rec_row(done: bool, text: String) -> void:
 	content.add_child(h)
 	chip(h, "已得" if done else "未得", UiTheme.JADE if done else UiTheme.OFF)
 	lab(h, text, 18, UiTheme.TEXT if done else UiTheme.DIM)
+## v75：下届 / 下幕存的是九州日戳，这里换成「还有多久」（可见日、时辰）
+func _left(next_d: Variant) -> String:
+	var left := float(next_d) - float(runtime.world.W["d"])
+	return "即将" if left <= 0.05 else DayClock.dur(left)
 func records_page() -> void:
 	var w:=runtime.world
 	var cx := Codex.build(runtime)
 	heading("九州天骄榜")
 	var tour:=w.tour_state()
-	stat_strip([["compete", "届数", str(tour["n"])], ["rep", "夺冠", str(tour["champ"])], ["records", "下届", "%d 日" % tour["next"]], ["build", "图鉴建筑", "%d" % cx["buildings"].filter(func(b): return b["built"]).size()], ["disciples", "在宗弟子", str(cx["disciples"].size())], ["events", "宗门成就", "%d / 15" % cx["ach_count"]]], "RecStats")
+	stat_strip([["compete", "届数", str(tour["n"])], ["rep", "夺冠", str(tour["champ"])], ["records", "下届", _left(tour["next"])], ["build", "图鉴建筑", "%d" % cx["buildings"].filter(func(b): return b["built"]).size()], ["disciples", "在宗弟子", str(cx["disciples"].size())], ["events", "宗门成就", "%d / 15" % cx["ach_count"]]], "RecStats")
 	begin_card("天骄榜", UiTheme.GOLD, "TourCard", [], "compete")
 	if str(tour["last"]) != "": lab(content, str(tour["last"]), 18, UiTheme.DIM)
-	if tour["rank"].is_empty() and str(tour["last"]) == "": lab(content, "首届天骄榜尚未开赛，%d 日后揭榜。" % tour["next"], 18, UiTheme.DIM)
+	if tour["rank"].is_empty() and str(tour["last"]) == "": lab(content, "首届天骄榜尚未开赛，%s揭榜。" % (_left(tour["next"]) + ("" if _left(tour["next"]) == "即将" else "后")), 18, UiTheme.DIM)
 	for entry in tour["rank"]: lab(content, "%d · %s · %s · 战力 %d" % [entry["i"],entry["n"],w.fname(entry["f"]),entry["p"]], 18)
 	end_card()
 	var sc:=w.script_state()
 	begin_card("天道剧本", UiTheme.ACCENT_WORLD, "ScriptCard", [], "events")
-	lab(content, "暂无剧本在演" if sc["id"]=="" else sc["name"]+" · 第 %d 幕 · 下幕 %d 日" % [sc["stage"]+1,sc["next"]], 18)
+	lab(content, "暂无剧本在演" if sc["id"]=="" else sc["name"]+" · 第 %d 幕 · 下幕 %s" % [sc["stage"]+1,_left(sc["next"])], 18)
 	lab(content, "已落幕："+("、".join(sc["done"]) if not sc["done"].is_empty() else "无"), 17, UiTheme.DIM)
 	end_card()
 	heading("成就")
 	begin_card("", UiTheme.GOLD_DIM, "WorldAch")
-	for a in w.achievement_list(): _rec_row(bool(a["at"]), a["n"]+" · "+a["d"]+(" · 第 %d 日" % a["at"] if a["at"] else ""))
+	for a in w.achievement_list(): _rec_row(bool(a["at"]), a["n"]+" · "+a["d"]+(" · 第 %d 日" % DayClock.vd(a["at"]) if a["at"] else ""))
 	end_card()
 	heading("九州编年史")
 	begin_card("", UiTheme.GOLD_DIM, "Chron")
 	var entries:Array=w.W["chron"].duplicate()
 	entries.reverse()
 	if entries.is_empty(): lab(content, "暂无记载", 18, UiTheme.DIM)
-	for e in entries: lab(content, "%d 日 · %s" % [e["d"],e["t"]], 17)
+	for e in entries: lab(content, "%d 日 · %s" % [DayClock.vd(e["d"]),e["t"]], 17)
 	end_card()
 	heading("宗门成就（%d/15）" % cx["ach_count"])
 	begin_card("", UiTheme.GOLD_DIM, "SectAch")
@@ -1297,10 +1301,10 @@ func records_page() -> void:
 		content.add_child(h2)
 		if p["kind"] == "fallen":
 			chip(h2, "陨落", UiTheme.OFF)
-			lab(h2, "%s · 第 %d 日" % [p["name"], p["day"]], 18)
+			lab(h2, "%s · 第 %d 日" % [p["name"], DayClock.vd(p["day"])], 18)
 		else:
 			chip(h2, "叛离", UiTheme.ACCENT_EVENT)
-			lab(h2, "%s · 第 %d 日投奔%s" % [p["name"], p["day"], p["to"]], 18)
+			lab(h2, "%s · 第 %d 日投奔%s" % [p["name"], DayClock.vd(p["day"]), p["to"]], 18)
 	end_card()
 	heading("图鉴 · 宗门事件（%d）" % cx["sevents"].size())
 	begin_card("", UiTheme.GOLD_DIM, "CodexSEvents")
@@ -1315,7 +1319,7 @@ func records_page() -> void:
 	for y in cx["years"]:
 		var yn := int(y["y"])
 		begin_card("第 %d 年（第 %d–%d 日）" % [yn, (yn - 1) * Codex.YEAR_DAYS + 1, yn * Codex.YEAR_DAYS], UiTheme.GOLD_DIM, "Year_" + str(yn), [], "records")
-		for e in y["entries"]: lab(content, "第 %d 日 · %s" % [int(e.get("d", 0)), str(e.get("t", ""))], 17)
+		for e in y["entries"]: lab(content, "第 %d 日 · %s" % [DayClock.vd(e.get("d", 0)), str(e.get("t", ""))], 17)
 		end_card()
 func save_page() -> void:
 	heading("存档 · 本地保存与旧版 JSON 互通")
@@ -1348,7 +1352,7 @@ func save_page() -> void:
 		if info.get("corrupt", false):
 			desc = "损坏（可先导出到文本框再删除）"
 		elif not info.is_empty():
-			desc = "第 %d 日 · 弟子 %d · 等级 %d" % [int(info["day"]), int(info["disc"]), int(info["level"])]
+			desc = "第 %d 日 · 弟子 %d · 等级 %d" % [DayClock.vd(info["day"]), int(info["disc"]), int(info["level"])]
 		begin_card("槽%d" % n, UiTheme.GOLD if n == 1 else UiTheme.GOLD_DIM, "Slot_" + str(n), [["当前", UiTheme.JADE]] if n == 1 else ([["损坏", UiTheme.ACCENT_EVENT]] if info.get("corrupt", false) else []), "build")
 		lab(content, "槽%d · %s" % [n, desc], 18, UiTheme.DIM)
 		var row := choice_grid(content, 2)
@@ -1465,10 +1469,10 @@ func _bad_color() -> Color:
 	return Color("ffb26b") if AppSettings.get_b("colorblind") else Color("edba8c")
 
 
-const WHATS_NEW := """· 樱花树、青木换成真实叶片模型（樱花、水青冈、悬铃木、糖枫），随风摇曳
-· 灵气团重做：流动的灵核、旋涡气晕、盘旋灵丝
-· 雨丝细长斜落、远处雨幕；雪片飘摆；雷暴有闪电；阴雨天雾气压近、天色更沉
-· 上一版：底栏贴底、天气放慢、真实飞鸟"""
+const WHATS_NEW := """· 一天改为 6 分钟：太阳、时辰、第几日按新的一天走；产出与事件节奏不变
+· 各处「N 日」时长按新的一天换算（不足一天写时辰），与人物每日往来次数同比例放宽
+· 晴天光影：阳光更暖更足，环境光偏天青，影子边缘更柔、不再死黑
+· 上一版：真实树木、灵气团、雨雪雷暴"""
 
 
 func settings_page() -> void:
@@ -1591,7 +1595,7 @@ func settings_page() -> void:
 func preview_contract(f:int)->void:
 	var offer:=runtime.world.contract_offer(f)
 	pending=execute.bind("contract",{"offer":offer})
-	confirmation.dialog_text="每%d日交付%s×%d → %d灵石，为期%d日。违约会损失好感25、声望40。签订？" % [offer["every"],runtime.world.defs["GOODS"][offer["good"]]["n"],offer["qty"],offer["pay"],offer["days"]]
+	confirmation.dialog_text="每%s交付%s×%d → %d灵石，为期%s。违约会损失好感25、声望40。签订？" % [DayClock.dur(float(offer["every"]), ""),runtime.world.defs["GOODS"][offer["good"]]["n"],offer["qty"],offer["pay"],DayClock.dur(float(offer["days"]), "")]
 	_popup(confirmation,Vector2i(560,260))
 
 ## 任务9：弹窗统一规则——最大高度 = 视口 − 安全区 − 边距；超出部分由内容区自己滚动。
@@ -1997,7 +2001,7 @@ func ai_page() -> void:
 		for r in view:
 			if not r is Dictionary: continue
 			var llm := str(r.get("src", "")) == "llm"
-			begin_card("第%d日 · %s" % [int(r.get("d", 0)), plain(str(r.get("omen", "")))], UiTheme.ACCENT_WORLD, "", [["天道", UiTheme.JADE]] if llm else [["规则", UiTheme.OFF]], "events")
+			begin_card("第%d日 · %s" % [DayClock.vd(r.get("d", 0)), plain(str(r.get("omen", "")))], UiTheme.ACCENT_WORLD, "", [["天道", UiTheme.JADE]] if llm else [["规则", UiTheme.OFF]], "events")
 			if r.get("note"): lab(content, str(r.get("note")), 17, UiTheme.DIM)
 			for act in r.get("acts", []): _rec_row(true, str(act))
 			for rj in r.get("rej", []):
@@ -2015,7 +2019,7 @@ func ai_page() -> void:
 		av.reverse()
 		for an in av:
 			if not an is Dictionary: continue
-			begin_card("《%s》" % str(an.get("t", "")), UiTheme.GOLD_DIM, "", [["第%d-%d日" % [int(an.get("d0", 0)), int(an.get("d1", 0))], UiTheme.GOLD_DIM]], "records")
+			begin_card("《%s》" % str(an.get("t", "")), UiTheme.GOLD_DIM, "", [["第%d-%d日" % [DayClock.vd(an.get("d0", 0)), DayClock.vd(an.get("d1", 0))], UiTheme.GOLD_DIM]], "records")
 			lab(content, "天道执笔" if str(an.get("src", "")) == "llm" else "史官（规则）", 15, UiTheme.DIM)
 			lab(content, str(an.get("x", "")), 18)
 			end_card()

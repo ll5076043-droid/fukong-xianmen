@@ -62,6 +62,9 @@ func _init() -> void:
 	prof.erase("dTEST3")
 
 	# ---- 5. 宗门志按年：分组正确 ----
+	# v75：编年按可见日（4 个模拟日 = 1 日）分年，测试按对照模式（K=1）验证分组逻辑
+	var _jc := WorldExtended.JS_COMPAT
+	WorldExtended.JS_COMPAT = true
 	check(Codex.year_of(1) == 1, "day1 -> year1")
 	check(Codex.year_of(360) == 1, "day360 -> year1")
 	check(Codex.year_of(361) == 2, "day361 -> year2")
@@ -75,6 +78,8 @@ func _init() -> void:
 	cx = Codex.build(rt)
 	var ys: Array = cx["years"]
 	check(ys.size() == 3, "3 year groups (got %d)" % ys.size())
+	WorldExtended.JS_COMPAT = _jc
+	check(Codex.year_of(1441) == 2 and Codex.year_of(1439) == 1, "v75 year = 360 visible days")
 	if ys.size() == 3:
 		check(int(ys[0]["y"]) == 1 and int(ys[1]["y"]) == 2 and int(ys[2]["y"]) == 3, "year order 1,2,3")
 		check(ys[0]["entries"].size() == 1 and str(ys[0]["entries"][0]["t"]) == "早", "year1 has day1 entry")

@@ -75,7 +75,7 @@ func profile(d: Dictionary) -> Dictionary:
 	return p
 func history(d: Dictionary, text: String) -> void:
 	var p := profile(d)
-	p["h"].append(str(day()) + "日 " + text)
+	p["h"].append(str(DayClock.vd(day())) + "日 " + text)
 	if p["h"].size() > 8: p["h"].pop_front()
 func defect_block(d: Dictionary) -> String:
 	var w := war_state()
@@ -238,7 +238,7 @@ func execute(name: String, p: Dictionary) -> String:
 			W["treaties"].append({"t": "tribute", "a": p["f"], "b": "P", "from": p["f"], "to": "P", "amt": amount, "next": W["d"] + 3, "until": W["d"] + 60})
 			W["fac"][int(p["f"])]["rel"]["P"] = maxf(W["fac"][int(p["f"])]["rel"]["P"], -10)
 			ensure()["vas"][js(p["f"])] = {"since": day(), "amt": amount}
-			chron("🙇 " + fname(p["f"]) + "向浮空仙门称臣，每三日纳贡灵石 " + str(amount) + "。", "ally")
+			chron("🙇 " + fname(p["f"]) + "向浮空仙门称臣，每" + DayClock.dur_cn(3, "三日") + "纳贡灵石 " + str(amount) + "。", "ally")
 			return fname(p["f"]) + "成为附庸"
 		"region.lose":
 			W["regions"][int(p["r"])]["own"] = p["to"]
@@ -249,14 +249,14 @@ func execute(name: String, p: Dictionary) -> String:
 			var d := disciple(p["s"])
 			d["secl"] = maxi(int(d["secl"]), WorldState.jround(p["days"] * 90))
 			d["job"] = "secl"
-			history(d, "负伤闭关 " + str(WorldState.jround(p["days"])) + " 日")
+			history(d, "负伤闭关 " + DayClock.dur(WorldState.jround(p["days"])))
 			return d["name"] + "负伤闭关"
 		"disciple.fall":
 			var d := disciple(p["s"])
 			var pf: Dictionary = ensure()["prof"].get(dkey(d), {})
 			S["disciples"].erase(d)
 			if not pf.is_empty(): pf["fallen"] = day()
-			chron("🕯️ " + d["name"] + "陨落于秘境，宗门上下缟素三日。", "ev")
+			chron("🕯️ " + d["name"] + "陨落于秘境，宗门上下缟素" + DayClock.dur_cn(3, "三日") + "。", "ev")
 			return d["name"] + "陨落"
 		"disciple.grudge": return grudge(disciple(p["a"]), disciple(p["b"]), WorldState.jround(p["delta"]))
 		"disciple.defect": return defect(disciple(p["s"]), p["mode"])

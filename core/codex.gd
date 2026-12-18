@@ -33,7 +33,7 @@ const JOBS := {"idle": "待命", "work": "执役", "cult": "修炼", "secl": "�
 
 
 static func year_of(day: int) -> int:
-	return int((day - 1) / float(YEAR_DAYS)) + 1
+	return int((DayClock.vd(day) - 1) / float(YEAR_DAYS)) + 1   # v75：按可见日（6 分钟一天）分年
 
 
 static func build(rt) -> Dictionary:

@@ -430,7 +430,8 @@ func day_frac() -> float:
 	var rt: Variant = get_parent().get("runtime") if get_parent() != null else null
 	if rt == null or rt.state == null:
 		return 0.45
-	var h := fmod(6.0 + float(rt.state.get("t", 0.3)) * 24.0, 24.0)
+	# v75：一天 6 分钟（DayClock 把 4 个 90 秒模拟日折成 1 个可见日）
+	var h := fmod(6.0 + DayClock.sect_frac(rt.state) * 24.0, 24.0)
 	return h / 24.0
 
 
@@ -516,13 +517,19 @@ func update_daynight(f: float) -> void:
 		if profile == "sect":
 			env.ambient_light_color = (s["hor"] as Color).lerp(Color("ccdfed"), 0.28)
 			env.ambient_light_sky_contribution = 0.77
-		env.ambient_light_energy = lerpf(1.0, 2.2, night) * (1.0 - wx * 0.28)
+		# v75：晴天白昼环境光压低一点、偏天青，阳光更暖更强 → 明暗对比和立体感（阴雨、夜里不变）
+		var clear_day := (1.0 - night) * (1.0 - wx)
+		env.ambient_light_energy = lerpf(1.0, 2.2, night) * (1.0 - wx * 0.28) * (1.0 - 0.16 * clear_day)
+		if profile == "sect":
+			env.ambient_light_color = (env.ambient_light_color as Color).lerp(Color("bcd6ee"), 0.25 * clear_day)
 	# 阳光：白天 3 左右（HDR），傍晚变暖，夜里月光冷而弱；阴雨压暗
 	var el := float(k["el"])
-	var sun_e := clampf(sin(deg_to_rad(el)) * 3.2, 0.8, 2.3) * (1.0 - wx * 0.7)
+	var sun_e := clampf(sin(deg_to_rad(el)) * 3.2, 0.8, 2.3 + 0.35 * (1.0 - wx)) * (1.0 - wx * 0.7)
 	sun.light_energy = lerpf(sun_e, 0.32, night) * (1.0 if profile == "sect" else 1.1)
 	var warm := clampf((25.0 - el) / 20.0, 0.0, 1.0)
-	sun.light_color = Color(0.62, 0.71, 1.0).lerp(Color(1.0, 0.97, 0.92).lerp(Color(1.0, 0.72, 0.48), warm), 1.0 - night)
+	sun.light_color = Color(0.62, 0.71, 1.0).lerp(Color(1.0, 0.94, 0.84).lerp(Color(1.0, 0.72, 0.48), warm), 1.0 - night)
+	# v75：影子不再死黑，留一点透光（模拟天光反弹）；阴天影子更淡
+	sun.shadow_opacity = lerpf(0.92, 0.65, wx)
 	env.fog_light_color = s["hor"]
 	# v74：阴雨天雾气压近，远处岛屿和山影隐进雨幕；雾色偏冷灰
 	if profile == "sect":
@@ -550,7 +557,7 @@ func apply_quality(q: String) -> void:
 		_sea_mat.set_shader_parameter("jade_sea", mountains.visible)
 	var vp := get_viewport()
 	sun.shadow_enabled = q != "low"
-	sun.shadow_blur = 1.0 if q == "medium" else 1.6
+	sun.shadow_blur = 1.4 if q == "medium" else 2.0   # v75：影子边缘更柔（同一滤波档，只是模糊半径）
 	env.glow_enabled = q != "low"
 	DetailMat.set_quality(q)
 	_sea_mat.set_shader_parameter("octaves", 1 if q == "low" else (2 if q == "medium" else 3))

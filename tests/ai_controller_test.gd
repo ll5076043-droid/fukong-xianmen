@@ -163,7 +163,7 @@ func run() -> void:
 	check(bool(cres.get("cancelled", false)), "cancel interrupts in-flight NPC request")
 	check(int(ai.mem("f0")["day"].get("t", 0)) == turns_before, "cancelled turn counter rolled back")
 	# turn limit
-	ai.mem("f0")["day"]["t"] = 10
+	ai.mem("f0")["day"]["t"] = AiController.lim("turns")
 	var limited: Dictionary = await ai.say("f0", "在吗")
 	check(bool(limited.get("limit", false)), "daily NPC turn limit enforced")
 	ai.mem("f0")["day"]["t"] = 0
@@ -190,8 +190,9 @@ func run() -> void:
 	check(int(ai.mem("merchant")["day"].get("deal", 0)) == 1, "deal daily counter incremented")
 	var d2: Dictionary = ai.deal_exec("merchant", {"k": "buy", "good": "herb", "qty": 2, "pay": 10})
 	check(str(d2.get("txt", "")) != "", "second deal of the day allowed")
+	ai.mem("merchant")["day"]["deal"] = DayClock.per_day(2)   # v75：每日笔数随一天 6 分钟同比例放大
 	var prop: Dictionary = ai.npc_apply(ai.npc_of("merchant"), ai.mem("merchant"), "deal", {"good": "herb", "qty": 1, "pay": 5})
-	check(str(prop.get("err", "")).contains("两笔"), "third deal of the day rejected at proposal")
+	check(str(prop.get("err", "")).contains("已够"), "third deal of the day rejected at proposal")
 	var herb0: int = rt.world.have("herb")
 	var d4: Dictionary = ai.deal_exec("merchant", {"k": "sell", "good": "herb", "qty": 2, "pay": 50})
 	check(str(d4.get("txt", "")) != "" and rt.world.have("herb") == herb0 - 2, "sell deal executes")

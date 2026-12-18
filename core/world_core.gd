@@ -178,7 +178,7 @@ func execute(name: String, p: Dictionary) -> String:
 			W["treaties"].append({"t": "truce", "a": p["a"], "b": p["b"], "until": W["d"] + p["days"]})
 			for f in [p["a"], p["b"]]:
 				if not is_player(f): W["fac"][int(f)]["weary"] = 0
-			chron("🕊️ " + fname(p["a"]) + "与" + fname(p["b"]) + "罢兵言和，约定 " + str(WorldState.jround(p["days"])) + " 日内互不相犯。", "peace")
+			chron("🕊️ " + fname(p["a"]) + "与" + fname(p["b"]) + "罢兵言和，约定 " + DayClock.dur(WorldState.jround(p["days"])) + "内互不相犯。", "peace")
 			return fname(p["a"]) + "与" + fname(p["b"]) + "停战"
 		"faction.ally":
 			W["treaties"].append({"t": "ally", "a": p["a"], "b": p["b"], "until": 0})

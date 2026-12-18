@@ -595,7 +595,7 @@ func refresh() -> void:
 	var rt: GameRuntime = ui.runtime
 	var S: Dictionary = rt.state
 	brand.text = " 浮空仙门 · %d 阶" % int(S["level"]) + ("" if rt.running else " · 已暂停")
-	clock_label.text = "第%d日 %s · %s " % [int(S["day"]), shichen(float(S["t"])), WX.get(S["wx"], S["wx"])]
+	clock_label.text = "第%d日 %s · %s " % [DayClock.sect_day(S), shichen(DayClock.sect_frac(S)), WX.get(S["wx"], S["wx"])]
 	var muted := AppSettings.get_b("muted")
 	sound_btn.text = "关" if muted else "开"
 	if sound_btn.get_meta("m", -1) != int(muted):

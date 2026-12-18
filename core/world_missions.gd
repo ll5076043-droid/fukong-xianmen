@@ -117,7 +117,7 @@ func arrive(m: Dictionary) -> void:
 	elif m["k"] == "hostage":
 		W["treaties"].append({"t": "hostage", "a": "P", "b": m["f"], "until": W["d"] + 20})
 		act("faction.relation", {"a": m["f"], "b": "P", "delta": 25}, "player")
-		chron("🤝 浮空仙门与" + fname(m["f"]) + "互换质子，二十日内互不攻伐。", "ally")
+		chron("🤝 浮空仙门与" + fname(m["f"]) + "互换质子，" + DayClock.dur_cn(20, "二十日") + "内互不攻伐。", "ally")
 func stay_end(m: Dictionary, early := false) -> void:
 	if early and m["k"] != "garrison": return
 	var r: Dictionary = defs["REG"][int(m["r"])]

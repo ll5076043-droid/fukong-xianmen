@@ -18,7 +18,7 @@ func visit_kind(f: int) -> String:
 func visit_memory(f: int, text: String) -> void:
 	var logs: Dictionary = ensure()["visit"]["log"]
 	if not logs.has(str(f)): logs[str(f)] = []
-	logs[str(f)].append(str(day()) + "日" + text)
+	logs[str(f)].append(str(DayClock.vd(day())) + "日" + text)
 	while logs[str(f)].size() > 4: logs[str(f)].pop_front()
 func visit_option(label: String, actions: Array, memory: String, need: Variant = null, extra := "") -> Dictionary:
 	var c := option(label, actions, need, "", "visit")

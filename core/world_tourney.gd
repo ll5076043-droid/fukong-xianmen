@@ -53,7 +53,7 @@ func tourney_run() -> String:
 		act("player.res", {"res": "rep", "amt": 200}, "event")
 		act("player.res", {"res": "pill", "amt": 10}, "event")
 		act("player.buff", {"k": "cult", "amt": 8, "days": 10}, "event")
-		out = "浮空仙门弟子夺得魁首！声望 +200、灵丹 +10、修炼 +8%（10 日）"
+		out = "浮空仙门弟子夺得魁首！声望 +200、灵丹 +10、修炼 +8%（" + DayClock.dur(10) + "）"
 	elif best <= 3:
 		act("player.res", {"res": "rep", "amt": 100}, "event")
 		act("player.res", {"res": "pill", "amt": 4}, "event")
@@ -70,7 +70,7 @@ func tourney_run() -> String:
 func build_body(id: String, data: Dictionary) -> Dictionary:
 	if id == "x_tourney":
 		var available: int = S["disciples"].filter(func(d): return not d.get("away", false) and d["secl"] <= 0).size()
-		return body("每三十日一届的九州宗门大比开幕，各派天骄齐聚雍州论剑台。本宗将派出修为最高的在宗弟子（当前可出战 " + str(mini(3, available)) + " 人）。", [option("派出精英参赛", [["sect.tourney", {}]]), option("闭门不出（声望 -10）", [["player.res", {"res": "rep", "amt": -10}]], null, "", "close_tourney")], data)
+		return body("每" + DayClock.dur_cn(30, "三十日") + "一届的九州宗门大比开幕，各派天骄齐聚雍州论剑台。本宗将派出修为最高的在宗弟子（当前可出战 " + str(mini(3, available)) + " 人）。", [option("派出精英参赛", [["sect.tourney", {}]]), option("闭门不出（声望 -10）", [["player.res", {"res": "rep", "amt": -10}]], null, "", "close_tourney")], data)
 	return super.build_body(id, data)
 func resolve_event(uid: int, choice: int) -> Dictionary:
 	var ev: Dictionary = {}

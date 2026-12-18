@@ -308,14 +308,14 @@ func diplomacy(kind:String,f:int,compensate:=false)->Dictionary:
 			if w.model.rnd()<0.75:
 				w.act("faction.tribute",{"from":f,"to":"P","amt":maxf(30,WorldState.jround(faction["wealth"]*0.05)),"days":15},"player")
 				w.act("faction.relation",{"a":f,"b":"P","delta":-15},"player")
-				return result(true,w.fname(f)+"答应朝贡15日")
+				return result(true,w.fname(f)+"答应朝贡"+DayClock.dur(15, ""))
 			w.act("faction.relation",{"a":f,"b":"P","delta":-10},"player")
 			return result(true,w.fname(f)+"拒绝朝贡，好感 -10")
 		"offer":
 			w.act("faction.tribute",{"from":"P","to":f,"amt":80,"days":12},"player")
 			w.act("faction.relation",{"a":f,"b":"P","delta":18},"player")
 			if not war.is_empty():w.act("faction.make_peace",{"a":"P","b":f,"days":12},"player")
-			return result(true,"已称臣纳贡：每3日80灵石，好感 +18")
+			return result(true,"已称臣纳贡：每"+DayClock.dur(3, "")+"80灵石，好感 +18")
 		"duel":
 			if not war.is_empty():return result(false,"交战中无法邀约大比")
 			if s["res"]["stone"]<100:return result(false,"灵石不足")

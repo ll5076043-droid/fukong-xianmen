@@ -54,7 +54,7 @@ func run() -> void:
 	ok("chip_rate_shown", (hud.chips["qi"]["rate"] as Label).text == GameHud.rate_text(sr) and GameHud.rate_text(sr) != "", str(sr))
 	ok("rate_text_fmt", GameHud.rate_text(1.234) == "+1.23/秒" and GameHud.rate_text(-0.5) == "-0.50/秒" and GameHud.rate_text(0.0) == "")
 	ok("fmt_wan", GameHud.fmt(123456.0) == "12.3万" and GameHud.fmt(999.9) == "999")
-	ok("clock_text", hud.clock_label.text.begins_with("第%d日" % int(S["day"])))
+	ok("clock_text", hud.clock_label.text.begins_with("第%d日" % DayClock.sect_day(S)))  # v75 可见日
 	ok("shichen", hud.shichen(0.0) == "卯时" and hud.shichen(0.25) == "午时")
 	# 目标卡
 	var g := hud.current_goal()

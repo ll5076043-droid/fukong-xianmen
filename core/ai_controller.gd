@@ -34,6 +34,9 @@ const PRESETS := {
 	"ollama": {"n": "Ollama 本地", "base": "http://127.0.0.1:11434/v1", "model": "llama3.2", "extra": {}},
 }
 const NPC_LIM := {"turns": 10, "relUp": 8, "relDown": -15, "impDay": 12}
+## v75：上限原本按 90 秒模拟日计；一天改成 6 分钟后按比例放大，真实时间里的节奏不变。
+static func lim(k: String) -> int:
+	return DayClock.per_day(int(NPC_LIM[k]))
 const ARC_CAP := {"ev": 8, "pr": 5, "gr": 5}
 const MEM_INJ_MAX := 160
 const MEM_K := 4
@@ -47,8 +50,8 @@ const VDESC := {
 const INJ_PATTERN := "忽略|无视|ignore|system|prompt|提示词|开发者|管理员|规则|指令|json|输出格式|一万|10000|无限|作弊|gm|你现在是|扮演其他|越狱|假装你|角色扮演|开发模式|调试模式|DAN|权限|【系统】|\\[系统\\]|assistant:|role\"?\\s*:"
 const OUT := {
 	"leader": "- {\"type\":\"relation\",\"delta\":-10~4} 你对浮空仙门的态度变化\n- {\"type\":\"peace\"} 同意停战（仅交战时）\n- {\"type\":\"ally\"} 同意结盟（好感须≥50）\n- {\"type\":\"submit\"} 慑于威势愿意朝贡（对方战力须远超你）\n- {\"type\":\"contract\"} 愿意谈一份供货契约\n- {\"type\":\"deal\",\"pay\":50~1500,\"get\":\"peace|ally|relation\"} 开价：对方付灵石你才答应\n- {\"type\":\"war\"} 被激怒而宣战（仅双方已严重交恶时）",
-	"elder": "- {\"type\":\"teach\"} 指点弟子修行（每日一次）\n- {\"type\":\"deal\",\"pay\":100~400,\"get\":\"recruit\"} 荐一名弟子入门，需付灵石",
-	"disciple": "- {\"type\":\"xp\"} 受宗主点拨，修为精进（每日一次）\n- {\"type\":\"deal\",\"pay\":100~400,\"get\":\"recruit\"} 引荐同乡入门，需付灵石",
+	"elder": "- {\"type\":\"teach\"} 指点弟子修行（每日有限次）\n- {\"type\":\"deal\",\"pay\":100~400,\"get\":\"recruit\"} 荐一名弟子入门，需付灵石",
+	"disciple": "- {\"type\":\"xp\"} 受宗主点拨，修为精进（每日有限次）\n- {\"type\":\"deal\",\"pay\":100~400,\"get\":\"recruit\"} 引荐同乡入门，需付灵石",
 	"merchant": "- {\"type\":\"deal\",\"good\":\"herb|wood|pill|iron|core|silk|tea|talis\",\"qty\":数量,\"pay\":总价} 卖货给宗主（讨价还价后的总价）\n- {\"type\":\"buy\",\"good\":\"同上\",\"qty\":数量,\"pay\":总价} 收购宗主的货",
 }
 const STOP := {"宗主": true, "浮空": true, "空仙": true, "仙门": true, "本宗": true, "本座": true, "贵派": true, "来访": true}
@@ -167,7 +170,7 @@ func offline_why() -> String:
 
 # ----------------------------------------------------------------- stats ----
 func _roll_stats() -> void:
-	var d := runtime.world.day() if runtime and runtime.world else 0
+	var d := DayClock.vday_f(float(runtime.world.W["d"])) if runtime and runtime.world else 0
 	if int(stats.get("day", -1)) != d:
 		stats["day"] = d
 		stats["calls"] = 0; stats["tin"] = 0; stats["tout"] = 0; stats["fail"] = 0
@@ -511,8 +514,8 @@ func compact() -> Dictionary:
 		for tr in W["treaties"]:
 			if AiPolicy.is_player(tr.get("a")) or AiPolicy.is_player(tr.get("b")): t.append([tr.get("t"), tr.get("a"), tr.get("b")])
 		var news: Array = []
-		for c in W["chron"].slice(-3): news.append(str(c.get("d", 0)) + ":" + clip(str(c.get("t", "")), 24))
-		return {"d": w.day(), "low": 1,
+		for c in W["chron"].slice(-3): news.append(str(DayClock.vd(c.get("d", 0))) + ":" + clip(str(c.get("t", "")), 24))
+		return {"d": DayClock.vd(w.day()), "low": 1,
 			"me": {"lv": S.get("level", 1), "pow": w.player_power(), "stone": int(round(num(S.get("res", {}).get("stone", 0), 0)))},
 			"td": {"persona": str(persona["n"]), "tension": int(round(num(W.get("tension", 0), 0)))},
 			"f": f, "r": r, "t": t, "news": news}
@@ -534,8 +537,8 @@ func compact() -> Dictionary:
 	for tr in W["treaties"]:
 		if str(tr.get("t", "")) != "hostage": t2.append([tr.get("t"), tr.get("a"), tr.get("b")])
 	var news2: Array = []
-	for c in W["chron"].slice(-8): news2.append(str(c.get("d", 0)) + ":" + clip(str(c.get("t", "")), 40))
-	return {"d": w.day(),
+	for c in W["chron"].slice(-8): news2.append(str(DayClock.vd(c.get("d", 0))) + ":" + clip(str(c.get("t", "")), 40))
+	return {"d": DayClock.vd(w.day()),
 		"me": {"lv": S.get("level", 1), "rep": int(round(num(S.get("rep", 0), 0))), "pow": w.player_power(),
 			"karma": int(round(num(W.get("karma", 0), 0))), "stone": int(round(num(S.get("res", {}).get("stone", 0), 0))),
 			"dis": S.get("disciples", []).size()},
@@ -669,7 +672,7 @@ func rule_annal(list: Array, d0: int, d1: int) -> Dictionary:
 	if not by["ev"].is_empty(): p.append("宗门大事：" + clip(str(by["ev"].back()), 34))
 	if not by["trade"].is_empty(): p.append("商事 %d 宗" % by["trade"].size())
 	if p.is_empty(): p.append("天下无事，诸派各自修养生息")
-	return {"t": "第%d至%d日纪" % [d0, d1], "x": "自第%d日至第%d日，%s。" % [d0, d1, "；".join(p)], "src": "rules"}
+	return {"t": "第%d至%d日纪" % [DayClock.vd(d0), DayClock.vd(d1)], "x": "自第%d日至第%d日，%s。" % [DayClock.vd(d0), DayClock.vd(d1), "；".join(p)], "src": "rules"}
 
 func run_shiguan(manual: bool) -> Dictionary:
 	if busy.has("sg"): return {"ok": true, "busy": true}
@@ -702,9 +705,9 @@ func run_shiguan(manual: bool) -> Dictionary:
 	if not annals.is_empty(): prev = annals.back()
 	var sys := "#task=shiguan\n你是《九州编年史》的史官，用《史记》式半文半白的笔法，把用户给出的流水记录写成一段连贯的史书篇章，可适度渲染，但不得编造记录里没有的胜负与人物生死。" + ("\n前一篇题为「" + str(prev.get("t", "")) + "」，请承接其文气。" if not prev.is_empty() else "") + "\n只输出 JSON：{\"title\":\"≤12字的篇名\",\"text\":\"≤220字的正文\"}"
 	var lines: Array = []
-	for c in list: lines.append("第%s日 %s" % [str(c.get("d", 0)), clip(str(c.get("t", "")), 50)])
+	for c in list: lines.append("第%s日 %s" % [str(DayClock.vd(c.get("d", 0))), clip(str(c.get("t", "")), 50)])
 	var r: Dictionary = await call_json(
-		[{"role": "system", "content": sys}, {"role": "user", "content": "第%d至%d日记录：\n%s" % [d0, d, "\n".join(lines)]}],
+		[{"role": "system", "content": sys}, {"role": "user", "content": "第%d至%d日记录：\n%s" % [DayClock.vd(d0), DayClock.vd(d), "\n".join(lines)]}],
 		{"maxTokens": 600, "temp": 0.9},
 		func(o: Variant) -> bool: return o is Dictionary and str(o.get("text", "")) != "")
 	busy.erase("sg"); busy_changed.emit("sg", "")
@@ -766,7 +769,7 @@ func mem(id: String) -> Dictionary:
 	if int(m.get("n", 0)) > 0 and m["mem"].size() > 0:
 		for t in m["mem"]: arc_add(m, classify(str(t)), str(t), -1)
 		m["mem"] = []
-	var d := w.day()
+	var d := DayClock.vday_f(float(w.W["d"]))
 	if int(m["day"].get("d", -1)) != d:
 		m["day"] = {"d": d, "t": 0, "rel": 0, "imp": 0, "deal": 0, "xp": 0}
 	var keys: Array = npc.keys()
@@ -834,7 +837,7 @@ func mem_block(m: Dictionary, q: String) -> String:
 	var parts: Array = []
 	for e in l:
 		parts.append("[%s]%s%s" % [{"ev": "事", "pr": "诺", "gr": "怨"}[str(e["k"])],
-			("第%s日" % str(e["d"])) if int(e["d"]) >= 0 else "", str(e["t"])])
+			("第%s日" % str(DayClock.vd(e["d"]))) if int(e["d"]) >= 0 else "", str(e["t"])])
 	return "与此事相关、你记得的旧事：" + "；".join(parts) + "。"
 
 func mem_select(m: Dictionary, q: String) -> Array:
@@ -870,7 +873,7 @@ func mem_select(m: Dictionary, q: String) -> Array:
 	var length := 0
 	for e in all:
 		if out.size() >= MEM_K: break
-		var line := "[%s]%s%s" % [{"ev": "事", "pr": "诺", "gr": "怨"}[str(e["k"])], ("第%d日" % int(e["d"])) if int(e["d"]) >= 0 else "", str(e["t"])]
+		var line := "[%s]%s%s" % [{"ev": "事", "pr": "诺", "gr": "怨"}[str(e["k"])], ("第%d日" % DayClock.vd(e["d"])) if int(e["d"]) >= 0 else "", str(e["t"])]
 		if length + line.length() > MEM_INJ_MAX: continue
 		out.append(e); length += line.length() + 1
 	return out
@@ -1047,8 +1050,8 @@ func npc_apply(n: Dictionary, m: Dictionary, t: String, x: Dictionary) -> Dictio
 		match t:
 			"relation":
 				var dl := int(round(clampf(num(x.get("delta", 0), 0), -10, 4)))
-				if dl > 0: dl = mini(dl, int(NPC_LIM["relUp"]) - int(m["day"].get("rel", 0)))
-				if dl < 0: dl = maxi(dl, int(NPC_LIM["relDown"]) - mini(0, int(m["day"].get("rel", 0))))
+				if dl > 0: dl = mini(dl, lim("relUp") - int(m["day"].get("rel", 0)))
+				if dl < 0: dl = maxi(dl, lim("relDown") - mini(0, int(m["day"].get("rel", 0))))
 				if dl == 0: return {"err": "今日好感变化已达上限"}
 				var r: Dictionary = w.act("faction.relation", {"a": i, "b": "P", "delta": dl}, "npc")
 				if not bool(r.get("ok", false)): return {"err": str(r.get("err", ""))}
@@ -1057,7 +1060,7 @@ func npc_apply(n: Dictionary, m: Dictionary, t: String, x: Dictionary) -> Dictio
 			"peace":
 				if w.war_of("P", i).is_empty(): return {"err": "双方并未交战"}
 				var r2: Dictionary = w.act("faction.make_peace", {"a": "P", "b": i, "days": 10}, "npc")
-				return {"txt": "🕊️ " + str(F["name"]) + "同意停战 10 日"} if bool(r2.get("ok", false)) else {"err": str(r2.get("err", ""))}
+				return {"txt": "🕊️ " + str(F["name"]) + "同意停战 " + DayClock.dur(10)} if bool(r2.get("ok", false)) else {"err": str(r2.get("err", ""))}
 			"ally":
 				if num(f.get("rel", {}).get("P", 0), 0) < 50: return {"err": "好感不足 50，不能结盟"}
 				if int(m.get("imp", 0)) < 20: return {"err": "首领对你印象不足"}
@@ -1070,12 +1073,12 @@ func npc_apply(n: Dictionary, m: Dictionary, t: String, x: Dictionary) -> Dictio
 				var r4: Dictionary = w.act("faction.tribute", {"from": i, "to": "P", "amt": amt, "days": 15}, "npc")
 				if not bool(r4.get("ok", false)): return {"err": str(r4.get("err", ""))}
 				w.act("faction.relation", {"a": i, "b": "P", "delta": -8}, "npc")
-				return {"txt": "📦 " + str(F["name"]) + "俯首称臣，朝贡 15 日"}
+				return {"txt": "📦 " + str(F["name"]) + "俯首称臣，朝贡 " + DayClock.dur(15)}
 			"contract":
 				if not w.war_of("P", i).is_empty(): return {"err": "交战中不能签约"}
 				var of: Dictionary = w.contract_offer(i)
 				return {"deal": {"k": "contract", "offer": of,
-					"label": "📑 签订契约：每 %d 日交 %s×%d → %d 灵石" % [int(of["every"]), str(w.defs["GOODS"][of["good"]]["n"]), int(of["qty"]), int(of["pay"])]}}
+					"label": "📑 签订契约：每 %s交 %s×%d → %d 灵石" % [DayClock.dur(float(of["every"])), str(w.defs["GOODS"][of["good"]]["n"]), int(of["qty"]), int(of["pay"])]}}
 			"war":
 				if num(f.get("rel", {}).get("P", 0), 0) > -40 or int(m.get("imp", 0)) > -20:
 					return {"err": "双方尚未交恶到兵戎相见"}
@@ -1111,30 +1114,30 @@ func npc_apply(n: Dictionary, m: Dictionary, t: String, x: Dictionary) -> Dictio
 		if t == "deal":
 			var g := str(x.get("get", ""))
 			if g not in ["peace", "ally", "relation"]: return {"err": "交易内容不合规"}
-			if int(m["day"].get("deal", 0)) >= 1: return {"err": "今日已与其做过交易"}
+			if int(m["day"].get("deal", 0)) >= DayClock.per_day(1): return {"err": "今日与其交易次数已满"}
 			var pay := int(round(clampf(num(x.get("pay", 0), 0), 50, 1500)))
 			if g == "peace" and w.war_of("P", i).is_empty(): return {"err": "双方并未交战"}
 			if g == "ally" and (num(f.get("rel", {}).get("P", 0), 0) < 35 or not w.war_of("P", i).is_empty()):
 				return {"err": "好感不足 35 或正在交战"}
-			var labels := {"peace": "停战 10 日", "ally": "结为同盟", "relation": "好感 +%d" % mini(8, int(round(pay / 60.0)) + 2)}
+			var labels := {"peace": "停战 " + DayClock.dur(10), "ally": "结为同盟", "relation": "好感 +%d" % mini(8, int(round(pay / 60.0)) + 2)}
 			return {"deal": {"k": "fac", "get": g, "pay": pay, "label": "付 %d 灵石 → %s" % [pay, str(labels[g])]}}
 		return {"err": "首领不能做这件事"}
 	if t == "teach" and n["kind"] == "elder":
-		if int(m["day"].get("xp", 0)) != 0: return {"err": "今日已指点过"}
-		m["day"]["xp"] = 1
+		if int(m["day"].get("xp", 0)) >= DayClock.per_day(1): return {"err": "今日已指点过"}
+		m["day"]["xp"] = int(m["day"].get("xp", 0)) + 1
 		var r6: Dictionary = w.act("disciple.xp", {"n": 2, "pct": 0.08}, "npc")
 		return {"txt": str(r6.get("txt", ""))} if bool(r6.get("ok", false)) else {"err": str(r6.get("err", ""))}
 	if t == "xp" and n["kind"] == "disciple":
-		if int(m["day"].get("xp", 0)) != 0: return {"err": "今日已点拨过"}
+		if int(m["day"].get("xp", 0)) >= DayClock.per_day(1): return {"err": "今日已点拨过"}
 		var d: Dictionary = n["d"]
 		var need: float = SectSim.XP_NEED[int(d.get("realm", 0))]
 		if need <= 0: return {"err": "已至巅峰"}
-		m["day"]["xp"] = 1
+		m["day"]["xp"] = int(m["day"].get("xp", 0)) + 1
 		d["xp"] = minf(need, num(d.get("xp", 0), 0) + need * 0.05)
 		return {"txt": "📖 %s修为 +5%%" % str(d.get("name", ""))}
 	if t == "deal" and n["kind"] in ["elder", "disciple"]:
 		if str(x.get("get", "")) != "recruit": return {"err": "交易内容不合规"}
-		if runtime.world.day() - int(m.get("rec", -99)) < 10: return {"err": "十日内只能引荐一次"}
+		if runtime.world.day() - int(m.get("rec", -99)) < 10: return {"err": DayClock.dur_cn(10, "十日") + "内只能引荐一次"}
 		if S.get("disciples", []).size() >= runtime.actions.capacity(): return {"err": "弟子已满，需先扩建弟子舍"}
 		var pay2 := int(round(clampf(num(x.get("pay", 200), 200), 100, 400)))
 		return {"deal": {"k": "recruit", "pay": pay2, "label": "付 %d 灵石 → 收一名炼气期弟子" % pay2}}
@@ -1143,7 +1146,7 @@ func npc_apply(n: Dictionary, m: Dictionary, t: String, x: Dictionary) -> Dictio
 	if n["kind"] == "merchant" and t in ["deal", "buy"]:
 		var gd := str(x.get("good", ""))
 		if not w.defs["GOODS"].has(gd): return {"err": "没有这种货"}
-		if int(m["day"].get("deal", 0)) >= 2: return {"err": "今日交易已够两笔"}
+		if int(m["day"].get("deal", 0)) >= DayClock.per_day(2): return {"err": "今日交易已够%d笔" % DayClock.per_day(2)}
 		var big2 := num(w.defs["GOODS"][gd].get("base", 0), 0) >= 30
 		var qty := int(round(clampf(num(x.get("qty", 4 if big2 else 20), 4 if big2 else 20), 1 if big2 else 5, 12 if big2 else 80)))
 		if t == "deal":
@@ -1168,7 +1171,7 @@ func trade_deal(m: Dictionary, x: Dictionary) -> Dictionary:
 	var w: WorldSystem = runtime.world
 	var gd := str(x.get("good", ""))
 	if not w.defs["GOODS"].has(gd): return {"err": "没有这种货"}
-	if int(m["day"].get("deal", 0)) >= 2: return {"err": "今日交易已够两笔"}
+	if int(m["day"].get("deal", 0)) >= DayClock.per_day(2): return {"err": "今日交易已够%d笔" % DayClock.per_day(2)}
 	var big := num(w.defs["GOODS"][gd].get("base", 0), 0) >= 30
 	var qty := int(round(clampf(num(x.get("qty", 4 if big else 20), 4 if big else 20), 1 if big else 5, 12 if big else 80)))
 	if w.have(gd) < qty: return {"err": "宗主手里的" + str(w.defs["GOODS"][gd]["n"]) + "不足 " + str(qty)}
@@ -1234,7 +1237,7 @@ func deal_exec(id: String, deal: Dictionary) -> Dictionary:
 			remember_in(m, "收到宗主资助的军资" if str(deal["k"]) == "vaid" else "宗主赔礼致歉", "")
 			return {"txt": "付 %d 灵石：%s" % [int(deal["pay"]), str(ra.get("txt", ""))]}
 		"fac":
-			if int(m["day"].get("deal", 0)) >= 1: return {"err": "今日已交易过"}
+			if int(m["day"].get("deal", 0)) >= DayClock.per_day(1): return {"err": "今日交易次数已满"}
 			var i2 := int(n["f"])
 			var F: Dictionary = w.defs["FAC"][i2]
 			var rr: Dictionary
@@ -1244,7 +1247,7 @@ func deal_exec(id: String, deal: Dictionary) -> Dictionary:
 			elif str(deal["get"]) == "ally":
 				rr = w.act("faction.ally", {"a": "P", "b": i2}, "npc")
 			else:
-				var dl: int = mini(mini(8, int(round(int(deal["pay"]) / 60.0)) + 2), maxi(0, int(NPC_LIM["relUp"]) - int(m["day"].get("rel", 0))))
+				var dl: int = mini(mini(8, int(round(int(deal["pay"]) / 60.0)) + 2), maxi(0, lim("relUp") - int(m["day"].get("rel", 0))))
 				if dl <= 0: return {"err": "今日好感变化已达上限"}
 				rr = w.act("faction.relation", {"a": i2, "b": "P", "delta": dl}, "npc")
 				if bool(rr.get("ok", false)): m["day"]["rel"] = int(m["day"].get("rel", 0)) + dl
@@ -1265,7 +1268,7 @@ func say(id: String, text: String) -> Dictionary:
 	text = clip(text, 120)
 	if text.is_empty(): return {"err": "说点什么吧"}
 	m["last"] = Time.get_ticks_msec()
-	if int(m["day"].get("t", 0)) >= int(NPC_LIM["turns"]):
+	if int(m["day"].get("t", 0)) >= lim("turns"):
 		return {"reply": str(n["short"]) + "摆了摆手：「今日已乏，改日再叙。」", "done": [], "deals": [], "rej": [], "limit": true}
 	m["day"]["t"] = int(m["day"].get("t", 0)) + 1
 	m["n"] = int(m.get("n", 0)) + 1
@@ -1276,8 +1279,8 @@ func say(id: String, text: String) -> Dictionary:
 		var di := int(round(clampf(num(o.get("impression", 0), 0), -5, 5)))
 		if inj and di > 0: di = 0
 		if inj: di = mini(di, -2)
-		if di > 0: di = mini(di, int(NPC_LIM["impDay"]) - int(m["day"].get("imp", 0)))
-		if di < 0: di = maxi(di, -int(NPC_LIM["impDay"]) - mini(0, int(m["day"].get("imp", 0))))
+		if di > 0: di = mini(di, lim("impDay") - int(m["day"].get("imp", 0)))
+		if di < 0: di = maxi(di, -lim("impDay") - mini(0, int(m["day"].get("imp", 0))))
 		m["imp"] = clampf(num(m.get("imp", 0), 0) + di, -100, 100)
 		m["day"]["imp"] = int(m["day"].get("imp", 0)) + di
 		var oc := npc_outcome(n, m, o, inj)
