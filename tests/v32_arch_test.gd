@@ -71,9 +71,12 @@ func run() -> void:
 			wrong.append("missing %s" % b["type"])
 			continue
 		if ArchGen.has(b["type"]):
-			if arch_b.is_empty():
+			# v77：部分建筑按编号换成实景模型（见 sect.gd variant_of）
+			var gk: String = sect.get_script().variant_of(str(b["type"]), int(b["lvl"]), int(b["id"]))
+			if arch_b.is_empty() and gk == "" and sect.get_script().variant_of(str(b["type"]), 5, int(b["id"])) == "":
 				arch_b = b
-			if node.mesh != ArchGen.mesh(b["type"], ArchGen.tier_of(int(b["lvl"]))):
+			var want: Mesh = GlbKit.mesh(gk) if gk != "" else ArchGen.mesh(b["type"], ArchGen.tier_of(int(b["lvl"])))
+			if node.mesh != want:
 				wrong.append(b["type"])
 			var p: Vector3 = node.position
 			if absf(p.y - sect.ground(p.x, p.z)) > 0.01:
