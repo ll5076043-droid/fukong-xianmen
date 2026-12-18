@@ -1,0 +1,79 @@
+extends SceneTree
+## v77：九州大地（烘焙地形、远景林、八座城池换旗）、实景建筑轮换
+var fails := 0
+func ok(n: String, c: bool, info := "") -> void:
+	print(("PASS " if c else "FAIL ") + n + ((" " + info) if info != "" else ""))
+	if not c: fails += 1
+
+func _init() -> void:
+	run.call_deferred()
+
+func run() -> void:
+	ok("baked_land", ResourceLoader.exists(Mainland.BAKED_LAND))
+	ok("baked_forest", ResourceLoader.exists(Mainland.BAKED_FOREST))
+	var rt := GameRuntime.new()
+	root.add_child(rt)
+	rt.start(2024)
+	rt.running = false
+	await process_frame
+	var t0 := Time.get_ticks_msec()
+	var ml := Mainland.new()
+	ml.runtime = rt
+	root.add_child(ml)
+	var ms := Time.get_ticks_msec() - t0
+	ok("fast_load", ms < 2500, str(ms) + " ms")
+	var land: ArrayMesh = ml.terrain.mesh
+	var tris := (land.surface_get_arrays(0)[Mesh.ARRAY_INDEX] as PackedInt32Array).size() / 3
+	ok("land_tris", tris == (Mainland.N - 1) * (Mainland.N - 1) * 2, str(tris))
+	var ab := land.get_aabb()
+	ok("land_below_clouds", ab.end.y < -40.0, str(ab.end.y))
+	ok("land_wide", ab.size.x > 2000.0)
+	# 烘焙与现算一致（抽查几处高度）
+	var vs: PackedVector3Array = land.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	var same := true
+	for i in [0, 777, 14000, vs.size() - 1]:
+		var v: Vector3 = vs[i]
+		if absf(ml.height(v.x, v.z) - v.y) > 0.05: same = false
+	ok("bake_matches", same)
+	ok("forest", ml.forest != null and ml.forest.multimesh.instance_count > 500, str(ml.forest.multimesh.instance_count if ml.forest else 0))
+	var tm := Mainland.far_tree_mesh()
+	var tt := (tm.surface_get_arrays(0)[Mesh.ARRAY_INDEX] as PackedInt32Array).size() / 3 if tm.surface_get_arrays(0)[Mesh.ARRAY_INDEX] != null else (tm.surface_get_arrays(0)[Mesh.ARRAY_VERTEX] as PackedVector3Array).size() / 3
+	ok("far_tree_cheap", tt < 400, str(tt))
+	ok("eight_cities", ml.cities.size() == 8)
+	var all_palace := true
+	for r in ml.cities:
+		var n: Node3D = ml.cities[r]["node"]
+		if n.get_node_or_null("g_palace") == null: all_palace = false
+		var d := Vector2(n.position.x, n.position.z).length()
+		if absf(d - Mainland.CITY_R) > 1.0: all_palace = false
+	ok("city_palace", all_palace)
+	rt.world.W["regions"][0]["own"] = "P"
+	ml.sync()
+	ok("city_reflag", (ml.cities[0]["flag_mat"] as StandardMaterial3D).albedo_color.is_equal_approx(WorldIsles.PLAYER_COL))
+	# 实景建筑
+	for k in ["g_palace", "g_tower", "g_paifang", "g_courtyard", "g_house", "g_estate", "g_painter", "g_store", "g_teahouse", "g_gatehouse"]:
+		var m := GlbKit.mesh(k)
+		ok("glb_" + k, m != null and absf(maxf(m.get_aabb().size.x, m.get_aabb().size.z) - 1.0) < 0.02 and absf(m.get_aabb().position.y) < 0.02)
+	# 弟子居舍三种轮换；主殿到第三档换楼阁
+	var SectView: GDScript = load("res://scenes/sect.gd")
+	var vs3 := {}
+	for id in 6:
+		vs3[SectView.variant_of("dorm", 1, id)] = true
+	ok("dorm_variety", vs3.size() == 3, str(vs3.keys()))
+	ok("hall_low", SectView.variant_of("hall", 1, 0) == "")
+	ok("hall_high", SectView.variant_of("hall", 6, 0) == "g_estate")
+	ok("other_proc", SectView.variant_of("library", 3, 1) == "")
+	# 八州大岛用实景模型
+	var wi := WorldIsles.new()
+	wi.runtime = rt
+	root.add_child(wi)
+	await process_frame
+	var glb_n := 0
+	for r in wi.isles:
+		for c in (wi.isles[r]["node"] as Node3D).get_node("Body").get_children():
+			if c.name.begins_with("B_g_"): glb_n += 1
+	ok("isle_glb", glb_n >= 8 * 4, str(glb_n))
+	rt.queue_free()
+	await process_frame
+	print("R20_LAND_ALL_PASS" if fails == 0 else "R20_LAND_FAIL %d" % fails)
+	quit(1 if fails else 0)

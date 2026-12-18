@@ -7,7 +7,27 @@ extends RefCounted
 const SPECS := {
 	"arena": {"path": "res://models/glb/arena_zhuoyi.glb", "w": 3.9, "yaw": 0.0},
 	"corridor": {"path": "res://models/glb/corridor_shinesuu.glb", "w": 2.1, "yaw": 90.0},
+	# v77：第二批 CC BY 4.0 中式建筑（署名见 models/CREDITS.txt）。g_ 开头的不自动顶替程序化建筑，由调用方按需取用。
+	# w 为占地宽（米，缩放到 1 米宽再由调用方放大时写 1.0）；flat 去掉模型自带的大片地面/水面
+	"g_palace": {"path": "res://models/glb2/palace.glb", "w": 1.0, "yaw": 0.0},
+	"g_tower": {"path": "res://models/glb2/tower.glb", "w": 1.0, "yaw": 0.0},
+	"g_city_gate": {"path": "res://models/glb2/city_gate.glb", "w": 1.0, "yaw": 90.0, "flat": true},
+	"g_paifang": {"path": "res://models/glb2/paifang.glb", "w": 1.0, "yaw": 0.0},
+	"g_courtyard": {"path": "res://models/glb2/courtyard_house.glb", "w": 1.0, "yaw": 0.0},
+	"g_house": {"path": "res://models/glb2/house.glb", "w": 1.0, "yaw": 0.0},
+	"g_estate": {"path": "res://models/glb2/estate.glb", "w": 1.0, "yaw": 0.0},
+	"g_painter": {"path": "res://models/glb2/painter_house.glb", "w": 1.0, "yaw": 0.0},
+	"g_store": {"path": "res://models/glb2/scroll_store.glb", "w": 1.0, "yaw": 0.0},
+	"g_teahouse": {"path": "res://models/glb2/tea_pavilion.glb", "w": 1.0, "yaw": 0.0, "flat": true},
+	"g_gatehouse": {"path": "res://models/glb2/bridge.glb", "w": 1.0, "yaw": 0.0, "flat": true},
 }
+
+
+## 去掉模型自带的大片薄地面（高度不到总尺寸 3%、占地超过一半）
+static func _is_ground(mi: MeshInstance3D, xf: Transform3D, total: AABB) -> bool:
+	var b: AABB = xf * mi.mesh.get_aabb()
+	var big := maxf(total.size.x, total.size.z)
+	return b.size.y < big * 0.03 and b.size.x * b.size.z > total.size.x * total.size.z * 0.5
 
 static var _cache: Dictionary = {}
 
@@ -41,6 +61,14 @@ static func mesh(kind: String) -> ArrayMesh:
 	var parts: Array = []
 	_collect(root, Transform3D.IDENTITY, parts)
 	var rot := Basis(Vector3.UP, deg_to_rad(float(spec["yaw"])))
+	if spec.get("flat", false):
+		var tb := AABB()
+		var f0 := true
+		for p in parts:
+			var b0: AABB = (p[1] as Transform3D) * (p[0] as MeshInstance3D).mesh.get_aabb()
+			tb = b0 if f0 else tb.merge(b0)
+			f0 = false
+		parts = parts.filter(func(p): return not _is_ground(p[0], p[1], tb))
 	# 先求合并后的包围盒
 	var box := AABB()
 	var first := true

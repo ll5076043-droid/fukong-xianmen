@@ -195,6 +195,7 @@ uniform int octaves = 3;
 uniform bool jade_sea = false;
 uniform float aur_k = 0.0;
 uniform float aur_t = 0.0;
+uniform float gaps = 0.0;   // v77：云海开出云隙，透出下面的九州大地（0 = 不透）
 varying vec3 wp;
 uniform sampler2D noise_tex : filter_linear_mipmap, repeat_enable;
 // v31：值噪声改为查一张可平铺的噪声贴图（原来每像素 2×octaves 次 sin 哈希，全屏云海是最大的像素开销）
@@ -230,6 +231,10 @@ void fragment() {
 		c += ac * m * aur_k * 3.0;
 	}
 	ALBEDO = c;
+	if (gaps > 0.001) {
+		float hole = 1.0 - smoothstep(0.30, 0.52, n);
+		ALPHA = 1.0 - gaps * hole * (1.0 - haze);
+	}
 }
 """
 
@@ -681,6 +686,12 @@ func show_toast(text: String) -> void:
 
 
 ## R5：灵潮极光强度（0 关）；t 为动画时间
+## v77：云海云隙（宗门下方有九州大地时打开）
+func set_gaps(k: float) -> void:
+	if _sea_mat != null:
+		_sea_mat.set_shader_parameter("gaps", k)
+
+
 func set_aurora(k: float, t: float) -> void:
 	if _sea_mat != null:
 		_sea_mat.set_shader_parameter("aur_k", k)

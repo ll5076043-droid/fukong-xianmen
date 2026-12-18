@@ -4,7 +4,6 @@ extends Node3D
 ## 岛上是该州原主势力风格的殿宇、树木，插着「现在占据者」的旗帜（被攻下就换旗），岛上方写着「州名 · 势力」。
 ## 只是画面：九州规则不变。人物往来见 IsleTraffic。
 
-const BLD_K := 1.7           # 岛上殿宇放大（远看是一州首府）
 const ISLE_K := 1.8          # 岛整体放大（地块 2 米一格 × 1.8）
 const R_K := 3.3             # 地图坐标 → 场景距离
 const R_MIN := 215.0
@@ -12,14 +11,14 @@ const R_MAX := 300.0
 const HOME := 4              # 豫州 = 本宗
 const PLAYER_COL := Color(0.36, 0.86, 0.72)
 const NONE_COL := Color(0.62, 0.62, 0.62)
-## 各阵营的殿宇（ArchGen 种类，按顺序摆：主殿居中，其余绕一圈）
+## 各阵营的殿宇（GlbKit 实景模型名, 宽度米）：主殿居中，其余绕一圈；同阵营也按州错开顺序
 const STYLE := {
-	"zheng": ["hall", "shanmen", "library", "bell", "lingguan"],
-	"mo": ["ancestor", "law", "gate", "forge", "dorm"],
-	"yao": ["mystic", "ancestor", "pond", "dorm"],
-	"fan": ["hall", "gate", "market", "corridor", "bell"],
-	"shang": ["market", "hall", "market", "corridor", "merit"],
-	"san": ["chuangong", "dorm", "market", "dorm"],
+	"zheng": [["g_estate", 11.0], ["g_paifang", 8.0], ["g_tower", 5.0], ["g_courtyard", 6.0], ["g_house", 5.5]],
+	"mo": [["g_tower", 7.0], ["g_estate", 9.0], ["g_house", 5.5], ["g_tower", 5.0], ["g_courtyard", 6.0]],
+	"yao": [["g_painter", 9.0], ["g_house", 6.0], ["g_teahouse", 8.0], ["g_painter", 6.0]],
+	"fan": [["g_palace", 16.0], ["g_paifang", 8.0], ["g_tower", 5.0], ["g_tower", 5.0], ["g_house", 5.5]],
+	"shang": [["g_store", 9.0], ["g_store", 7.0], ["g_estate", 8.0], ["g_gatehouse", 7.0], ["g_house", 5.5]],
+	"san": [["g_courtyard", 8.0], ["g_house", 6.0], ["g_teahouse", 8.0], ["g_painter", 6.5]],
 }
 
 var runtime: GameRuntime
@@ -92,28 +91,28 @@ func _make_isle(r: int, pos: Vector3, home_fac: int) -> Dictionary:
 	var kinds: Array = STYLE.get(camp, STYLE["san"])
 	var n := kinds.size()
 	for i in n:
-		var kind: String = kinds[i]
-		if not ArchGen.has(kind):
+		var kind: String = kinds[i][0]
+		if not GlbKit.has(kind):
 			continue
 		var b := MeshInstance3D.new()
 		b.name = "B_" + kind
-		b.mesh = ArchGen.mesh(kind, 2 if i == 0 else 1)
+		b.mesh = GlbKit.mesh(kind)
 		b.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		var p := Vector3(0, 0, -1.5) if i == 0 else Vector3(cos(float(i) / float(n - 1) * TAU) * 8.0, 0, sin(float(i) / float(n - 1) * TAU) * 8.0 + 1.0)
+		var a := (float(i) / float(maxi(1, n - 1)) + float(r) * 0.13) * TAU
+		var p := Vector3(0, 0, -1.5) if i == 0 else Vector3(cos(a) * 8.5, 0, sin(a) * 8.5 + 1.0)
 		b.position = p
-		b.scale = Vector3.ONE * BLD_K
 		b.rotation.y = 0.0 if i == 0 else atan2(-p.x, -p.z)
+		b.scale = Vector3.ONE * float(kinds[i][1])
 		body.add_child(b)
 	# 树
-	for i in 5:
-		var tm := Flora.real_tree(Flora.BLOSSOM if (camp == "yao" or i % 3 == 0) else Flora.GREEN, i, 1)
-		if tm == null:
-			continue
+	for i in 7:
+		# 远岛上的树用低面数松树（实景树一株两万面，八座岛撑不起）
 		var tr := MeshInstance3D.new()
-		tr.mesh = tm
+		tr.mesh = Mainland.far_tree_mesh()
+		tr.scale = Vector3.ONE * (0.55 + 0.1 * float(i % 3))
 		tr.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		var a := float(i) / 5.0 * TAU + 0.4
-		tr.position = Vector3(cos(a) * 11.0, 0, sin(a) * 11.0)
+		var a := float(i) / 7.0 * TAU + 0.4
+		tr.position = Vector3(cos(a) * 12.0, 0, sin(a) * 12.0)
 		tr.rotation.y = a
 		body.add_child(tr)
 	# 旗：四面占据者旗帜（颜色随占据者变）
