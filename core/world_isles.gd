@@ -13,12 +13,12 @@ const PLAYER_COL := Color(0.36, 0.86, 0.72)
 const NONE_COL := Color(0.62, 0.62, 0.62)
 ## 各阵营的殿宇（GlbKit 实景模型名, 宽度米）：主殿居中，其余绕一圈；同阵营也按州错开顺序
 const STYLE := {
-	"zheng": [["g_estate", 11.0], ["g_paifang", 8.0], ["g_tower", 5.0], ["g_courtyard", 6.0], ["g_house", 5.5]],
-	"mo": [["g_tower", 7.0], ["g_estate", 9.0], ["g_house", 5.5], ["g_tower", 5.0], ["g_courtyard", 6.0]],
-	"yao": [["g_painter", 9.0], ["g_house", 6.0], ["g_teahouse", 8.0], ["g_painter", 6.0]],
-	"fan": [["g_palace", 16.0], ["g_paifang", 8.0], ["g_tower", 5.0], ["g_tower", 5.0], ["g_house", 5.5]],
-	"shang": [["g_store", 9.0], ["g_store", 7.0], ["g_estate", 8.0], ["g_gatehouse", 7.0], ["g_house", 5.5]],
-	"san": [["g_courtyard", 8.0], ["g_house", 6.0], ["g_teahouse", 8.0], ["g_painter", 6.5]],
+	"zheng": [["g_estate", 11.0], ["vn_painted-memorial-archway", 6.0], ["g_tower", 5.0], ["sh_academy_age4", 5.0], ["g_courtyard", 6.0], ["vn_hexagonal-garden-pavilion", 4.0], ["sh_temple_age5", 5.0]],
+	"mo": [["g_tower", 7.0], ["vn_drum-tower", 8.0], ["sh_barracks_age3", 5.5], ["g_house", 5.5], ["sh_watch_tower_age2", 3.0], ["vn_city-gate-tower", 9.0]],
+	"yao": [["g_painter", 9.0], ["vn_stilt-house", 6.0], ["g_teahouse", 8.0], ["vn_round-earthen-ring-house", 7.0], ["g_painter", 6.0], ["vn_hexagonal-garden-pavilion", 4.0]],
+	"fan": [["vn_palace-hall", 14.0], ["g_paifang", 8.0], ["g_tower", 5.0], ["sh_temple_age5", 5.0], ["vn_drum-tower", 7.0], ["g_house", 5.5]],
+	"shang": [["g_store", 9.0], ["vn_chinese-teahouse", 8.0], ["g_estate", 8.0], ["sh_market_age4", 6.0], ["g_gatehouse", 7.0], ["vn_water-town-house", 7.0]],
+	"san": [["g_courtyard", 8.0], ["vn_stilt-house", 6.0], ["g_teahouse", 8.0], ["sh_house_age2", 5.0], ["vn_loess-cave-dwelling", 8.0], ["g_painter", 6.5]],
 }
 
 var runtime: GameRuntime

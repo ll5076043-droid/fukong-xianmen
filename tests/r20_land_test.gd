@@ -59,10 +59,22 @@ func run() -> void:
 	var vs3 := {}
 	for id in 6:
 		vs3[SectView.variant_of("dorm", 1, id)] = true
-	ok("dorm_variety", vs3.size() == 3, str(vs3.keys()))
+	ok("dorm_variety", vs3.size() == 6, str(vs3.keys()))
 	ok("hall_low", SectView.variant_of("hall", 1, 0) == "")
-	ok("hall_high", SectView.variant_of("hall", 6, 0) == "g_estate")
-	ok("other_proc", SectView.variant_of("library", 3, 1) == "")
+	ok("hall_mid", SectView.variant_of("hall", 3, 0) == "sh_town_center_age2")
+	ok("hall_high", SectView.variant_of("hall", 6, 0) == "vn_palace-hall")
+	ok("lib_proc", SectView.variant_of("library", 3, 0) == "")
+	ok("lib_age", SectView.variant_of("library", 3, 1) == "sh_academy_age2" and SectView.variant_of("library", 9, 1) == "sh_academy_age5")
+	ok("field_proc", SectView.variant_of("field", 5, 1) == "")
+	# 所有轮换用到的模型都在
+	var missing := []
+	for k in SectView.VARIANTS:
+		for lv in [1, 5, 9]:
+			for id in 6:
+				var g: String = SectView.variant_of(k, lv, id)
+				var raw: Array = SectView.VARIANTS[k]
+				if raw[id % raw.size()] != "" and g == "": missing.append("%s/%d/%d" % [k, lv, id])
+	ok("variants_exist", missing.is_empty(), str(missing))
 	# 八州大岛用实景模型
 	var wi := WorldIsles.new()
 	wi.runtime = rt
@@ -71,7 +83,7 @@ func run() -> void:
 	var glb_n := 0
 	for r in wi.isles:
 		for c in (wi.isles[r]["node"] as Node3D).get_node("Body").get_children():
-			if c.name.begins_with("B_g_"): glb_n += 1
+			if c.name.begins_with("B_"): glb_n += 1
 	ok("isle_glb", glb_n >= 8 * 4, str(glb_n))
 	rt.queue_free()
 	await process_frame

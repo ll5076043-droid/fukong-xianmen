@@ -325,6 +325,9 @@ func _build_cities() -> void:
 			if int(f["home"]) == r:
 				camp = str(f["camp"])
 		_city_walls(root)
+		for side in 4:
+			var a := float(side) * PI * 0.5
+			_glb(root, "vn_city-gate-tower", 15.0, Vector3(sin(a) * 44.0, 0, cos(a) * 44.0), a)
 		for cx in [-1, 1]:
 			for cz in [-1, 1]:
 				_glb(root, "g_tower", 8.0, Vector3(cx * 44.0, 10.0, cz * 44.0), 0.0)
@@ -363,9 +366,7 @@ func _city_walls(root: Node3D) -> void:
 				ArchGen.box(Vector3(seg * L * 0.55, 0, L), L * 0.9, 9.0, 3.2, WALL_C)
 				for m in 7:
 					ArchGen.box(Vector3(seg * (L * 0.12 + m * L * 0.12), 9.0, L + 1.3), 1.6, 1.4, 0.7, WALL_TOP)
-			# 城门楼
-			ArchGen.box(Vector3(0, 0, L), 12.0, 9.0, 4.4, WALL_C.darkened(0.08))
-			ArchGen.hall_unit(Vector3(0, 9.0, L), 11.0, 5.0, 3.2, ArchGen.C_TILE)
+			# 城门楼用实景模型（vn_city-gate-tower），见 _build_cities
 			# 角台（角楼用实景箭楼模型，见 _city_corners）
 			ArchGen.box(Vector3(L, 0, L), 7.0, 10.0, 7.0, WALL_C.darkened(0.05))
 		ArchGen.set_xf(Transform3D.IDENTITY)
@@ -393,27 +394,55 @@ func _glb(root: Node3D, kind: String, w: float, p: Vector3, yaw: float) -> MeshI
 	return mi
 
 
+## 城里第二圈、城外关厢用的平民屋舍（Seahill 低面数，几百面一座，可以多放）
+const SMALL_SET := ["sh_house_age1", "sh_house_age3", "sh_market_age2", "sh_house_age2", "sh_mill_age2", "sh_house_age4"]
+const OUTSKIRT_SET := ["sh_farm_age1", "sh_house_age1", "sh_mill_age1", "sh_farm_age2", "sh_lumber_camp_age1", "sh_house_age2"]
+const LANDMARK := ["vn_drum-tower", "vn_hexagonal-garden-pavilion", "vn_courtyard-house", "vn_water-town-house", "vn_chinese-teahouse", "vn_round-earthen-ring-house", "vn_stilt-house", "vn_moon-gate-garden-wall"]
+
+
 func _city_blocks(root: Node3D, r: int, camp: String) -> void:
-	_glb(root, "g_palace", 46.0, Vector3(0, 0, -4), 0.0)
+	_glb(root, "g_palace", 40.0, Vector3(0, 0, -6), 0.0)
 	# 前门（+z 朝宗门）两座箭楼 + 门前牌坊
-	_glb(root, "g_tower", 9.0, Vector3(-9.0, 0, 44.0), 0.0)
-	_glb(root, "g_tower", 9.0, Vector3(9.0, 0, 44.0), 0.0)
-	_glb(root, "g_paifang", 14.0, Vector3(0, 0, 60.0), 0.0)
-	# 街坊：宫城外一圈
-	var n := 0
+	_glb(root, "g_tower", 8.0, Vector3(-10.0, 0, 30.0), 0.0)
+	_glb(root, "g_tower", 8.0, Vector3(10.0, 0, 30.0), 0.0)
+	_glb(root, "vn_painted-memorial-archway", 11.0, Vector3(0, 0, 58.0), 0.0)
+	_glb(root, "g_paifang", 12.0, Vector3(0, 0, 24.0), 0.0)
+	# 大街坊：宫城外一圈，实景民居
 	for k in 10:
 		var a := float(k) / 10.0 * TAU + 0.3
-		var p := Vector3(cos(a) * 34.0, 0, sin(a) * 34.0)
-		if p.z > 26.0 and absf(p.x) < 16.0:
+		var p := Vector3(cos(a) * 33.0, 0, sin(a) * 33.0)
+		if p.z > 24.0 and absf(p.x) < 16.0:
 			continue    # 让出正门大街
 		var kind: String = HOUSE_SET[(k + r) % HOUSE_SET.size()]
-		var w := 9.0 + IslandGen.h2(k, r, 65.0) * 3.0
-		_glb(root, kind, w, p, atan2(-p.x, -p.z))
-		n += 1
-	# 兵营 / 商号按阵营点缀
+		_glb(root, kind, 8.5 + IslandGen.h2(k, r, 65.0) * 2.5, p, atan2(-p.x, -p.z))
+	# 小街坊：两圈之间插低面数屋舍
+	for k in 14:
+		var a := (float(k) + 0.5) / 14.0 * TAU + 0.3
+		var rr := 38.0 if k % 2 == 0 else 27.0
+		var p := Vector3(cos(a) * rr, 0, sin(a) * rr)
+		if p.z > 20.0 and absf(p.x) < 14.0:
+			continue
+		_glb(root, SMALL_SET[(k + r) % SMALL_SET.size()], 6.0, p, atan2(-p.x, -p.z))
+	# 每城一座地标（鼓楼、园亭、土楼……按州轮换）
+	_glb(root, LANDMARK[r % LANDMARK.size()], 14.0, Vector3(-24, 0, -30), 0.4)
+	_glb(root, LANDMARK[(r + 3) % LANDMARK.size()], 12.0, Vector3(24, 0, -30), -0.4)
 	if camp == "shang":
-		_glb(root, "g_store", 10.0, Vector3(-28, 0, 28), 0.6)
-		_glb(root, "g_store", 10.0, Vector3(28, 0, 28), -0.6)
+		_glb(root, "g_store", 10.0, Vector3(-28, 0, 20), 0.6)
+		_glb(root, "g_store", 10.0, Vector3(28, 0, 20), -0.6)
+	# 城外关厢：田舍、磨坊、伐木场散在城门外大道两旁
+	for k in 12:
+		var side := -1.0 if k % 2 == 0 else 1.0
+		var d := 58.0 + float(k / 2) * 11.0
+		var p := Vector3(side * (14.0 + IslandGen.h2(k, r, 71.0) * 10.0), 0, d)
+		var g := _glb(root, OUTSKIRT_SET[(k + r) % OUTSKIRT_SET.size()], 6.5, p, side * 1.3)
+		if g != null:
+			g.position.y = _local_ground(root, p)
+
+
+## 城外的地面高度（城内是平的）
+func _local_ground(root: Node3D, p: Vector3) -> float:
+	var w := root.transform * p
+	return height(w.x, w.z) - root.position.y
 
 
 func sync() -> void:

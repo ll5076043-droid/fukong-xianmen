@@ -30,10 +30,26 @@ static func _is_ground(mi: MeshInstance3D, xf: Transform3D, total: AABB) -> bool
 	return b.size.y < big * 0.03 and b.size.x * b.size.z > total.size.x * total.size.z * 0.5
 
 static var _cache: Dictionary = {}
+const BAKED_DIR := "res://models/glbkit/"
+static var _no_baked := false   # 烘焙工具用：强制从 GLB 现合并
+
+
+## v78：按前缀找的模型库（不用逐个写 SPECS）
+## sh_<种类>_age<N>  Seahill Buildings 中式建筑（CC0，五个时代 = 升级外观）
+## vn_<名字>         vinish.dev 中式建筑（CC BY 4.0）
+static func spec_of(kind: String) -> Dictionary:
+	if SPECS.has(kind):
+		return SPECS[kind]
+	if kind.begins_with("sh_"):
+		return {"path": "res://models/seahill/chinese_%s.glb" % kind.substr(3), "w": 1.0, "yaw": 0.0}
+	if kind.begins_with("vn_"):
+		return {"path": "res://models/vinish_cn/%s.glb" % kind.substr(3), "w": 1.0, "yaw": 0.0}
+	return {}
 
 
 static func has(kind: String) -> bool:
-	return SPECS.has(kind) and ResourceLoader.exists(String(SPECS[kind]["path"]))
+	var sp := spec_of(kind)
+	return not sp.is_empty() and ResourceLoader.exists(String(sp["path"]))
 
 
 static func _collect(n: Node, xf: Transform3D, out: Array) -> void:
@@ -53,7 +69,14 @@ static func mesh(kind: String) -> ArrayMesh:
 		return _cache[kind]
 	if not has(kind):
 		return null
-	var spec: Dictionary = SPECS[kind]
+	# v78：合并后的网格预先烘焙（tools/bake_glbkit.gd），省掉运行时实例化整棵模型场景再合并（城池一次要几十个）
+	var baked := BAKED_DIR + kind + ".res"
+	if not _no_baked and ResourceLoader.exists(baked):
+		var bm: ArrayMesh = load(baked)
+		if bm != null:
+			_cache[kind] = bm
+			return bm
+	var spec: Dictionary = spec_of(kind)
 	var ps: PackedScene = load(String(spec["path"]))
 	if ps == null:
 		return null

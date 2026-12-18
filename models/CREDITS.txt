@@ -17,10 +17,15 @@
   “DAE Villages 2022 | Chinese Scroll Store” 作者 NgKachung  https://sketchfab.com/3d-models/dae-villages-2022-chinese-scroll-store-5d6ca21b23e742e0bb7dfb969f3a0a5d
   “Chinese style tea pavilion” 作者 AlvinBi  https://sketchfab.com/3d-models/chinese-style-tea-pavilion-7625f6818cab4fe58a4e1a09f186d7b1
   “Chinese Detailed Bridge” 作者 Marousiya  https://sketchfab.com/3d-models/chinese-detailed-bridge-d7b336d1ab24418ea1a429dbe2c59bfe
+· 九州城池、八州大岛与宗门部分建筑（v78 起）：vinish.dev《Free Chinese Buildings》
+  “Palace Hall”“Hexagonal Garden Pavilion”“City Gate Tower”“Courtyard House”“Round Earthen Ring House”
+  “Painted Memorial Archway”“Drum Tower”“Water Town House”“Stilt House”“Chinese Teahouse”
+  “Moon Gate Garden Wall”“Loess Cave Dwelling” 作者 vinish.dev  https://vinish.dev/free-3d-models/chinese-buildings
   许可：Creative Commons Attribution 4.0（https://creativecommons.org/licenses/by/4.0/）
   游戏内已缩放、合并网格，未改动外观设计。
 
 【CC0 素材（公有领域，感谢作者分享）】
+· 宗门与城池的五时代中式建筑（居舍、书院、坊市、庙宇、箭楼、磨坊、田舍等）：Seahill Studio《Seahill Buildings》 https://seehiong.itch.io/seahill-buildings
 · 地形与筒瓦贴图：ambientCG（Grass004、Ground037、Rock051、PavingStones070、RoofingTiles006）
 · 木、石、粉墙、树皮贴图及草、羊齿、灌木、苔石扫描模型：Poly Haven
 · 弟子身体、发型：Quaternius《Universal Base Characters》

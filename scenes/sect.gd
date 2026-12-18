@@ -702,17 +702,37 @@ static func flora_kind(kind: String) -> int:
 	return -1
 
 
-## v77：建筑外观轮换。返回 GlbKit 的 g_ 模型名，空串则用程序化模型。
-## 弟子居舍三种（程序化 / 吊脚楼 / 合院）轮换；山门、牌坊门两种轮换；主殿到第三档换成重檐楼阁。
+## v77/v78：建筑外观轮换。返回 GlbKit 模型名，空串则用程序化模型。
+## 同类建筑按编号在几种样式间轮换；"sh:" 开头的是 Seahill 五时代模型，等级越高时代越新（木构灰瓦 → 琉璃金顶）。
 const VAR_W := 1.9
-const VARIANTS := {"dorm": ["", "g_house", "g_courtyard"], "gate": ["", "g_paifang"], "shanmen": ["", "g_paifang"]}
+const VARIANTS := {
+	"dorm": ["", "g_house", "sh:house", "g_courtyard", "vn_stilt-house", "vn_water-town-house"],
+	"shanmen": ["", "g_paifang", "vn_painted-memorial-archway"],
+	"library": ["", "sh:academy"],
+	"market": ["", "sh:market", "vn_chinese-teahouse"],
+	"bell": ["vn_drum-tower", ""],
+	"lingguan": ["", "sh:temple"],
+	"chuangong": ["sh:academy", ""],
+	"merit": ["", "sh:temple"],
+	"law": ["sh:barracks", ""],
+	"ancestor": ["sh:temple", ""],
+	"train": ["", "sh:archery_range"],
+	"beast": ["sh:stable", ""],
+	"cave": ["vn_loess-cave-dwelling", ""],
+}
+static func age_of(lvl: int) -> int:
+	return clampi((lvl + 1) / 2, 1, 5)
+
 static func variant_of(kind: String, lvl: int, id: int) -> String:
 	var g := ""
-	if kind == "hall" and ArchGen.tier_of(lvl) >= 2:
-		g = "g_estate"
+	if kind == "hall":
+		var t := ArchGen.tier_of(lvl)
+		g = "" if t == 0 else ("sh_town_center_age%d" % age_of(lvl) if t == 1 else "vn_palace-hall")
 	elif VARIANTS.has(kind):
 		var v: Array = VARIANTS[kind]
 		g = v[absi(id) % v.size()]
+		if g.begins_with("sh:"):
+			g = "sh_%s_age%d" % [g.substr(3), age_of(lvl)]
 	return g if g != "" and GlbKit.has(g) else ""
 
 
