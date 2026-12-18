@@ -120,3 +120,10 @@ Known open: robe self-shadow speckles, beast.gdshader untested on device, owner 
 - Owner approved option A (6-min day). core/day_clock.gd DayClock: sim still 90 s/sim-day (all rules, oracle parity); visible day = K=4 sim days (K=1 when JS_COMPAT). Sky day_frac, HUD clock, day stamps (vd), durations (dur / dur_cn / fix_text on world event body+options), NPC per-day caps ×K (AiController.lim, per_day), AI call stats keyed on visible day, Codex years by visible day, tourney/script "next" now shown as time left (_left).
 - Clear-day light: ambient −16% + sky-blue tint, sun cap +0.35, warmer sun colour, shadow_opacity 0.92 (0.65 storm), shadow_blur 1.4/2.0.
 - Tests: tests/r18_day_test.gd R18_DAY_ALL_PASS; codex/ai_controller/v27_hud updated; full suite pass (ui_render run alone GL pass).
+
+## v76 vc76 8.36.0 (2026-12-18, tag v76-8.36.0, apk-godot v76-8.36.0/)
+- Owner approved: factions on visible sky-islands, bigger/more islands, characters travel. core/world_isles.gd WorldIsles (8 region isles at 215–300 m by REG direction, home-faction camp style buildings, owner banners/labels re-sync each 1 s), core/isle_traffic.gd IsleTraffic (pool 10 sword flyers + trail; missions out/back, x_visit in/out, envoys by relation, war trios).
+- SectSim.load_data grows peaks (GROW_R main 3 / others 2, gap 6, trims spikes + off-ground corners via IslandGen.ground_at); JS_COMPAT keeps 516 tiles. 929 tiles.
+- SectScenery isles 10→22 (two rings). Orbit far 900.
+- Fix: SectElders/MapLeaders used raw scn instantiate → no skinning on 4.7 (bind pose); now DiscipleAnim.instantiate_character.
+- Tests: tests/r19_world_test.gd; fragile layout tests updated (r13 LOD refresh, mobile_lod ramp, v26 ISLE_N, v34 ratio, r15 reached). Shots tests/r19_shots.gd.
