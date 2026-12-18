@@ -127,3 +127,10 @@ Known open: robe self-shadow speckles, beast.gdshader untested on device, owner 
 - SectScenery isles 10→22 (two rings). Orbit far 900.
 - Fix: SectElders/MapLeaders used raw scn instantiate → no skinning on 4.7 (bind pose); now DiscipleAnim.instantiate_character.
 - Tests: tests/r19_world_test.gd; fragile layout tests updated (r13 LOD refresh, mobile_lod ramp, v26 ISLE_N, v34 ratio, r15 reached). Shots tests/r19_shots.gd.
+
+## v77 vc77 8.37.0 (2026-12-19, tag v77-8.37.0, apk-godot v77-8.37.0/)
+- Owner approved continent + said buildings/models crude and monotonous. core/mainland.gd Mainland: 2600 m baked terrain (tools/bake_mainland.gd → models/mainland/land.res + forest.res meta xf; rebake after changing height/_plan), rivers, water plane, 1400 far pines (ArchGen "mainland_tree", ~126 tris), 8 cities at CITY_R 300 (g_palace, g_tower corners/front, g_paifang, house ring, ArchGen walls), owner flags. SkyLook sea shader `gaps` (alpha holes), Mainland sets 0.9.
+- Sketchfab batch 2 (CC-BY, assets/sketchfab2, models/glb2, credits in models/CREDITS.txt): GlbKit g_ kinds (w=1 normalized, flat strips ground planes). Skipped: forbidden (white), courtyard_palace (blob), pagoda2, city_gate (white wall).
+- WorldIsles STYLE now GLB per camp; isle trees far pines. sect.gd variant_of: dorm 3-way, gate/shanmen paifang alt, hall tier2 g_estate.
+- APK 205 MB. tests/r20_land_test.gd; shots tests/r20_shots.gd. v32 test updated for variants.
+- Next: character variety (v78).
