@@ -194,15 +194,18 @@ func run() -> void:
 		if check(ok, "head-on walk set up"):
 			var min_d := 99.0
 			var lane_seen := 0.0
+			var reached := false
 			for i in 300:
 				anim.advance(DT)
+				if Vector2(a.pos.x - goal_a.x, a.pos.z - goal_a.z).length() < 0.05:
+					reached = true   # v76：到站后可能又去闲逛，只要途中到过就算
 				if str(a.mode) == "walk" and str(b.mode) == "walk":
 					var d2 := Vector2(a.pos.x - b.pos.x, a.pos.z - b.pos.z).length()
 					min_d = minf(min_d, d2)
 					lane_seen = maxf(lane_seen, absf(float(a.get("lane", 0.0))))
 			check(min_d > 0.45 and lane_seen > 0.15, "head-on walkers step aside", "min=%.2f lane=%.2f" % [min_d, lane_seen])
 			var pa2: Vector3 = a.pos
-			check(Vector2(pa2.x - goal_a.x, pa2.z - goal_a.z).length() < 0.05 or str(a.mode) != "walk", "a still reaches its spot", str(pa2))
+			check(reached or Vector2(pa2.x - goal_a.x, pa2.z - goal_a.z).length() < 0.05 or str(a.mode) != "walk", "a still reaches its spot", str(pa2))
 			var cleared := true
 			for w in [a, b]:
 				cleared = cleared and (str(w.mode) == "walk" or not w.has("lane"))
