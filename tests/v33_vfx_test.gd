@@ -48,7 +48,7 @@ func run() -> void:
 	ok("build_fx", vfx.fired.get("build", 0) == 1 and vfx.active > 0, str(vfx.fired))
 	await frames(2)
 	var node: Node3D = sect.get_node("LiveSect").get_node("BuildingMesh_99999")
-	ok("build_pop_scaling", node.scale.y < 1.2 and node.scale.y > 0.0)
+	ok("build_pop_scaling", node.scale.y < 1.2 * _full_k(sect, rt, nb) and node.scale.y > 0.0)
 	# 升级
 	nb["lvl"] = int(nb["lvl"]) + 1
 	sect.refresh_state()
@@ -102,7 +102,7 @@ func run() -> void:
 		if c != vfx.motes and c != vfx.mist and c != vfx.lanterns and c != vfx.fireflies:
 			left += 1
 	ok("no_leftover_nodes", left == 0, str(left))
-	ok("pop_restored", absf(sect.get_node("LiveSect").get_node("BuildingMesh_" + str(int(b0["id"]))).scale.y - (1.0 + 0.08 * (float(b0["lvl"]) - 1.0))) < 0.01)
+	ok("pop_restored", absf(sect.get_node("LiveSect").get_node("BuildingMesh_" + str(int(b0["id"]))).scale.y - _full_k(sect, rt, b0)) < 0.01)
 	ok("sim_untouched", rt.state["res"] == res_before)
 	# 天气：雷雨天关灵气微光、开低雾、远处落雷
 	rt.state["wx"] = "storm"
@@ -121,3 +121,11 @@ func run() -> void:
 	print("V33_VFX %d/%d" % [n - fails, n])
 	print("V33_VFX_ALL_PASS" if fails == 0 else "V33_VFX_FAIL")
 	AudioKit.quit_tree(self)
+
+
+## 建成后的目标缩放（v77 起部分建筑换成实景模型，按占地放大）
+func _full_k(sect: Node, rt: GameRuntime, b: Dictionary) -> float:
+	var lk := 1.0 + 0.08 * (float(b["lvl"]) - 1.0)
+	if sect.get_script().variant_of(str(b["type"]), int(b["lvl"]), int(b["id"])) != "":
+		return float(rt.sim.B[b["type"]]["s"]) * sect.get_script().VAR_W * lk
+	return lk
