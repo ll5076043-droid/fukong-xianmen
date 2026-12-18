@@ -96,8 +96,7 @@ func _head_bone(sk: Skeleton3D) -> int:
 func make_elder(idx: int) -> Node3D:
 	if not DiscipleAnim.char_assets():
 		return null
-	var ps: PackedScene = load("res://models/chars/disciple_m.scn")
-	var ch: Node3D = ps.instantiate()
+	var ch: Node3D = DiscipleAnim.instantiate_character(0)   # v76：4.7 蒙皮路径修正（原来直接实例化会不蒙皮）
 	ch.name = "Elder_%d" % idx
 	var ap := AnimationPlayer.new()
 	ap.name = "AP"

@@ -244,6 +244,26 @@ static func build_into(st: SurfaceTool, tiles: Array, seed: float, depth_scale :
 	return {"top_tris": top_tris, "rim": rim, "centroid": Vector3(cen.x, 0, cen.y)}
 
 
+## 岛面三角形里 (x, z) 处的高度；不在岛面上返回 -INF
+static func ground_at(tris: PackedVector3Array, x: float, z: float) -> float:
+	var best := -INF
+	for t in range(0, tris.size(), 3):
+		var a := tris[t]
+		var b := tris[t + 1]
+		var c := tris[t + 2]
+		if minf(a.x, minf(b.x, c.x)) > x or maxf(a.x, maxf(b.x, c.x)) < x or minf(a.z, minf(b.z, c.z)) > z or maxf(a.z, maxf(b.z, c.z)) < z:
+			continue
+		var d := (b.z - c.z) * (a.x - c.x) + (c.x - b.x) * (a.z - c.z)
+		if absf(d) < 1e-6:
+			continue
+		var w1 := ((b.z - c.z) * (x - c.x) + (c.x - b.x) * (z - c.z)) / d
+		var w2 := ((c.z - a.z) * (x - c.x) + (a.x - c.x) * (z - c.z)) / d
+		var w3 := 1.0 - w1 - w2
+		if w1 >= 0.0 and w2 >= 0.0 and w3 >= 0.0:
+			best = maxf(best, w1 * a.y + w2 * b.y + w3 * c.y)
+	return best
+
+
 static func blob(r: int) -> Array:
 	var out: Array = []
 	for x in range(-r, r + 1):

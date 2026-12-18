@@ -15,6 +15,8 @@ var _press := Vector2.ZERO
 var _points: Dictionary = {}
 var sky_look: SkyLook
 var scenery: SectScenery
+var world_isles: WorldIsles
+var traffic: IsleTraffic
 var _isl_tiles: Dictionary = {}
 const SEA_Y := -42.0
 const RISE_TIME := 2.6
@@ -40,6 +42,17 @@ func _ready() -> void:
 	scenery=SectScenery.new()
 	scenery.name="Scenery"
 	add_child(scenery)
+	# v76：八州浮空大岛与岛间往来
+	world_isles=WorldIsles.new()
+	world_isles.name="WorldIsles"
+	world_isles.runtime=runtime
+	add_child(world_isles)
+	traffic=IsleTraffic.new()
+	traffic.name="IsleTraffic"
+	traffic.runtime=runtime
+	traffic.isles=world_isles
+	traffic.sect=self
+	add_child(traffic)
 	fx=SectFx.new()
 	fx.name="Fx"
 	fx.runtime=runtime

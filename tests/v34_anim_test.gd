@@ -191,7 +191,8 @@ func run() -> void:
 			elif md == "walk": walks += 1
 	print("mode_frames walk ", walks, " fly ", flies)
 	ok("idle_wanders", walks > 0)
-	ok("mostly_walks", walks >= flies, "%d/%d" % [walks, flies])
+	# v76：五峰外扩后跨峰上工的路更长（超过 FAR 本来就御剑），只要求走路仍占相当比例
+	ok("mostly_walks", walks * 3 >= flies, "%d/%d" % [walks, flies])
 	for k in saved:
 		anim.brains[k]["act"] = saved[k]
 	# 性能：40 个弟子推进一帧的耗时

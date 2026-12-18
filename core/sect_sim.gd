@@ -45,9 +45,134 @@ static var _data_cache: Dictionary = {}
 
 ## v31：静态数据只解析一次（原来每次调用都从磁盘读 + 解析 JSON，HUD 每 0.5 秒调好几次）。数据只读，调用方不得修改。
 static func load_data(path := "res://data/sect_data.json") -> Dictionary:
-	if not _data_cache.has(path):
-		_data_cache[path] = JSON.parse_string(FileAccess.get_file_as_string(path))
-	return _data_cache[path]
+	# v76：五座峰外扩一圈地块（主峰 3 格、其余 2 格），岛更大；三.js 对照测试（JS_COMPAT）仍用原始地块
+	var key := path + ("|js" if WorldExtended.JS_COMPAT else "|v76")
+	if not _data_cache.has(key):
+		var d: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(path))
+		if not WorldExtended.JS_COMPAT and d.has("tiles"):
+			d["tiles"] = grow_tiles(d["tiles"])
+		_data_cache[key] = d
+	return _data_cache[key]
+
+
+const GROW_R := [3, 2, 2, 2, 2]
+const GROW_GAP := 6.0
+
+
+## 每座峰向外长 GROW_R 格；新格归最近的峰，离别的峰原始地块不足 GROW_GAP 格的不要（留出桥的空当）；外圈按噪声参差。
+static func grow_tiles(tiles: Array) -> Array:
+	var by: Dictionary = {}
+	var taken: Dictionary = {}
+	for t in tiles:
+		var i := int(t[2])
+		if not by.has(i):
+			by[i] = []
+		by[i].append(Vector2i(int(t[0]), int(t[1])))
+		taken[Vector2i(int(t[0]), int(t[1]))] = i
+	var out: Array = tiles.duplicate(true)
+	var cand: Dictionary = {}   # Vector2i -> [island, dist]
+	for i in by:
+		var R: int = GROW_R[mini(int(i), GROW_R.size() - 1)]
+		for k in by[i]:
+			for dx in range(-R, R + 1):
+				for dz in range(-R, R + 1):
+					var m := Vector2i(k.x + dx, k.y + dz)
+					if taken.has(m):
+						continue
+					var dd := sqrt(float(dx * dx + dz * dz))
+					if dd > float(R) + 0.3:
+						continue
+					if not cand.has(m) or float(cand[m][1]) > dd:
+						cand[m] = [int(i), dd]
+	var valid: Dictionary = {}
+	var keys := cand.keys()
+	keys.sort_custom(func(a, b): return a.x < b.x or (a.x == b.x and a.y < b.y))
+	for m in keys:
+		var i: int = cand[m][0]
+		var dd: float = cand[m][1]
+		var ok := true
+		for j in by:
+			if int(j) == i:
+				continue
+			for k in by[j]:
+				if absf(k.x - m.x) < GROW_GAP and absf(k.y - m.y) < GROW_GAP and Vector2(k - m).length() < GROW_GAP:
+					ok = false
+					break
+			if not ok:
+				break
+		if not ok:
+			continue
+		valid[m] = i
+		if dd > 1.5 and IslandGen.h2(m.x, m.y, 7.0) > 0.72:
+			continue
+		taken[m] = i
+	# 修边：去掉孤尖和一格宽的细条（崖边抹圆后格心会落在岛外）；三面被围的凹口补齐
+	var orth := [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]
+	var orig := {}
+	for t in tiles:
+		orig[Vector2i(int(t[0]), int(t[1]))] = true
+	for it in 4:
+		var drop: Array = []
+		var add: Array = []
+		for m in taken:
+			if orig.has(m):
+				continue
+			var hit: Array = []
+			for o in orth:
+				hit.append(taken.get(m + o, -1) == taken[m])
+			var nb := hit.count(true)
+			# 孤尖（≤1 面）或一格宽的细条（只有相对两面）去掉；拐角（相邻两面）保留
+			if nb <= 1 or (nb == 2 and ((hit[0] and hit[1]) or (hit[2] and hit[3]))):
+				drop.append(m)
+		for m in drop:
+			taken.erase(m)
+		for m in valid:
+			if taken.has(m):
+				continue
+			var i2: int = valid[m]
+			var nb2 := 0
+			for o in orth:
+				if taken.get(m + o, -1) == i2:
+					nb2 += 1
+			if nb2 >= 3 and not drop.has(m):
+				add.append([m, i2])
+		for e in add:
+			taken[e[0]] = e[1]
+		if drop.is_empty() and add.is_empty():
+			break
+	# 崖边抹圆 + 抖动后，个别外凸拐角格的格心会落到岛面外：按实际岛面三角形再筛一遍（只查新长出的拐角格）
+	for it in 2:
+		var isl: Dictionary = {}
+		for m in taken:
+			var ii: int = taken[m]
+			if not isl.has(ii):
+				isl[ii] = []
+			isl[ii].append(m)
+		var gone := 0
+		for ii in isl:
+			var st := SurfaceTool.new()
+			st.begin(Mesh.PRIMITIVE_TRIANGLES)
+			var tris: PackedVector3Array = IslandGen.build_into(st, isl[ii], 11.0 + ii * 5.0)["top_tris"]
+			for m in isl[ii]:
+				if orig.has(m):
+					continue
+				var nb := 0
+				for o in orth:
+					if taken.get(m + o, -1) == ii:
+						nb += 1
+				if nb >= 4:
+					continue
+				if IslandGen.ground_at(tris, m.x * 2.0, m.y * 2.0) == -INF:
+					taken.erase(m)
+					gone += 1
+		if gone == 0:
+			break
+	var keys2 := taken.keys()
+	keys2.sort_custom(func(a, b): return a.x < b.x or (a.x == b.x and a.y < b.y))
+	for m in keys2:
+		if not orig.has(m):
+			out.append([m.x, m.y, int(taken[m])])
+	return out
 
 
 func _init(state: Dictionary, seed: int, data: Dictionary) -> void:

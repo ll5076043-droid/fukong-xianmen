@@ -100,7 +100,7 @@ func run() -> void:
 	var flora: MultiMeshInstance3D = live.get_node_or_null("RimFlora")
 	ok("rim_flora", flora != null and flora.multimesh.instance_count > 40)
 	var sc: SectScenery = sect.scenery
-	ok("scenery_counts", sc.isles.multimesh.instance_count == 10 and sc.cranes.multimesh.instance_count == 5 and sc.clouds.multimesh.instance_count == 14)
+	ok("scenery_counts", sc.isles.multimesh.instance_count == SectScenery.ISLE_N and sc.cranes.multimesh.instance_count == 5 and sc.clouds.multimesh.instance_count == 14)
 	sc.apply_quality("low")
 	ok("scenery_low_halves", sc.isles.multimesh.visible_instance_count == 5 and sc.clouds.multimesh.visible_instance_count == 7)
 	sc.apply_quality("medium")

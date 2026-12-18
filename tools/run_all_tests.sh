@@ -75,6 +75,7 @@ gtest r14_cloth       tests/r14_cloth_test.gd       R14_CLOTH_ALL_PASS
 gtest r15_crowd       tests/r15_crowd_test.gd       R15_CROWD_ALL_PASS
 gtest r16_sky_ui      tests/r16_sky_ui_test.gd      R16_SKY_UI_ALL_PASS
 gtest r18_day         tests/r18_day_test.gd         R18_DAY_ALL_PASS
+gtest r19_world       tests/r19_world_test.gd       R19_WORLD_ALL_PASS
 gtest r17_scene       tests/r17_scene_test.gd       R17_SCENE_ALL_PASS
 gtest r5b_fx         tests/r5b_fx_test.gd         R5B_FX_ALL_PASS
 gtest v56_perf       tests/v56_perf_test.gd       V56_PERF_ALL_PASS

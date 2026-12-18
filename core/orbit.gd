@@ -37,7 +37,7 @@ var shakes := 0                    # 测试用：震屏次数
 
 func _ready() -> void:
 	current = true
-	far = 600.0
+	far = 900.0   # v76：八州大岛在 215–300 米外，远圈小岛到 380 米
 	fov = 50.0
 	var vr := get_viewport().get_visible_rect().size
 	if vr.x > vr.y:

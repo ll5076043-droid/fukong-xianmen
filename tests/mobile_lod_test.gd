@@ -149,7 +149,7 @@ func run() -> void:
 	check(not ch.visible and ap.current_animation.begins_with("Walk_"), "new clip selected while distant")
 	cam.global_position = p + Vector3.UP * 7.0
 	anim._write(1.0 / 60.0)
-	check(ch.visible and ap.current_animation.begins_with("Walk_") and is_equal_approx(ap.speed_scale, DiscipleAnim.WALK_SPEED / DiscipleAnim.WALK_NATIVE), "resume correct clip")
+	check(ch.visible and ap.current_animation.begins_with("Walk_") and is_equal_approx(ap.speed_scale, maxf(0.25, float(br.get("walk_speed", DiscipleAnim.WALK_SPEED)) / DiscipleAnim.WALK_NATIVE)), "resume correct clip")   # v76：起步加速中的速度也算对
 	var saved := JSON.stringify(rt.state)
 	br["mode"] = real_mode
 	br["act"] = real_act

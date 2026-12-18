@@ -118,11 +118,13 @@ func run() -> void:
 	check(sparks_fire > 20, "fire sparks at the furnace mouth while stoking", str(sparks_fire))
 	# 远景：火星停、工序时钟照走，拉回后接着当前工序
 	cam.global_position = furnace + Vector3.UP * 200.0
+	anim._write()   # v76：先按新机位刷新 LOD，再开始计数（否则第一帧还是近景 LOD，随机数排到就会冒火星）
 	var far_new := 0
 	for i in 150:
 		anim.advance(DT)
 		for sp in anim._sparks:
-			if (sp[0] as Vector3).distance_to(furnace) < 0.5 and float(sp[2]) > float(sp[3]) - DT * 1.5:
+			# v76：只认炉火色的火星（地块外扩后，别的弟子御剑的剑光可能恰好掠过炉口）
+			if (sp[0] as Vector3).distance_to(furnace) < 0.5 and float(sp[2]) > float(sp[3]) - DT * 1.5 and (sp[4] as Color).b < 0.5:
 				far_new += 1   # 刚生成于炉口的火星
 	check(far_new == 0, "no furnace sparks while far away")
 	var step_far := int(b0.alch_step)

@@ -4,6 +4,7 @@ extends Node3D
 ## 位置用坐标哈希生成，不消耗随机数；画质「流畅」时数量减半。
 
 var isles: MultiMeshInstance3D
+const ISLE_N := 22
 var cranes: MultiMeshInstance3D
 var clouds: MultiMeshInstance3D
 var _isle_data: Array = []
@@ -28,11 +29,13 @@ func _ready() -> void:
 	IslandGen.build_into(st, IslandGen.blob(2), 7.0, 1.4)
 	var im := st.commit()
 	im.surface_set_material(0, IslandGen.material())
-	isles = _mm(im, 10)
-	for i in 10:
-		var a := float(i) / 10.0 * TAU + IslandGen.h2(i, 1, 3) * 0.5
-		var r := 95.0 + IslandGen.h2(i, 2, 3) * 70.0
-		_isle_data.append({"p": Vector3(cos(a) * r, -16.0 + IslandGen.h2(i, 3, 3) * 30.0, sin(a) * r), "s": 0.7 + IslandGen.h2(i, 4, 3) * 0.9,
+	# v76：小岛 10 → 22 座、更大，分两圈（近圈 95–170 米，远圈 300–380 米，八州大岛之外）
+	isles = _mm(im, ISLE_N)
+	for i in ISLE_N:
+		var a := float(i) / float(ISLE_N) * TAU + IslandGen.h2(i, 1, 3) * 0.5
+		var far := i % 3 == 2
+		var r := (300.0 + IslandGen.h2(i, 2, 3) * 80.0) if far else (95.0 + IslandGen.h2(i, 2, 3) * 75.0)
+		_isle_data.append({"p": Vector3(cos(a) * r, -16.0 + IslandGen.h2(i, 3, 3) * 34.0, sin(a) * r), "s": (1.4 + IslandGen.h2(i, 4, 3) * 1.6) if far else (0.9 + IslandGen.h2(i, 4, 3) * 1.3),
 			"rot": IslandGen.h2(i, 5, 3) * TAU, "ph": IslandGen.h2(i, 6, 3) * TAU})
 	_crane_fit = Prefab.fit("crane", 2.4)
 	cranes = _mm(Prefab.get_mesh("crane"), 5)
