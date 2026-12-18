@@ -134,3 +134,8 @@ Known open: robe self-shadow speckles, beast.gdshader untested on device, owner 
 - WorldIsles STYLE now GLB per camp; isle trees far pines. sect.gd variant_of: dorm 3-way, gate/shanmen paifang alt, hall tier2 g_estate.
 - APK 205 MB. tests/r20_land_test.gd; shots tests/r20_shots.gd. v32 test updated for variants.
 - Next: character variety (v78).
+
+## v78 vc78 8.38.0 (2026-12-19, tag v78-8.38.0, apk-godot v78-8.38.0/)
+- Owner: "多一些建筑，看看有没有开源的类似游戏和素材". Found: Seahill Buildings (itch, CC0, 90 Chinese GLB in 5 ages), vinish.dev Chinese Buildings (12, CC BY), 3dassets.dev Imperial China pack (63, CC0, KHR_mesh_quantization → dequantized copy in assets/cn3d_dq via local gltf-transform at /workspace/work/gtx; flat colours, not used yet), MistyLake Wuxia Inn / Teahouse (free, no redistribution, 170k–240k tris, not used), EH98 sample. Open-source xianxia games: none with reusable 3D assets.
+- GlbKit: sh_<kind>_age<N> → models/seahill, vn_<name> → models/vinish_cn; merged meshes baked to models/glbkit/*.res (tools/bake_glbkit.gd; rerun after changing variants/sets); Seahill textures deduped to models/seahill_tex (md5) and remapped in bake; export excludes models/seahill/*, glb2/*.glb, vinish_cn/*.glb; new textures VRAM compressed. APK 185 MB.
+- sect.gd VARIANTS for 13 kinds (age by level), hall: proc / sh_town_center / vn_palace-hall. Mainland cities: 4 vn gate towers, 2 house rings, landmarks, outskirts. Isle STYLE 6–7 each.
