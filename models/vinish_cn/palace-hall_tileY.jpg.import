@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://di11bmpetc6vi"
-path="res://.godot/imported/palace-hall_tileY.jpg-e26568b9685e053d4311fc9e9d9d51e2.ctex"
+path.etc2="res://.godot/imported/palace-hall_tileY.jpg-e26568b9685e053d4311fc9e9d9d51e2.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "2471bb74c1546860a540469d1b357e06"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://models/vinish_cn/palace-hall_tileY.jpg"
-dest_files=["res://.godot/imported/palace-hall_tileY.jpg-e26568b9685e053d4311fc9e9d9d51e2.ctex"]
+dest_files=["res://.godot/imported/palace-hall_tileY.jpg-e26568b9685e053d4311fc9e9d9d51e2.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

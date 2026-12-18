@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bdhleuprpe8ja"
-path="res://.godot/imported/city-gate-tower_wood2_normal.jpg-099abfa00a0d75e4795955a1ecb07808.ctex"
+path.etc2="res://.godot/imported/city-gate-tower_wood2_normal.jpg-099abfa00a0d75e4795955a1ecb07808.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "c0cf6185d627e8fba5ee59316647f76e"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://models/vinish_cn/city-gate-tower_wood2_normal.jpg"
-dest_files=["res://.godot/imported/city-gate-tower_wood2_normal.jpg-099abfa00a0d75e4795955a1ecb07808.ctex"]
+dest_files=["res://.godot/imported/city-gate-tower_wood2_normal.jpg-099abfa00a0d75e4795955a1ecb07808.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

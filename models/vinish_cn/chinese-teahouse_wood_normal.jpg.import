@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bg4urxjuc1uok"
-path="res://.godot/imported/chinese-teahouse_wood_normal.jpg-37d1dd0b01c566c3c46f8cfb4b94f524.ctex"
+path.etc2="res://.godot/imported/chinese-teahouse_wood_normal.jpg-37d1dd0b01c566c3c46f8cfb4b94f524.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "f428f0b5e33fb90244e017d82921877d"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://models/vinish_cn/chinese-teahouse_wood_normal.jpg"
-dest_files=["res://.godot/imported/chinese-teahouse_wood_normal.jpg-37d1dd0b01c566c3c46f8cfb4b94f524.ctex"]
+dest_files=["res://.godot/imported/chinese-teahouse_wood_normal.jpg-37d1dd0b01c566c3c46f8cfb4b94f524.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

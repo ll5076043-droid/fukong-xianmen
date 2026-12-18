@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://86q74rm6ghh4"
-path="res://.godot/imported/stilt-house_wood_normal.jpg-8eb608e091f64ba82f6bd49f556785a6.ctex"
+path.etc2="res://.godot/imported/stilt-house_wood_normal.jpg-8eb608e091f64ba82f6bd49f556785a6.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "f428f0b5e33fb90244e017d82921877d"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://models/vinish_cn/stilt-house_wood_normal.jpg"
-dest_files=["res://.godot/imported/stilt-house_wood_normal.jpg-8eb608e091f64ba82f6bd49f556785a6.ctex"]
+dest_files=["res://.godot/imported/stilt-house_wood_normal.jpg-8eb608e091f64ba82f6bd49f556785a6.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

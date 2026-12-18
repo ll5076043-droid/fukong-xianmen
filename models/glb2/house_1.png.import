@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://1q6e0snrv5p"
-path="res://.godot/imported/house_1.png-b23fee35acb49da1a2b2858b395b1f6d.ctex"
+path.etc2="res://.godot/imported/house_1.png-b23fee35acb49da1a2b2858b395b1f6d.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "35c79ae6a7d593663a3c175982545b06"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://models/glb2/house_1.png"
-dest_files=["res://.godot/imported/house_1.png-b23fee35acb49da1a2b2858b395b1f6d.ctex"]
+dest_files=["res://.godot/imported/house_1.png-b23fee35acb49da1a2b2858b395b1f6d.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

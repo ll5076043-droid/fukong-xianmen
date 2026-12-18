@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dmgdl233nrl3a"
-path="res://.godot/imported/round-earthen-ring-house_earth_normal.jpg-9beb2a11433f4f5d2bbf88e0388542e8.ctex"
+path.etc2="res://.godot/imported/round-earthen-ring-house_earth_normal.jpg-9beb2a11433f4f5d2bbf88e0388542e8.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "6e0974b187c738e33fb4536baa6aa646"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://models/vinish_cn/round-earthen-ring-house_earth_normal.jpg"
-dest_files=["res://.godot/imported/round-earthen-ring-house_earth_normal.jpg-9beb2a11433f4f5d2bbf88e0388542e8.ctex"]
+dest_files=["res://.godot/imported/round-earthen-ring-house_earth_normal.jpg-9beb2a11433f4f5d2bbf88e0388542e8.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

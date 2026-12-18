@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://c7kmm2yuvqchx"
-path="res://.godot/imported/loess-cave-dwelling_loess_normal.jpg-85d07f6afcbfc248fbf9ca0d6b069023.ctex"
+path.etc2="res://.godot/imported/loess-cave-dwelling_loess_normal.jpg-85d07f6afcbfc248fbf9ca0d6b069023.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "4b27fa0f84b24caca4c874c63ac02c4e"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://models/vinish_cn/loess-cave-dwelling_loess_normal.jpg"
-dest_files=["res://.godot/imported/loess-cave-dwelling_loess_normal.jpg-85d07f6afcbfc248fbf9ca0d6b069023.ctex"]
+dest_files=["res://.godot/imported/loess-cave-dwelling_loess_normal.jpg-85d07f6afcbfc248fbf9ca0d6b069023.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

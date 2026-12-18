@@ -26,8 +26,31 @@ func _init() -> void:
 			print("MISSING ", k)
 			continue
 		var m := GlbKit.mesh(k)
+		if str(k).begins_with("sh_"):
+			_remap(m)
 		var err := ResourceSaver.save(m, GlbKit.BAKED_DIR + k + ".res", ResourceSaver.FLAG_COMPRESS)
 		if err != OK: print("SAVEFAIL ", k, " ", err)
 		n += 1
 	print("BAKE_GLBKIT_DONE ", n)
 	quit()
+
+
+## Seahill 每个模型都自带一份同样的贴图（1100 张里只有 97 种），改指向 models/seahill_tex 里去重后的那张（按内容 md5）
+const TEX_PARAMS := ["albedo_texture", "normal_texture", "roughness_texture", "metallic_texture", "emission_texture", "ao_texture"]
+func _remap(m: ArrayMesh) -> void:
+	for si in m.get_surface_count():
+		var mat := m.surface_get_material(si) as BaseMaterial3D
+		if mat == null:
+			continue
+		mat = mat.duplicate() as BaseMaterial3D
+		for prm in TEX_PARAMS:
+			var t: Texture2D = mat.get(prm)
+			if t == null or not t.resource_path.begins_with("res://models/seahill/"):
+				continue
+			var h := FileAccess.get_md5(t.resource_path).substr(0, 12)
+			var cand := "res://models/seahill_tex/%s.%s" % [h, t.resource_path.get_extension()]
+			if ResourceLoader.exists(cand):
+				mat.set(prm, load(cand))
+			else:
+				print("NOTEX ", t.resource_path)
+		m.surface_set_material(si, mat)

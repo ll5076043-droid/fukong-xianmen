@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bqtxuojk4w2n6"
-path="res://.godot/imported/tea_pavilion_0.png-7a8c1e6ee994f2e14eb5c28d5d120593.ctex"
+path.etc2="res://.godot/imported/tea_pavilion_0.png-7a8c1e6ee994f2e14eb5c28d5d120593.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "95f4895bb243b01591ae1e8f96108088"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://models/glb2/tea_pavilion_0.png"
-dest_files=["res://.godot/imported/tea_pavilion_0.png-7a8c1e6ee994f2e14eb5c28d5d120593.ctex"]
+dest_files=["res://.godot/imported/tea_pavilion_0.png-7a8c1e6ee994f2e14eb5c28d5d120593.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://pbc0vluy828x"
-path="res://.godot/imported/drum-tower_stone_normal.jpg-84698d8617ed0b37e79c5a7f63e2c90a.ctex"
+path.etc2="res://.godot/imported/drum-tower_stone_normal.jpg-84698d8617ed0b37e79c5a7f63e2c90a.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "59e2060d339a2a57795b1091e384dd3f"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://models/vinish_cn/drum-tower_stone_normal.jpg"
-dest_files=["res://.godot/imported/drum-tower_stone_normal.jpg-84698d8617ed0b37e79c5a7f63e2c90a.ctex"]
+dest_files=["res://.godot/imported/drum-tower_stone_normal.jpg-84698d8617ed0b37e79c5a7f63e2c90a.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

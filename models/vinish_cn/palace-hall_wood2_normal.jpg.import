@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://ceo1vkvn6bi1p"
-path="res://.godot/imported/palace-hall_wood2_normal.jpg-6b99dffb788729f2ec7515e62d4d67b4.ctex"
+path.etc2="res://.godot/imported/palace-hall_wood2_normal.jpg-6b99dffb788729f2ec7515e62d4d67b4.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "c0cf6185d627e8fba5ee59316647f76e"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://models/vinish_cn/palace-hall_wood2_normal.jpg"
-dest_files=["res://.godot/imported/palace-hall_wood2_normal.jpg-6b99dffb788729f2ec7515e62d4d67b4.ctex"]
+dest_files=["res://.godot/imported/palace-hall_wood2_normal.jpg-6b99dffb788729f2ec7515e62d4d67b4.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

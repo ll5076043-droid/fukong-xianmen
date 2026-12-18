@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://c0n637dln4die"
-path="res://.godot/imported/water-town-house_stone_normal.jpg-e45f22855cc38c1862a05cf6833769c5.ctex"
+path.etc2="res://.godot/imported/water-town-house_stone_normal.jpg-e45f22855cc38c1862a05cf6833769c5.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "59e2060d339a2a57795b1091e384dd3f"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://models/vinish_cn/water-town-house_stone_normal.jpg"
-dest_files=["res://.godot/imported/water-town-house_stone_normal.jpg-e45f22855cc38c1862a05cf6833769c5.ctex"]
+dest_files=["res://.godot/imported/water-town-house_stone_normal.jpg-e45f22855cc38c1862a05cf6833769c5.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

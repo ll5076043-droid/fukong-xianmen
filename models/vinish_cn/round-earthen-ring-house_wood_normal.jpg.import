@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dmu3jwdcxyhkf"
-path="res://.godot/imported/round-earthen-ring-house_wood_normal.jpg-2e2bf28c8b5f2b55fd5d2b42d965783b.ctex"
+path.etc2="res://.godot/imported/round-earthen-ring-house_wood_normal.jpg-2e2bf28c8b5f2b55fd5d2b42d965783b.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "f428f0b5e33fb90244e017d82921877d"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://models/vinish_cn/round-earthen-ring-house_wood_normal.jpg"
-dest_files=["res://.godot/imported/round-earthen-ring-house_wood_normal.jpg-2e2bf28c8b5f2b55fd5d2b42d965783b.ctex"]
+dest_files=["res://.godot/imported/round-earthen-ring-house_wood_normal.jpg-2e2bf28c8b5f2b55fd5d2b42d965783b.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

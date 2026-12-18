@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cpyiid1nad4ls"
-path="res://.godot/imported/drum-tower_brick.jpg-2ab57b491df80ab6b67102f56a2da7d1.ctex"
+path.etc2="res://.godot/imported/drum-tower_brick.jpg-2ab57b491df80ab6b67102f56a2da7d1.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "0f8c7c8b095eb851c61e14a06b9ebb3c"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://models/vinish_cn/drum-tower_brick.jpg"
-dest_files=["res://.godot/imported/drum-tower_brick.jpg-2ab57b491df80ab6b67102f56a2da7d1.ctex"]
+dest_files=["res://.godot/imported/drum-tower_brick.jpg-2ab57b491df80ab6b67102f56a2da7d1.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

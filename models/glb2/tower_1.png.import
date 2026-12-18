@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://ci16j4ap5kfc8"
-path="res://.godot/imported/tower_1.png-31adba78a62d1e1e53a447963569c293.ctex"
+path.etc2="res://.godot/imported/tower_1.png-31adba78a62d1e1e53a447963569c293.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "870a95dce23df54a3538aab87932a11b"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://models/glb2/tower_1.png"
-dest_files=["res://.godot/imported/tower_1.png-31adba78a62d1e1e53a447963569c293.ctex"]
+dest_files=["res://.godot/imported/tower_1.png-31adba78a62d1e1e53a447963569c293.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

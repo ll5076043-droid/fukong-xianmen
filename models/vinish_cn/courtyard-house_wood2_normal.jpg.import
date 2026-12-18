@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://daekan8nbbrl1"
-path="res://.godot/imported/courtyard-house_wood2_normal.jpg-ced96a4856671d40bd0d6618776d7754.ctex"
+path.etc2="res://.godot/imported/courtyard-house_wood2_normal.jpg-ced96a4856671d40bd0d6618776d7754.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "c0cf6185d627e8fba5ee59316647f76e"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://models/vinish_cn/courtyard-house_wood2_normal.jpg"
-dest_files=["res://.godot/imported/courtyard-house_wood2_normal.jpg-ced96a4856671d40bd0d6618776d7754.ctex"]
+dest_files=["res://.godot/imported/courtyard-house_wood2_normal.jpg-ced96a4856671d40bd0d6618776d7754.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

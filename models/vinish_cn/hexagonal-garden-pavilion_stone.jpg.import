@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bryhbgb7704x6"
-path="res://.godot/imported/hexagonal-garden-pavilion_stone.jpg-eef9e0fbe1064bbceba4b6fcfbb092c7.ctex"
+path.etc2="res://.godot/imported/hexagonal-garden-pavilion_stone.jpg-eef9e0fbe1064bbceba4b6fcfbb092c7.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "4964fd4410252243244b5339d11ed5bf"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://models/vinish_cn/hexagonal-garden-pavilion_stone.jpg"
-dest_files=["res://.godot/imported/hexagonal-garden-pavilion_stone.jpg-eef9e0fbe1064bbceba4b6fcfbb092c7.ctex"]
+dest_files=["res://.godot/imported/hexagonal-garden-pavilion_stone.jpg-eef9e0fbe1064bbceba4b6fcfbb092c7.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

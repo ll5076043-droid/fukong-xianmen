@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cmfa14acdkfmi"
-path="res://.godot/imported/city-gate-tower_beam.jpg-0589c8cd5d22e786cf83ce99e83f219a.ctex"
+path.etc2="res://.godot/imported/city-gate-tower_beam.jpg-0589c8cd5d22e786cf83ce99e83f219a.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "64055fb8900408bf2055e2065fbd799c"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://models/vinish_cn/city-gate-tower_beam.jpg"
-dest_files=["res://.godot/imported/city-gate-tower_beam.jpg-0589c8cd5d22e786cf83ce99e83f219a.ctex"]
+dest_files=["res://.godot/imported/city-gate-tower_beam.jpg-0589c8cd5d22e786cf83ce99e83f219a.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

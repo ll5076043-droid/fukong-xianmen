@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://b4n57u63brbba"
-path="res://.godot/imported/estate_1.png-e735f1ef4c2a0146afa60ecc8dc3d5d0.ctex"
+path.etc2="res://.godot/imported/estate_1.png-e735f1ef4c2a0146afa60ecc8dc3d5d0.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "d8ba7dbc7ec885d1315aca2d43affbc6"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://models/glb2/estate_1.png"
-dest_files=["res://.godot/imported/estate_1.png-e735f1ef4c2a0146afa60ecc8dc3d5d0.ctex"]
+dest_files=["res://.godot/imported/estate_1.png-e735f1ef4c2a0146afa60ecc8dc3d5d0.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://b2etgimv7hu8e"
-path="res://.godot/imported/paifang_1.png-e1a461a6859fbd6676f45eaf5de96f99.ctex"
+path.etc2="res://.godot/imported/paifang_1.png-e1a461a6859fbd6676f45eaf5de96f99.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "bb881eadf1f8937c57badcadecdd6bd5"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://models/glb2/paifang_1.png"
-dest_files=["res://.godot/imported/paifang_1.png-e1a461a6859fbd6676f45eaf5de96f99.ctex"]
+dest_files=["res://.godot/imported/paifang_1.png-e1a461a6859fbd6676f45eaf5de96f99.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

@@ -48,6 +48,8 @@ static func spec_of(kind: String) -> Dictionary:
 
 
 static func has(kind: String) -> bool:
+	if not _no_baked and ResourceLoader.exists(BAKED_DIR + kind + ".res"):
+		return true    # 导出包里只带烘焙好的网格，不带原始 GLB（见 export_presets 排除项）
 	var sp := spec_of(kind)
 	return not sp.is_empty() and ResourceLoader.exists(String(sp["path"]))
 

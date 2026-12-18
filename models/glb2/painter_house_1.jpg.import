@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://c3tmnnlotwhn0"
-path="res://.godot/imported/painter_house_1.jpg-7fe9a59d9928964e5958f94f34aa513f.ctex"
+path.etc2="res://.godot/imported/painter_house_1.jpg-7fe9a59d9928964e5958f94f34aa513f.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "23411e7d7197992fbe186d3eccd6da65"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://models/glb2/painter_house_1.jpg"
-dest_files=["res://.godot/imported/painter_house_1.jpg-7fe9a59d9928964e5958f94f34aa513f.ctex"]
+dest_files=["res://.godot/imported/painter_house_1.jpg-7fe9a59d9928964e5958f94f34aa513f.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

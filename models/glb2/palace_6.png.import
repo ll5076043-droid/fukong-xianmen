@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://c2220kv2dwk7r"
-path="res://.godot/imported/palace_6.png-0cc5465ece176311acbd0295f87c12b6.ctex"
+path.etc2="res://.godot/imported/palace_6.png-0cc5465ece176311acbd0295f87c12b6.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "6ccbfc56dd8e799b21154cd9ffda8d77"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://models/glb2/palace_6.png"
-dest_files=["res://.godot/imported/palace_6.png-0cc5465ece176311acbd0295f87c12b6.ctex"]
+dest_files=["res://.godot/imported/palace_6.png-0cc5465ece176311acbd0295f87c12b6.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

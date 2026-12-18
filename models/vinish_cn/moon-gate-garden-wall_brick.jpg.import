@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://b1pp12hhupjud"
-path="res://.godot/imported/moon-gate-garden-wall_brick.jpg-144ce843ae3305b652cb93f1e3a445c2.ctex"
+path.etc2="res://.godot/imported/moon-gate-garden-wall_brick.jpg-144ce843ae3305b652cb93f1e3a445c2.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "0f8c7c8b095eb851c61e14a06b9ebb3c"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://models/vinish_cn/moon-gate-garden-wall_brick.jpg"
-dest_files=["res://.godot/imported/moon-gate-garden-wall_brick.jpg-144ce843ae3305b652cb93f1e3a445c2.ctex"]
+dest_files=["res://.godot/imported/moon-gate-garden-wall_brick.jpg-144ce843ae3305b652cb93f1e3a445c2.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

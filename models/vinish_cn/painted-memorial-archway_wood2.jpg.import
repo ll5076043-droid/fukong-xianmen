@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://d051onn7bfymw"
-path="res://.godot/imported/painted-memorial-archway_wood2.jpg-a3016fe59b3b1d73d11aac880af95ee6.ctex"
+path.etc2="res://.godot/imported/painted-memorial-archway_wood2.jpg-a3016fe59b3b1d73d11aac880af95ee6.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "506b2d3ef17647ad6dda626e49125813"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://models/vinish_cn/painted-memorial-archway_wood2.jpg"
-dest_files=["res://.godot/imported/painted-memorial-archway_wood2.jpg-a3016fe59b3b1d73d11aac880af95ee6.ctex"]
+dest_files=["res://.godot/imported/painted-memorial-archway_wood2.jpg-a3016fe59b3b1d73d11aac880af95ee6.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
