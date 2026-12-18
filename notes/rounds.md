@@ -115,3 +115,8 @@ Known open: robe self-shadow speckles, beast.gdshader untested on device, owner 
 - Clear-day lighting unchanged (asked owner which part bothers).
 - tests/r17_scene_test.gd (R17_SCENE_ALL_PASS); r2_terrain/v36_props tree asserts updated. Shots tests/r17_shots.gd (WX=rain|snow|storm). Font lacks 榉 → 水青冈.
 - commit 3b6f4e8, tag v74-8.34.0, apk-godot 0a78526 v74-8.34.0/ (4 parts), 153,739,893 B, sha256 519bb751…. 未实机验证.
+
+## v75 vc75 8.35.0 (2026-12-18, tag v75-8.35.0, apk-godot v75-8.35.0/ 4 parts, sha 187dffc7…)
+- Owner approved option A (6-min day). core/day_clock.gd DayClock: sim still 90 s/sim-day (all rules, oracle parity); visible day = K=4 sim days (K=1 when JS_COMPAT). Sky day_frac, HUD clock, day stamps (vd), durations (dur / dur_cn / fix_text on world event body+options), NPC per-day caps ×K (AiController.lim, per_day), AI call stats keyed on visible day, Codex years by visible day, tourney/script "next" now shown as time left (_left).
+- Clear-day light: ambient −16% + sky-blue tint, sun cap +0.35, warmer sun colour, shadow_opacity 0.92 (0.65 storm), shadow_blur 1.4/2.0.
+- Tests: tests/r18_day_test.gd R18_DAY_ALL_PASS; codex/ai_controller/v27_hud updated; full suite pass (ui_render run alone GL pass).
