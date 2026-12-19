@@ -3,6 +3,9 @@
 【CC BY 4.0 模型（需署名）】
 · 演武场：“Ancient Chinese Arena” 作者 zhuoyi0904
   https://sketchfab.com/3d-models/1bb1d60f152f4c9795ec8a411404efdf
+· 宗门门前石狮（v82 起）：“Lion-dog (Komainu, from Yasui-konpiragu Kyoto)” 作者 Yu（FFT_kedar）
+  https://sketchfab.com/3d-models/lion-dog-komainu-from-yasui-konpiragu-kyoto-3d4ec1ba7100490a9745036a371746d6
+  已减面、贴图缩小
 · 灵纹长廊：“Chinese pavilion” 作者 shineSUU
   https://sketchfab.com/3d-models/b0f6c1fb43e744ec876faecaba3d4925
 · 九州城池、八州大岛与宗门部分建筑（v77 起）：

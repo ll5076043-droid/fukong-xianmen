@@ -248,6 +248,7 @@ func _sync_buildings(all:bool) -> void:
 			# v77：同类建筑不再一个样：部分换成 CC BY 实景古建筑模型（按建筑编号轮换）
 			var gk := variant_of(str(b["type"]), int(b["lvl"]), id)
 			entity.mesh=GlbKit.mesh(gk)
+			BuildTint.apply(entity, id)   # v82：同款建筑瓦色、墙色按编号不同
 			var kw:=float(def["s"])*VAR_W*(1.0+0.08*(float(b["lvl"])-1.0))
 			entity.transform=Transform3D(Basis(Vector3.UP,deg_to_rad(float(b["rot"])*90)).scaled(Vector3.ONE*kw),pos)
 		elif ArchGen.has(b["type"]):
@@ -729,8 +730,8 @@ const VARIANTS := {
 ## v79：建筑周边摆件（CC0 宫苑摆件包）。每项 [模型, 宽(米), 横向偏移, 前后偏移, 朝向角]；
 ## 偏移以建筑半边长为单位，1 = 占地边缘，略大于 1 = 摆在门前 / 屋角外；随建筑朝向转。
 const PROPS := {
-	"hall": [["cz_guardian_lion_pair", 1.7, 0.0, 1.22, 0.0], ["cz_bronze_tripod_cauldron", 0.9, -1.25, 1.2, 0.0], ["cz_stone_incense_burner", 0.55, 1.25, 1.2, 0.0]],
-	"shanmen": [["cz_guardian_lion_pair", 1.8, 0.0, 1.25, 0.0], ["cz_ceremonial_banner_pole", 0.6, -1.25, 0.9, 0.0], ["cz_ceremonial_banner_pole", 0.6, 1.25, 0.9, 0.0]],
+	"hall": [["sf_komainu", 2.0, 0.0, 1.22, 0.0], ["cz_bronze_tripod_cauldron", 0.9, -1.25, 1.2, 0.0], ["cz_stone_incense_burner", 0.55, 1.25, 1.2, 0.0]],
+	"shanmen": [["sf_komainu", 2.1, 0.0, 1.25, 0.0], ["cz_ceremonial_banner_pole", 0.6, -1.25, 0.9, 0.0], ["cz_ceremonial_banner_pole", 0.6, 1.25, 0.9, 0.0]],
 	"ancestor": [["cz_stone_incense_burner", 0.6, 0.0, 1.3, 0.0], ["cz_standing_garden_lantern", 0.4, -1.2, 1.15, 0.0], ["cz_standing_garden_lantern", 0.4, 1.2, 1.15, 0.0]],
 	"lingguan": [["cz_standing_garden_lantern", 0.4, -1.2, 1.15, 0.0], ["cz_standing_garden_lantern", 0.4, 1.2, 1.15, 0.0]],
 	"chuangong": [["cz_standing_garden_lantern", 0.4, -1.2, 1.15, 0.0], ["cz_standing_garden_lantern", 0.4, 1.2, 1.15, 0.0]],

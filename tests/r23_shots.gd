@@ -59,6 +59,17 @@ func run() -> void:
 		cam.look_at((mk as Node3D).global_position + Vector3.UP * 1.2)
 		await wait(6)
 		await snap(out + "b_" + str(b["type"]) + ".png")
+	# v82：门前石狮近景
+	for mk in sect.get_node("LiveSect").get_children():
+		if not str(mk.name).begins_with("Building_"): continue
+		var bb: Dictionary = mk.get_meta("building")
+		if not str(bb["type"]) in ["hall", "shanmen"]: continue
+		var rb2 := Basis(Vector3.UP, deg_to_rad(float(bb["rot"]) * 90.0))
+		var half := 2.0
+		cam.global_position = (mk as Node3D).global_position + rb2 * Vector3(1.5, 1.6, 2.2 * half + 3.0)
+		cam.look_at((mk as Node3D).global_position + rb2 * Vector3(0, 0.6, 2.2 * half))
+		await wait(6)
+		await snap(out + "lion_" + str(bb["type"]) + ".png")
 	var el: SectElders = sect.get("elders")
 	if el != null:
 		for e in el.elders:

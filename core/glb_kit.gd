@@ -19,6 +19,8 @@ const SPECS := {
 	"g_painter": {"path": "res://models/glb2/painter_house.glb", "w": 1.0, "yaw": 0.0},
 	"g_store": {"path": "res://models/glb2/scroll_store.glb", "w": 1.0, "yaw": 0.0},
 	"g_teahouse": {"path": "res://models/glb2/tea_pavilion.glb", "w": 1.0, "yaw": 0.0, "flat": true},
+	# v82：一对石狮（Yu 实物扫描 Lion-dog Komainu，CC BY 4.0）
+	"sf_komainu": {"path": "res://models/sf/komainu_pair.glb", "w": 1.0, "yaw": 0.0},
 	"g_gatehouse": {"path": "res://models/glb2/bridge.glb", "w": 1.0, "yaw": 0.0, "flat": true},
 }
 

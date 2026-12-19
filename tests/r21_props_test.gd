@@ -29,7 +29,7 @@ func run() -> void:
 	ok("field_none", SV.props_for("field", 3).is_empty())
 	# 摆件模型尺寸归一（宽 1），面数不过分
 	var big := []
-	for k in ["cz_guardian_lion_pair", "cz_bronze_tripod_cauldron", "cz_bamboo_clump"]:
+	for k in ["sf_komainu", "cz_bronze_tripod_cauldron", "cz_bamboo_clump"]:
 		var m := GlbKit.mesh(k)
 		var bb := m.get_aabb()
 		if maxf(bb.size.x, bb.size.z) > 1.3 or maxf(bb.size.x, bb.size.z) < 0.7: big.append(k + str(bb.size))
@@ -53,7 +53,7 @@ func run() -> void:
 			for p in c.get_children():
 				if str(p.name).begins_with("Prop_"):
 					props += 1
-					if str(p.name) == "Prop_guardian_lion_pair": halls += 1
+					if str(p.name) == "Prop_komainu": halls += 1
 	ok("props_placed", props >= 6, str(props))
 	ok("lions", halls >= 1, str(halls))
 	print("R21_PROPS_ALL_PASS" if fails == 0 else "R21_PROPS_FAIL %d" % fails)

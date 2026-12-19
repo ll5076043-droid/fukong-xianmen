@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://csccfpcmavd16"
-path="res://.godot/imported/guardian_lion_pair.glb-8321d7f4ae8a9d8cb29b28ede751fead.scn"
+uid="uid://bys8gmskxi6q1"
+path="res://.godot/imported/komainu_pair.glb-053e566fa881c54d4bf45f28b2405339.scn"
 
 [deps]
 
-source_file="res://models/cn3d/guardian_lion_pair.glb"
-dest_files=["res://.godot/imported/guardian_lion_pair.glb-8321d7f4ae8a9d8cb29b28ede751fead.scn"]
+source_file="res://models/sf/komainu_pair.glb"
+dest_files=["res://.godot/imported/komainu_pair.glb-053e566fa881c54d4bf45f28b2405339.scn"]
 
 [params]
 
