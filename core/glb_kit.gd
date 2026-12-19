@@ -37,11 +37,14 @@ static var _no_baked := false   # 烘焙工具用：强制从 GLB 现合并
 ## v78：按前缀找的模型库（不用逐个写 SPECS）
 ## sh_<种类>_age<N>  Seahill Buildings 中式建筑（CC0，五个时代 = 升级外观）
 ## vn_<名字>         vinish.dev 中式建筑（CC BY 4.0）
+## cz_<名字>         3DAssets.dev《Imperial China Palace and Garden》摆件（CC0）
 static func spec_of(kind: String) -> Dictionary:
 	if SPECS.has(kind):
 		return SPECS[kind]
 	if kind.begins_with("sh_"):
 		return {"path": "res://models/seahill/chinese_%s.glb" % kind.substr(3), "w": 1.0, "yaw": 0.0}
+	if kind.begins_with("cz_"):
+		return {"path": "res://models/cn3d/%s.glb" % kind.substr(3), "w": 1.0, "yaw": 0.0}
 	if kind.begins_with("vn_"):
 		return {"path": "res://models/vinish_cn/%s.glb" % kind.substr(3), "w": 1.0, "yaw": 0.0}
 	return {}

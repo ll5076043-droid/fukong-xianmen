@@ -13,6 +13,10 @@ func _init() -> void:
 			for id in 8:
 				var g: String = SV.variant_of(k, lv, id)
 				if g != "": kinds[g] = true
+	for k in SV.PROPS:
+		for e in SV.PROPS[k]: kinds[e[0]] = true
+	for opt in SV.DORM_PROPS:
+		for e in opt: kinds[e[0]] = true
 	for lv in range(1, 11):
 		var g: String = SV.variant_of("hall", lv, 0)
 		if g != "": kinds[g] = true

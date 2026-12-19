@@ -270,6 +270,8 @@ func _sync_buildings(all:bool) -> void:
 		marker.position=pos
 		marker.set_meta("building",b.duplicate())
 		_live.add_child(marker)
+		if fk < 0:
+			_add_props(marker, str(b["type"]), id, float(def["s"]), float(b["rot"])*90)
 		_bld_nodes[id]=[entity,marker,h]
 	for id in _bld_nodes.keys():
 		if not seen.has(id):
@@ -720,6 +722,51 @@ const VARIANTS := {
 	"beast": ["sh:stable", ""],
 	"cave": ["vn_loess-cave-dwelling", ""],
 }
+## v79：建筑周边摆件（CC0 宫苑摆件包）。每项 [模型, 宽(米), 横向偏移, 前后偏移, 朝向角]；
+## 偏移以建筑半边长为单位，1 = 占地边缘，略大于 1 = 摆在门前 / 屋角外；随建筑朝向转。
+const PROPS := {
+	"hall": [["cz_guardian_lion_pair", 1.7, 0.0, 1.22, 0.0], ["cz_bronze_tripod_cauldron", 0.9, -1.25, 1.2, 0.0], ["cz_stone_incense_burner", 0.55, 1.25, 1.2, 0.0]],
+	"shanmen": [["cz_guardian_lion_pair", 1.8, 0.0, 1.25, 0.0], ["cz_ceremonial_banner_pole", 0.6, -1.25, 0.9, 0.0], ["cz_ceremonial_banner_pole", 0.6, 1.25, 0.9, 0.0]],
+	"ancestor": [["cz_stone_incense_burner", 0.6, 0.0, 1.3, 0.0], ["cz_standing_garden_lantern", 0.4, -1.2, 1.15, 0.0], ["cz_standing_garden_lantern", 0.4, 1.2, 1.15, 0.0]],
+	"lingguan": [["cz_standing_garden_lantern", 0.4, -1.2, 1.15, 0.0], ["cz_standing_garden_lantern", 0.4, 1.2, 1.15, 0.0]],
+	"chuangong": [["cz_standing_garden_lantern", 0.4, -1.2, 1.15, 0.0], ["cz_standing_garden_lantern", 0.4, 1.2, 1.15, 0.0]],
+	"merit": [["cz_standing_garden_lantern", 0.4, -1.2, 1.15, 0.0], ["cz_standing_garden_lantern", 0.4, 1.2, 1.15, 0.0]],
+	"law": [["cz_standing_garden_lantern", 0.4, -1.2, 1.15, 0.0], ["cz_standing_garden_lantern", 0.4, 1.2, 1.15, 0.0]],
+	"library": [["cz_bonsai_in_glazed_pot", 0.45, -1.2, 1.15, 0.0], ["cz_scholars_stone", 0.9, 1.25, -0.9, 0.0]],
+	"bell": [["cz_bronze_bell_on_frame", 1.4, 1.3, 0.0, 90.0]],
+	"train": [["cz_training_dummy", 0.6, -1.2, 1.2, 0.0], ["cz_polearm_weapon_rack", 1.2, 1.3, 0.0, 90.0]],
+	"arena": [["cz_ceremonial_drum_on_stand", 1.0, -1.15, 1.15, 30.0], ["cz_pennant_pair_on_poles", 1.0, 1.15, 1.15, 0.0]],
+	"alchemy": [["cz_bronze_tripod_cauldron", 0.8, 1.25, 1.15, 0.0]],
+	"cave": [["cz_bamboo_clump", 1.0, 1.25, 0.4, 0.0]],
+	"beast": [["cz_bamboo_clump", 1.0, -1.25, -1.0, 0.0]],
+	"pond": [["cz_garden_stone_bench", 1.0, 1.2, 1.15, 0.0]],
+}
+## 弟子舍按编号轮换：井 / 盆景 / 石凳 / 什么都不放（低面数梅树、假山和写实场景不搭，不用）
+const DORM_PROPS := [[["cz_courtyard_well", 1.4, 1.25, 0.9, 90.0]], [["cz_bonsai_in_glazed_pot", 0.45, -1.2, 1.1, 0.0]], [["cz_garden_stone_bench", 1.0, 0.0, 1.2, 0.0]], []]
+
+
+static func props_for(kind: String, id: int) -> Array:
+	if kind == "dorm":
+		return DORM_PROPS[absi(id) % DORM_PROPS.size()]
+	return PROPS.get(kind, [])
+
+
+func _add_props(marker: Node3D, kind: String, id: int, half: float, rot_deg: float) -> void:
+	var bs := Basis(Vector3.UP, deg_to_rad(rot_deg))
+	for e in props_for(kind, id):
+		var pk: String = e[0]
+		if not GlbKit.has(pk):
+			continue
+		var mi := MeshInstance3D.new()
+		mi.name = "Prop_" + pk.substr(3)
+		mi.mesh = GlbKit.mesh(pk)
+		var lp := bs * Vector3(float(e[2]) * half, 0.0, float(e[3]) * half)
+		var wp := marker.position + lp
+		lp.y = ground(wp.x, wp.z) - marker.position.y
+		mi.transform = Transform3D(Basis(Vector3.UP, deg_to_rad(rot_deg + float(e[4]))).scaled(Vector3.ONE * float(e[1])), lp)
+		marker.add_child(mi)
+
+
 static func age_of(lvl: int) -> int:
 	return clampi((lvl + 1) / 2, 1, 5)
 
