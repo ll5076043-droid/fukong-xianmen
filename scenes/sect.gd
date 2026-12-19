@@ -708,19 +708,23 @@ static func flora_kind(kind: String) -> int:
 ## 同类建筑按编号在几种样式间轮换；"sh:" 开头的是 Seahill 五时代模型，等级越高时代越新（木构灰瓦 → 琉璃金顶）。
 const VAR_W := 1.9
 const VARIANTS := {
-	"dorm": ["", "g_house", "sh:house", "g_courtyard", "vn_stilt-house", "vn_water-town-house"],
-	"shanmen": ["", "g_paifang", "vn_painted-memorial-archway"],
-	"library": ["", "sh:academy"],
+	# v81：每类再加款式（同类建筑按编号轮换）
+	"dorm": ["", "g_house", "sh:house", "g_courtyard", "vn_stilt-house", "vn_water-town-house", "vn_courtyard-house", "vn_round-earthen-ring-house"],
+	"shanmen": ["", "g_paifang", "vn_painted-memorial-archway", "vn_city-gate-tower"],
+	"library": ["", "sh:academy", "g_estate"],
 	"market": ["", "sh:market", "vn_chinese-teahouse"],
-	"bell": ["vn_drum-tower", ""],
-	"lingguan": ["", "sh:temple"],
-	"chuangong": ["sh:academy", ""],
+	"bell": ["vn_drum-tower", "", "sh:watch_tower"],
+	"lingguan": ["", "sh:temple", "vn_hexagonal-garden-pavilion"],
+	"chuangong": ["sh:academy", "", "g_estate"],
 	"merit": ["", "sh:temple"],
-	"law": ["sh:barracks", ""],
+	"law": ["sh:barracks", "", "g_tower"],
 	"ancestor": ["sh:temple", ""],
 	"train": ["", "sh:archery_range"],
 	"beast": ["sh:stable", ""],
 	"cave": ["vn_loess-cave-dwelling", ""],
+	"mine": ["", "sh:mining_camp"],
+	"forge": ["sh:siege_workshop", ""],
+	"alchemy": ["", "vn_hexagonal-garden-pavilion"],
 }
 ## v79：建筑周边摆件（CC0 宫苑摆件包）。每项 [模型, 宽(米), 横向偏移, 前后偏移, 朝向角]；
 ## 偏移以建筑半边长为单位，1 = 占地边缘，略大于 1 = 摆在门前 / 屋角外；随建筑朝向转。

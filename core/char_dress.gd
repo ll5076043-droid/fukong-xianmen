@@ -64,17 +64,25 @@ static func dress(ch: Node3D, key: float, g: int, r: int) -> Dictionary:
 		gi.set_instance_shader_parameter("trim_col", col[1])
 		gi.set_instance_shader_parameter("sash_col", col[2])
 		gi.set_instance_shader_parameter("pattern", float(p["pat"]))
+	accessorize(ch, g, int(p["hair"]), bool(p["sword"]), int(p["belt"]), col[1])
+	return p
+
+
+## 只挂发饰 / 背剑 / 佩饰（长老、掌门等自带袍色的人物用）。hair 4 = 只戴冠不加髻（配银发）
+static func accessorize(ch: Node3D, g: int, hair: int, sword: bool, belt: int, ribbon: Color, pattern := -1) -> void:
 	var sk := ch.get_node("Armature/Skeleton3D") as Skeleton3D
 	for n in sk.get_children():
 		if str(n.name).begins_with("Dress_"):
 			sk.remove_child(n)
 			n.queue_free()
-	_attach(sk, "Head", "Dress_Hair", _hair_mesh(g, int(p["hair"]), col[1]))
-	if bool(p["sword"]):
+	if pattern >= 0:
+		for mi in ch.find_children("Robe", "MeshInstance3D", true, false):
+			(mi as GeometryInstance3D).set_instance_shader_parameter("pattern", float(pattern))
+	_attach(sk, "Head", "Dress_Hair", _hair_mesh(g, hair, ribbon))
+	if sword:
 		_attach(sk, "spine_03", "Dress_Sword", _sword_mesh())
-	if int(p["belt"]) > 0:
-		_attach(sk, "pelvis", "Dress_Belt", _belt_mesh(int(p["belt"]), g))
-	return p
+	if belt > 0:
+		_attach(sk, "pelvis", "Dress_Belt", _belt_mesh(belt, g))
 
 
 static func _attach(sk: Skeleton3D, bone: String, nm: String, mesh: Mesh) -> void:
@@ -148,12 +156,17 @@ static func _hair_mesh(g: int, style: int, ribbon: Color) -> Mesh:
 				3:  # 道髻（高而尖）+ 银簪
 					ellipsoid(st, top + Vector3(0, 0.012, 0), Vector3(0.034, 0.050, 0.036), HAIR)
 					hairpin(st, top + Vector3(0, 0.02, 0), 0.07, SILVER)
+				4:  # 只戴金冠（长老银发，不加黑髻）
+					crown(st, top + Vector3(0, -0.02, 0), 0.044, 0.042, GOLD)
+					hairpin(st, top + Vector3(0, 0.0, 0), 0.085, GOLD)
 		else:
 			# 女弟子原发型已有左右双髻（带玉饰），只往上加：0 原样，1 右髻插步摇，2 双髻垂发带，3 头顶小冠
 			var top := Vector3(0, 0.215, -0.03)
 			var bun_r := Vector3(-0.07, 0.19, -0.04)
 			var bun_l := Vector3(0.07, 0.19, -0.04)
 			match style:
+				4:
+					crown(st, top + Vector3(0, -0.012, 0.0), 0.034, 0.030, GOLD)
 				1:
 					cylinder(st, bun_r + Vector3(0.03, 0.04, 0.0), bun_r + Vector3(-0.045, -0.01, 0.0), 0.0045, GOLD, 6)
 					flower(st, bun_r + Vector3(0.035, 0.045, 0.0), 0.013, GOLD)

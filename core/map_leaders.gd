@@ -37,6 +37,9 @@ func build(i: int, tint: Color) -> Node3D:
 		var sks := ch.find_children("*", "Skeleton3D", true, false)
 		if not sks.is_empty():
 			_elders.add_beard(sks[0] as Skeleton3D, _elders.hair_material().duplicate() as StandardMaterial3D, Color(0.30, 0.24, 0.20))
+	# v81：掌门戴冠、挂玉佩，袍上有下摆云纹
+	var g := 1 if i in FEMALE else 0
+	CharDress.accessorize(ch, g, 1 if g == 0 else 3, false, 1, trim_col(tint), 1)
 	ch.visible = false
 	add_child(ch)
 	ap.play(CLIP)

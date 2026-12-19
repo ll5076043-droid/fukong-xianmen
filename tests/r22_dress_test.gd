@@ -68,5 +68,19 @@ func run() -> void:
 	var hm := (sk.get_node("Dress_Hair/Mesh") as MeshInstance3D)
 	var hb: AABB = hm.global_transform * hm.mesh.get_aabb()
 	ok("hair_on_head", hb.get_center().y > 1.6 and hb.get_center().y < 1.95, str(hb))
+	# v81：长老只戴冠；新增建筑款式都有烘焙网格
+	var ch2 := DiscipleAnim.instantiate_character(0)
+	root.add_child(ch2)
+	CharDress.accessorize(ch2, 0, 4, false, 2, Color(0.5, 0.5, 0.5), 1)
+	var sk2 := ch2.get_node("Armature/Skeleton3D")
+	ok("elder_crown", sk2.get_node_or_null("Dress_Hair") != null and sk2.get_node_or_null("Dress_Sword") == null and sk2.get_node_or_null("Dress_Belt") != null)
+	var SV: GDScript = load("res://scenes/sect.gd")
+	var miss := []
+	for k in SV.VARIANTS:
+		for lv in range(1, 11):
+			for id in 8:
+				var gk: String = SV.variant_of(k, lv, id)
+				if gk != "" and not ResourceLoader.exists(GlbKit.BAKED_DIR + gk + ".res"): miss.append(gk)
+	ok("variants_baked", miss.is_empty(), str(miss))
 	print("R22_DRESS_ALL_PASS" if fails == 0 else "R22_DRESS_FAIL %d" % fails)
 	quit()

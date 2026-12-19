@@ -43,6 +43,8 @@ func _make(i: int) -> Dictionary:
 	ch.add_child(ap)
 	ap.add_animation_library("", DiscipleAnim._char_lib)
 	ch.scale = Vector3.ONE * SCALE
+	# v81：来往的修士也穿不同的袍子、戴不同发饰
+	CharDress.dress(ch, 0.71 + float(i) * 1.913, 1 if i % 3 == 1 else 0, i % 3)
 	ch.visible = false
 	add_child(ch)
 	if ap.has_animation(FLY_CLIP):
