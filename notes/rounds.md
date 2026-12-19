@@ -149,3 +149,8 @@ Known open: robe self-shadow speckles, beast.gdshader untested on device, owner 
 ## v81 vc81 8.41.0 (2026-12-19, tag v81-8.41.0)
 - More building styles in sect.gd VARIANTS: dorm + vn_courtyard-house, vn_round-earthen-ring-house; shanmen + vn_city-gate-tower; library/chuangong + g_estate; bell + sh:watch_tower; lingguan/alchemy + vn_hexagonal-garden-pavilion; law + g_tower; mine sh:mining_camp; forge sh:siege_workshop. Rebaked glbkit. cz_ palace buildings (ceremonial_hall, gate_tower, pavilions) rejected: flat pale untextured look. g_painter/g_store/g_teahouse rejected (island bases).
 - CharDress.accessorize(): elders (hair 4 = crown only, belt, pattern), map leaders (crown, jade, cloud hem); isle flyers get full dress(). r22 test extended (elder_crown, variants_baked). tests/r23_shots.gd.
+
+## v82 vc82 8.42.0 (2026-12-19, tag v82-8.42.0)
+- Lions: cz_guardian_lion_pair (blocky) removed; sf_komainu = "Lion-dog (Komainu, from Yasui-konpiragu Kyoto)" by Yu (FFT_kedar), CC BY 4.0, Sketchfab 4k GLB → weld + simplify 0.1 (~15k tris pair) + 1024 textures → models/sf/komainu_pair.glb. Credited in models/CREDITS.txt. (Dr. Lim "Chinese Guardian Lion" scan rejected: it's a head on a table.) Sketchfab downloads: API needs OAuth (session cookie rejected, curl hits WAF) → use browser session "sketchfab" pressing DOWNLOAD; file lands in /workspace/web/downloads.
+- core/build_tint.gd BuildTint: per-building-id albedo multipliers by material name (roof/ridge, plaster/wall/brick, pillar/red*), cached duplicated materials; applied to GlbKit variant buildings in sect.gd.
+- APK +8.8 MB.
