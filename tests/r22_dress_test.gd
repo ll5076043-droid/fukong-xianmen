@@ -85,15 +85,15 @@ func run() -> void:
 	# v82：建筑换色
 	ok("tint_parts", BuildTint.part_of("temple_age3_roof") == 0 and BuildTint.part_of("house_age2_plaster") == 1 and BuildTint.part_of("Red_Dark") == 2 and BuildTint.part_of("Beam") == -1)
 	var tinted := 0
-	var looks := {}
+	var tlooks := {}
 	for id in 12:
 		var mi := MeshInstance3D.new()
 		mi.mesh = GlbKit.mesh("sh_temple_age3")
 		tinted += BuildTint.apply(mi, id)
-		looks[BuildTint.pick(id)] = true
+		tlooks[BuildTint.pick(id)] = true
 		mi.free()
 	ok("tint_applies", tinted > 0, str(tinted))
-	ok("tint_varies", looks.size() >= 6, str(looks.size()))
+	ok("tint_varies", tlooks.size() >= 6, str(tlooks.size()))
 	ok("komainu", GlbKit.has("sf_komainu"))
 	print("R22_DRESS_ALL_PASS" if fails == 0 else "R22_DRESS_FAIL %d" % fails)
 	quit()
