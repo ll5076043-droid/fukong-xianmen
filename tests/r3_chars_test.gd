@@ -133,7 +133,7 @@ func run() -> void:
 		seen[clip] = true
 		var ch: Node3D = anim.chars[k]
 		var s := ch.transform.basis.get_scale().y
-		if absf(s * 1.82 - 1.24) > 0.05:
+		if absf(s * 1.82 - 1.24) > 0.08:    # v80 起身高 ±5%
 			height_ok = false
 		var ap2: AnimationPlayer = ch.get_node("AP")
 		if str(br["mode"]) == "arrive":
