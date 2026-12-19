@@ -6,7 +6,8 @@ render_mode cull_disabled;
 instance uniform vec3 robe_col : source_color = vec3(0.48, 0.62, 0.72);
 instance uniform vec3 trim_col : source_color = vec3(0.30, 0.45, 0.60);
 instance uniform vec3 sash_col : source_color = vec3(0.35, 0.52, 0.40);
-instance uniform vec3 sway = vec3(0.0);   // R14 ClothSway：袍摆惯性位移（模型米）
+instance uniform vec3 sway = vec3(0.0);
+instance uniform float pattern = 0.0;   // v80 CharDress：0 素面 1 下摆云纹带 2 袍身暗条纹 3 袖口宽边点纹   // R14 ClothSway：袍摆惯性位移（模型米）
 uniform sampler2D cloth_a : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D cloth_n : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform float tile = 4.0;
@@ -60,6 +61,29 @@ void fragment() {
 	float gem = abs(x) * 28.0 + abs(h - 0.02) * 13.0;
 	float clasp = front * (1.0 - smoothstep(0.93, 1.05, gem));
 	c = mix(c, mix(vec3(0.12,0.59,0.52),vec3(0.96,0.74,0.34),smoothstep(0.56,0.72,gem)),clasp);
+	// v80：每人不同的衣纹（静止姿态坐标，不随动作滑动），镜头远了随 fade 淡出细节
+	if (pattern > 0.5 && pattern < 1.5) {
+		// 下摆一圈如意云纹：滚边色的圆弧串
+		float hb = (h + 1.80) * 5.5;
+		vec2 q = vec2(fract(UV.x * 5.0) - 0.5, hb);
+		float ring = abs(length(q - vec2(0.0, 0.15)) - 0.30);
+		float cloud = (1.0 - smoothstep(0.035, 0.07, ring)) * step(abs(hb), 0.55) * step(-3.5, h);
+		float line = (1.0 - smoothstep(0.012, 0.03, abs(hb + 0.55))) * step(-3.5, h);
+		c = mix(c, trim_col, max(cloud, line) * 0.85 * skirt);
+	} else if (pattern > 1.5 && pattern < 2.5) {
+		// 袍身暗条纹（同色深浅），腰以下更明显
+		float st = 0.5 + 0.5 * sin(UV.x * 44.0);
+		c *= mix(1.0, 0.90 + 0.10 * st, step(h, 0.9) * (0.4 + 0.6 * skirt));
+	} else if (pattern > 2.5) {
+		// 袖口宽边 + 下摆宽边，边上一排小点
+		float cuffw = h < -3.5 ? (1.0 - smoothstep(0.10, 0.12, abs(UV.y - 1.80))) : 0.0;
+		float hem = (1.0 - smoothstep(0.10, 0.12, h + 1.72)) * step(-3.5, h);
+		float edge = max(cuffw, hem);
+		vec2 dq = vec2(fract(UV.x * 18.0) - 0.5, 0.0);
+		float dots = (1.0 - smoothstep(0.18, 0.26, length(dq))) * edge * fade;
+		c = mix(c, trim_col, edge * 0.8);
+		c = mix(c, vec3(0.95, 0.80, 0.45), dots * 0.7);
+	}
 	vec2 uv = UV * tile;
 	float d = dot(texture(cloth_a, uv).rgb, vec3(0.333));
 	// 近景布料避免纹理亮度与背光叠加到纯白，同时保留布纹层次。

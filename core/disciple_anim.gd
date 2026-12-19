@@ -158,6 +158,8 @@ func _make_char(key: float, rank: int) -> Node3D:
 	ch.set_meta("foot", fg)
 	ch.set_meta("rank", -1)
 	ch.set_meta("clip", "")
+	ch.set_meta("key", key)
+	ch.set_meta("g", g)
 	_paint(ch, rank)
 	return ch
 
@@ -191,12 +193,8 @@ func _paint(ch: Node3D, rank: int) -> void:
 	if int(ch.get_meta("rank")) == r:
 		return
 	ch.set_meta("rank", r)
-	var col: Array = ROBE_COLS[r]
-	for mi in ch.find_children("Robe", "MeshInstance3D", true, false):
-		var gi := mi as GeometryInstance3D
-		gi.set_instance_shader_parameter("robe_col", col[0])
-		gi.set_instance_shader_parameter("trim_col", col[1])
-		gi.set_instance_shader_parameter("sash_col", col[2])
+	# v80：配色、衣纹、发式、背剑、佩饰按种子各不相同（CharDress）
+	CharDress.dress(ch, float(ch.get_meta("key", 0.0)), int(ch.get_meta("g", 0)), r)
 
 
 ## 当前状态 -> 动作片段名
@@ -270,7 +268,7 @@ func char_xf(br: Dictionary) -> Transform3D:
 	elif str(br["mode"]) == "land":
 		pitch = FLY_PITCH * (1.0 - _smooth(land_u(br) / LAND_TOUCH))
 	var basis := Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, pitch)
-	return Transform3D(basis.scaled(Vector3.ONE * CH_SCALE), p + Vector3(0, y, 0))
+	return Transform3D(basis.scaled(Vector3.ONE * CH_SCALE * float(br.get("hk", 1.0))), p + Vector3(0, y, 0))
 
 
 ## 只给骨架降频，不改变走路速度。错开中景更新帧，切动作或从远景回来时立即采样。
@@ -526,6 +524,7 @@ func sync() -> void:
 			br = {"pos": p0, "yaw": float(d["seed"]) * 3.0, "phase": absf(float(d["seed"])) * 10.0, "mode": "arrive",
 				"act": "", "plan": {}, "target": p0, "from": p0, "fly_t": 0.0, "fly_len": 1.0, "wait": 0.0, "isl": -1}
 			br["yaw0"] = float(d["seed"])
+			br["hk"] = CharDress.pick(key, int(absf(key) * 1000.0) % 2, 0)["height"]   # v80：高矮略有不同
 			brains[key] = br
 		br["rank"] = int(d["rank"])
 		if use_chars and not chars.has(key):

@@ -161,7 +161,8 @@ func run() -> void:
 	b0["rank"] = 0
 	anim._write()
 	var c0: Color = robe0.get_instance_shader_parameter("robe_col")
-	ok("rank_recolors", c3 != c0 and c3.is_equal_approx(DiscipleAnim.ROBE_COLS[2][0]))
+	var pal := int(CharDress.pick(float(ch0.get_meta("key")), int(ch0.get_meta("g")), 2)["pal"])
+	ok("rank_recolors", c3 != c0 and c3.is_equal_approx(CharDress.PALETTES[2][pal][0]))
 	# 弟子离开：角色回收
 	var before := anim.chars.size()
 	var d_first: Dictionary = rt.state["disciples"][0]
