@@ -33,7 +33,9 @@ static func isle_layout(r: int, reg: Array) -> Vector3:
 	var H: Dictionary = reg[HOME]
 	var v := Vector2(float(R["x"]) - float(H["x"]), float(R["z"]) - float(H["z"]))
 	var d := clampf(v.length() * R_K, R_MIN, R_MAX)
-	var dir := v.normalized() if v.length() > 0.01 else Vector2(1, 0)
+	# v85：方向按九州真实方位（Geo），距离仍按原来的地图间距
+	var g := Geo.zhou_km(r) - Geo.zhou_km(HOME)
+	var dir := g.normalized() if g.length() > 0.01 else (v.normalized() if v.length() > 0.01 else Vector2(1, 0))
 	return Vector3(dir.x * d, 8.0 + IslandGen.h2(r, 31, 3) * 22.0, dir.y * d)
 
 

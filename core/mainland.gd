@@ -1,19 +1,20 @@
 class_name Mainland
 extends Node3D
 ## v77：云海之下的九州大地（只是画面，九州规则不变）。
-## 一整片起伏的山川（脊状噪声群山 + 两条蜿蜒大河 + 河谷平原），岛下方是开阔河谷；
-## 八州方位各有一座城池（城墙、城门、街巷屋舍、主殿/塔，插占据者的旗），城外有田畴、林木。
+## v85：地形换成真实地理（Geo：ETOPO 高程，1 单位 = 1 km，宗门正下方是豫州嵩山一带），
+## 黄河、长江等按水流汇集算出；八州城池落在《禹贡》九州的真实方位，城外有田畴、林木。
 ## 远看为主：在宗门镜头下透过云隙看到，雾把它压进远景。
 
 const SIZE := 2600.0         # 边长（米）
-const N := 168               # 每边顶点数
+const N := 360               # 每边顶点数（v85：168 → 360，约 7 km 一格）
+const VZ := 0.045            # 真实高程（米）到场景高度的倍数（青藏高原约 200，再被软封顶压在云海下）
 const BASE := -175.0         # 平原高度
 const AMP := 120.0           # 群山起伏
 const WATER_Y := BASE - 1.2
-const CITY_R := 300.0        # 城池离中心的距离（各州方位，与 WorldIsles 同方位）
+const CITY_R := 300.0        # （v85 起不用：城池在九州真实位置，见 Geo.zhou_km）
 const CITY_FLAT := 70.0      # 城池周围压平半径
 const B_K := 3.2             # 城中建筑放大（远看清楚）
-const TREE_N := 1400
+const TREE_N := 2600
 
 var runtime: GameRuntime
 var cities: Dictionary = {}  # 州序号 -> {pos, flag_mat}
@@ -44,48 +45,18 @@ func _ready() -> void:
 	sync()
 
 
-## 城池方位：与 WorldIsles 一样按九州地图方位（不含豫州）
+## 城池方位：九州真实位置（不含豫州，宗门在其上空）
 func _plan() -> void:
 	_city_pts.clear()
-	var reg: Array = []
-	if runtime != null and runtime.world != null:
-		reg = runtime.world.defs["REG"]
-	for r in reg.size():
+	for r in Geo.ZHOU.size():
 		if r == WorldIsles.HOME:
 			continue
-		var p := WorldIsles.isle_layout(r, reg)
-		var v := Vector2(p.x, p.z).normalized() * CITY_R
-		_city_pts.append([r, v.rotated(0.18)])   # 略错开，不被大岛正好挡住
-	# 两条大河：自西北流向东南、自东北流向西南，蜿蜒
-	_rivers = [_river(Vector2(-1250, -900), Vector2(1250, 700), 3.0, 140.0, 0.0),
-		_river(Vector2(1100, -1250), Vector2(-700, 1250), 2.2, 110.0, 1.7)]
-
-
-func _river(a: Vector2, b: Vector2, waves: float, amp: float, ph: float) -> Array:
-	var pts: Array = []
-	var side := (b - a).normalized().orthogonal()
-	for i in 65:
-		var u := float(i) / 64.0
-		pts.append(a.lerp(b, u) + side * sin(u * TAU * waves * 0.5 + ph) * amp + side * sin(u * TAU * 3.1 + ph * 2.0) * amp * 0.25)
-	return pts
-
-
-static func _seg_d(p: Vector2, a: Vector2, b: Vector2) -> float:
-	var ab := b - a
-	var t := clampf((p - a).dot(ab) / maxf(0.0001, ab.length_squared()), 0.0, 1.0)
-	return p.distance_to(a + ab * t)
+		_city_pts.append([r, Geo.zhou_km(r)])
 
 
 func river_d(p: Vector2) -> float:
-	var best := INF
-	for rv in _rivers:
-		for i in rv.size() - 1:
-			var a: Vector2 = rv[i]
-			var b: Vector2 = rv[i + 1]
-			if absf(p.x - a.x) > 400.0 and absf(p.x - b.x) > 400.0:
-				continue
-			best = minf(best, _seg_d(p, a, b))
-	return best
+	# 兼容旧接口：河心距离近似（河道影响 0..1 → 0..90）
+	return (1.0 - Geo.river(p.x, p.y)) * 90.0
 
 
 static func fbm(x: float, z: float, oct: int, seed: float) -> float:
@@ -99,30 +70,24 @@ static func fbm(x: float, z: float, oct: int, seed: float) -> float:
 	return s
 
 
-## 地面高度
+## 地面高度：真实高程 × VZ，加一点细碎起伏；大河下切，平原上的河道低于水面（显出水来）
 func height(x: float, z: float) -> float:
 	var p := Vector2(x, z)
-	# 脊状群山
-	var r := 0.0
-	var a := 0.55
-	var f := 1.0
-	for i in 5:
-		var n := 1.0 - absf(IslandGen.vnoise(x * 0.0021 * f, z * 0.0021 * f, 91.0 + i * 7.0) * 2.0 - 1.0)
-		r += a * n * n
-		a *= 0.5
-		f *= 2.1
-	var hills := fbm(x * 0.006, z * 0.006, 3, 51.0)
-	var h := pow(r, 1.6) * AMP * 1.25 + hills * 18.0
-	# 中央河谷（宗门正下方开阔）
-	var dc := p.length()
-	h *= smoothstep(160.0, 520.0, dc) * 0.85 + 0.15
+	var hm := Geo.height_m(x, z)
+	var h := 0.0
+	if hm <= 0.0:
+		h = -3.0 - minf(-hm * 0.01, 12.0)
+	else:
+		var detail := (fbm(x * 0.05, z * 0.05, 3, 51.0) - 0.5) * (1.5 + hm * 0.004)
+		h = 0.6 + hm * VZ + detail
+		var rv := Geo.river(x, z)
+		if rv > 0.0:
+			var low := 1.0 - smoothstep(12.0, 30.0, h)
+			h = lerpf(h - rv * minf(h * 0.3, 14.0), lerpf(h, -3.5, smoothstep(0.3, 0.75, rv)), low)
 	# 城池压平
 	for c in _city_pts:
 		var dd := p.distance_to(c[1] as Vector2)
-		h = lerpf(6.0, h, smoothstep(CITY_FLAT, CITY_FLAT * 2.2, dd))
-	# 河道
-	var rd := river_d(p)
-	h = lerpf(-6.0, h, smoothstep(14.0, 90.0, rd))
+		h = lerpf(6.0, h, smoothstep(CITY_FLAT, CITY_FLAT * 1.8, dd))
 	# 山顶压在云海以下（软封顶，不穿出云海、不顶到小岛）
 	const CAP := 128.0
 	if h > CAP * 0.75:
@@ -145,18 +110,18 @@ func _mat() -> ShaderMaterial:
 
 
 func _col(h: float, slope: float, x: float, z: float) -> Color:
-	var t := (h - BASE) / AMP
-	var n := IslandGen.vnoise(x * 0.01, z * 0.01, 7.0)
-	var c := Color(0.72, 0.86, 0.55).lerp(Color(0.46, 0.62, 0.40), n)     # 平原草
+	var n := IslandGen.vnoise(x * 0.05, z * 0.05, 7.0) - 0.5
+	var hm := Geo.height_m(x, z)
+	var c := Geo.color(hm, slope, x, z, n)
+	if hm > 0.0:
+		# 大河：平原上的水由水面表现，这里给河岸一道湿润的深色
+		c = c.lerp(Color(0.30, 0.40, 0.30), smoothstep(0.2, 0.5, Geo.river(x, z)) * 0.5)
 	# 田畴：城池附近条纹
 	for cp in _city_pts:
 		var d := Vector2(x, z).distance_to(cp[1] as Vector2)
-		if d > CITY_FLAT * 0.9 and d < CITY_FLAT * 2.4:
+		if d > CITY_FLAT * 0.9 and d < CITY_FLAT * 2.4 and hm > 0.0:
 			var stripe := fmod(absf(x * 0.7 + z * 0.3) / 18.0, 1.0)
-			c = c.lerp(Color(0.86, 0.80, 0.46) if stripe < 0.5 else Color(0.58, 0.74, 0.36), 0.55)
-	c = c.lerp(Color(0.30, 0.44, 0.30), smoothstep(0.25, 0.55, t))         # 山林
-	c = c.lerp(Color(0.62, 0.60, 0.56), smoothstep(0.45, 0.85, slope + t * 0.4))   # 岩
-	c = c.lerp(Color(0.97, 0.97, 1.0), smoothstep(0.92, 1.12, t + n * 0.1))  # 雪顶
+			c = c.lerp(Color(0.86, 0.80, 0.46) if stripe < 0.5 else Color(0.58, 0.74, 0.36), 0.45)
 	return c
 
 
@@ -292,11 +257,11 @@ func _build_forest() -> void:
 		var x := (IslandGen.h2(tries, 1, 41.0) - 0.5) * SIZE * 0.9
 		var z := (IslandGen.h2(tries, 2, 41.0) - 0.5) * SIZE * 0.9
 		var h := height(x, z)
-		var t := (h - BASE) / AMP
-		if t < 0.06 or t > 0.6:
+		var hm := Geo.height_m(x, z)
+		if hm < 150.0 or hm > 2800.0 or h < BASE + 3.0:
 			continue
-		if fbm(x * 0.004, z * 0.004, 2, 77.0) < 0.42:
-			continue    # 成片的林，不是均匀撒
+		if fbm(x * 0.004, z * 0.004, 2, 77.0) < 0.62 - Geo.moisture(x, z) * 0.3:
+			continue    # 成片的林，湿润的南方多、干旱的西北少
 		var s := 1.6 + IslandGen.h2(tries, 3, 41.0) * 1.2
 		_forest_xf.append_array([x, h - 0.5, z, IslandGen.h2(tries, 4, 41.0) * TAU, s])
 		xs.append(Transform3D(Basis(Vector3.UP, IslandGen.h2(tries, 4, 41.0) * TAU).scaled(Vector3.ONE * s), Vector3(x, h - 0.5, z)))

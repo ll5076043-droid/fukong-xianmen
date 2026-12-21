@@ -1,5 +1,6 @@
 extends Node3D
-## 九州大地图（静态样机）：程序生成地形（一个网格）、地标合批、军队与旗帜用 MultiMesh。
+## 九州大地图：v85 起地形用真实地理（Geo：ETOPO 高程 + 水流汇集算出的河道），九州按《禹贡》方位落位；
+## 地标合批、军队与旗帜用 MultiMesh。
 
 signal region_selected(r: int)
 var runtime: GameRuntime
@@ -10,21 +11,29 @@ var _live_signature := ""
 var _live_timer := 0.0
 var _tap_start := Vector2.ZERO
 const REGION_AT := [4,1,2,5,8,0,6,7,3]
-const SIZE := 220.0
-const N := 110
-const CENTERS := [Vector2(0, 0), Vector2(-70, -60), Vector2(10, -80), Vector2(75, -55), Vector2(-85, 10),
-	Vector2(80, 15), Vector2(-60, 75), Vector2(5, 85), Vector2(70, 78)]
+const SIZE := 650.0          # v85：覆盖 2600 km（豫州为中心），原来 220
+const N := 260
+const S := SIZE / (2.0 * Geo.HALF)    # 每公里多少地图单位
+const VZ := 0.0065                    # 高程（米）到地图高度的倍数（青藏高原约 29）
+## 各槽位（REGION_AT 顺序）的地图坐标，由九州真实方位换算
+static var CENTERS: Array = _centers()
+
+
+static func _centers() -> Array:
+	var out: Array = []
+	for i in REGION_AT.size():
+		out.append(Geo.zhou_km(REGION_AT[i]) * S)
+	return out
 const TINTS := [Color(0.95, 0.8, 0.4), Color(0.8, 0.3, 0.3), Color(0.9, 0.55, 0.25), Color(0.95, 0.85, 0.3),
 	Color(0.55, 0.7, 0.4), Color(0.4, 0.6, 0.85), Color(0.5, 0.75, 0.55), Color(0.75, 0.5, 0.8), Color(0.6, 0.2, 0.25)]
 ## 任务9：首领模型高度（原 20，默认缩放下只有二十几像素；v23 放大并转向镜头）
 const LEADER_SIZE := 30.0  # v62 巨像高度，名牌在头顶上方
 const LEADERS := ["", "leader_dazhou", "leader_fenxiang", "leader_jinlian", "leader_sanxiu",
 	"leader_tianjian", "leader_wanshou", "leader_xuannv", "leader_xuesha"]
-const RIVER := [Vector2(-120, -25), Vector2(-55, -28), Vector2(-22, 12), Vector2(30, 6), Vector2(58, 40), Vector2(120, 52)]
 
 
 func _ready() -> void:
-	sky_look = SkyLook.create(self, "map", -20.0, 260.0)
+	sky_look = SkyLook.create(self, "map", -20.0, 700.0)
 	add_child(_terrain())
 	add_child(_landmarks())
 	_leaders()
@@ -37,12 +46,15 @@ func _ready() -> void:
 	cam.yaw = 0.0
 	cam.dist = 170.0
 	cam.min_d = 60.0
-	cam.max_d = 600.0
+	cam.max_d = 1100.0
 	add_child(cam)
+	# v85：镜头对准九州（豫州偏西，把梁州也框进来）
+	cam.target = Vector3(-40.0, 0.0, 10.0)
+	cam.bound = SIZE * 0.45
 	var viewport_size:=get_viewport().get_visible_rect().size
 	var aspect:float=viewport_size.x/maxf(1,viewport_size.y)
-	cam.dist=clampf(maxf(115/(tan(deg_to_rad(25.0))*aspect),115/tan(deg_to_rad(25.0))),180,540)
-	cam.far=1200
+	cam.dist=clampf(maxf(150/(tan(deg_to_rad(25.0))*aspect),150/tan(deg_to_rad(25.0))),240,560)
+	cam.far=2400
 	cam.apply()
 
 
@@ -76,16 +88,6 @@ func _fbm(x: float, z: float) -> float:
 	return v / 0.9375
 
 
-func _river_dist(p: Vector2) -> float:
-	var best := INF
-	for i in RIVER.size() - 1:
-		var a: Vector2 = RIVER[i]
-		var b: Vector2 = RIVER[i + 1]
-		var t := clampf((p - a).dot(b - a) / (b - a).length_squared(), 0.0, 1.0)
-		best = minf(best, p.distance_to(a + (b - a) * t))
-	return best
-
-
 func _region(p: Vector2) -> Vector3:
 	var d1 := INF
 	var d2 := INF
@@ -101,51 +103,80 @@ func _region(p: Vector2) -> Vector3:
 	return Vector3(idx, d1, d2)
 
 
+func _km(x: float, z: float) -> Vector2:
+	return Vector2(x, z) / S
+
+
+## 地图高度：真实高程按 VZ 压缩；大河下切一点，海面以下压到 -0.3 由水面颜色表现
 func height(x: float, z: float) -> float:
-	var p := Vector2(x, z)
-	var h := (_fbm(x * 0.018, z * 0.018) - 0.42) * 9.0 + 2.2
-	var r := _region(p)
-	var border := clampf(1.0 - (r.z - r.y) / 16.0, 0.0, 1.0)
-	# 山脊沿边界断续起伏：低频噪声决定山段与缺口，高频噪声做峰谷
-	var seg := smoothstep(0.32, 0.62, _fbm(x * 0.035 + 31.0, z * 0.035 - 17.0))
-	var peaks := 3.0 + 14.0 * pow(_fbm(x * 0.09 + 7.0, z * 0.09), 1.6)
-	var wide := clampf(1.0 - (r.z - r.y) / (12.0 + 10.0 * _noise(x * 0.05, z * 0.05)), 0.0, 1.0)
-	h += wide * wide * peaks * (0.25 + 0.75 * seg) + border * 0.0
-	h = minf(h, lerpf(-1.6, h, smoothstep(2.5, 7.0, _river_dist(p))))
+	var k := _km(x, z)
+	var hm := Geo.height_m(k.x, k.y)
+	if hm <= 0.0:
+		return hm * 0.002 - 0.05
+	var h := 0.25 + hm * VZ
+	h -= Geo.river(k.x, k.y) * minf(1.2, h * 0.5)
+	# 四海：地图外缘沉入海中，不留一道硬切边
 	var e := maxf(absf(x), absf(z)) / (SIZE * 0.5)
-	h -= smoothstep(0.82, 1.0, e) * 14.0
-	return h
+	return lerpf(h, -0.4, smoothstep(0.86, 0.98, e))
 
 
-func _color(h: float, region: int, x: float, z: float) -> Color:
-	if h <= 0.0:
-		return Color(0.24, 0.5, 0.72).lerp(Color(0.12, 0.32, 0.56), clampf(-h / 2.0, 0.0, 1.0))
-	var c := Color(0.86, 0.8, 0.58).lerp(Color(0.38, 0.62, 0.27), smoothstep(0.3, 1.2, h))
-	c = c.lerp(Color(0.2, 0.44, 0.2), smoothstep(3.0, 7.0, h) * 0.6)
-	c = c.lerp(Color(0.52, 0.48, 0.42), smoothstep(8.0, 12.0, h))
-	c = c.lerp(Color(0.95, 0.95, 0.97), smoothstep(13.5, 16.0, h))
-	var n := _noise(x * 0.15, z * 0.15) - 0.5
-	c = c.lightened(n * 0.1) if n > 0.0 else c.darkened(-n * 0.1)
-	return c.lerp(TINTS[region], 0.12)
+## 九州范围内按州淡淡着色（离州中心太远的边地不染）
+func _color(x: float, z: float, hm: float, slope: float) -> Color:
+	var k := _km(x, z)
+	var c := Geo.color(hm, slope, k.x, k.y, _noise(x * 0.4, z * 0.4) - 0.5)
+	if hm > 0.0:
+		var rv := Geo.river(k.x, k.y)
+		c = c.lerp(Color(0.26, 0.50, 0.66), smoothstep(0.35, 0.7, rv))
+		var r := _region(Vector2(x, z))
+		var inside := 1.0 - smoothstep(55.0, 95.0, r.y)
+		var edge := smoothstep(0.0, 3.0, r.z - r.y)
+		c = c.lerp(TINTS[int(r.x)], 0.16 * inside * edge)
+		c = c.darkened(0.18 * inside * (1.0 - edge))   # 州界一道暗线
+	return c
 
 
-## 共享顶点 + 索引：法线平滑、颜色渐变，消除台阶感；水面压平在 -0.3。
+## 共享顶点 + 索引：法线平滑、颜色渐变。
 func _terrain() -> MeshInstance3D:
 	var step := SIZE / N
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var hs := PackedFloat32Array()
+	var hms := PackedFloat32Array()
+	hs.resize((N + 1) * (N + 1))
+	hms.resize((N + 1) * (N + 1))
 	for j in N + 1:
 		for i in N + 1:
 			var x := -SIZE * 0.5 + i * step
 			var z := -SIZE * 0.5 + j * step
-			var h := height(x, z)
-			st.set_color(_color(h, int(_region(Vector2(x, z)).x), x, z))
-			st.add_vertex(Vector3(x, h if h > 0.0 else -0.3, z))
+			var k := _km(x, z)
+			hms[j * (N + 1) + i] = Geo.height_m(k.x, k.y)
+			hs[j * (N + 1) + i] = height(x, z)
+	var verts := PackedVector3Array()
+	var cols := PackedColorArray()
+	verts.resize(hs.size())
+	cols.resize(hs.size())
+	for j in N + 1:
+		for i in N + 1:
+			var x := -SIZE * 0.5 + i * step
+			var z := -SIZE * 0.5 + j * step
+			var o := j * (N + 1) + i
+			var hl := hs[j * (N + 1) + maxi(0, i - 1)]
+			var hr := hs[j * (N + 1) + mini(N, i + 1)]
+			var hu := hs[maxi(0, j - 1) * (N + 1) + i]
+			var hd := hs[mini(N, j + 1) * (N + 1) + i]
+			var slope := 1.0 - Vector3(hl - hr, 2.0 * step, hu - hd).normalized().y
+			verts[o] = Vector3(x, maxf(hs[o], -0.3), z)
+			cols[o] = _color(x, z, hms[o] if hs[o] > 0.0 else minf(hms[o], -20.0), slope * 4.0)
+	var idx := PackedInt32Array()
 	for j in N:
 		for i in N:
 			var a := j * (N + 1) + i
-			for k in [a, a + 1, a + N + 1, a + 1, a + N + 2, a + N + 1]:
-				st.add_index(k)
+			idx.append_array([a, a + 1, a + N + 1, a + 1, a + N + 2, a + N + 1])
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for o in verts.size():
+		st.set_color(cols[o])
+		st.add_vertex(verts[o])
+	for k in idx:
+		st.add_index(k)
 	st.generate_normals()
 	var mat := StandardMaterial3D.new()
 	mat.vertex_color_use_as_albedo = true
@@ -208,12 +239,13 @@ func _landmarks() -> MeshInstance3D:
 		c.add(city, Prefab.place(city, 10.0, Vector3(p.x + 12, _gy(p.x + 12, p.y - 5), p.y - 5), i * 40.0))
 	var n := 0
 	var k := 0
-	while n < 70 and k < 600:
+	while n < 160 and k < 3000:
 		k += 1
-		var x := (_hash(k, 11) - 0.5) * SIZE * 0.85
-		var z := (_hash(k, 23) - 0.5) * SIZE * 0.85
+		var x := (_hash(k, 11) - 0.5) * SIZE * 0.7
+		var z := (_hash(k, 23) - 0.5) * SIZE * 0.7
 		var h := height(x, z)
-		if h > 1.2 and h < 8.0:
+		var kk := _km(x, z)
+		if h > 2.0 and h < 14.0 and Geo.moisture(kk.x, kk.y) > 0.35:
 			c.add("pine_tree", Prefab.place("pine_tree", 3.5 + _hash(k, 5) * 2.0, Vector3(x, h - 0.2, z), k * 33.0))
 			n += 1
 	return c.build("Landmarks")
@@ -229,12 +261,12 @@ func _clouds() -> void:
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.mesh = Prefab.get_mesh("fx_cloud_puff")
-	mm.instance_count = 18
-	for i in 18:
+	mm.instance_count = 40
+	for i in 40:
 		var x := (_hash(i, 77) - 0.5) * SIZE * 0.9
 		var z := (_hash(i, 91) - 0.5) * SIZE * 0.9
-		var w := 16.0 + _hash(i, 3) * 14.0
-		mm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, i * 1.3), Vector3(x, 26.0 + _hash(i, 9) * 8.0, z)) * Prefab.fit("fx_cloud_puff", w, true))
+		var w := 26.0 + _hash(i, 3) * 24.0
+		mm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, i * 1.3), Vector3(x, 40.0 + _hash(i, 9) * 10.0, z)) * Prefab.fit("fx_cloud_puff", w, true))
 	var mmi := MultiMeshInstance3D.new()
 	mmi.name = "Clouds"
 	mmi.multimesh = mm
@@ -335,7 +367,7 @@ func _process(delta:float)->void:
 			if not _mission_nodes.has(int(m["id"])):continue
 			var to:Vector2=CENTERS[REGION_AT.find(int(m["r"]))]
 			var t:float=m["p"] if m["ph"]=="go" else (1.0 if m["ph"]=="stay" else 1.0-m["p"])
-			var p:=CENTERS[0].lerp(to,t*t*(3-2*t))
+			var p:Vector2=(CENTERS[0] as Vector2).lerp(to,t*t*(3-2*t))
 			_mission_nodes[int(m["id"])].position=Vector3(p.x,_gy(p.x,p.y)+8+sin(t*PI)*14,p.y)
 func _unhandled_input(event:InputEvent)->void:
 	if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT:

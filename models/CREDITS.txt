@@ -1,5 +1,10 @@
 模型与贴图署名
 
+【地理数据】
+· 九州大地图与云海下大地的地形：NOAA ETOPO1 全球高程（美国国家海洋和大气管理局，公有领域）
+  https://www.ncei.noaa.gov/products/etopo-global-relief-model
+  河道按水流汇集自行计算，思路参考 redblobgames/mapgen4（Apache-2.0）与 fabio-t/terrain-generator（Apache-2.0）
+
 【CC BY 4.0 模型（需署名）】
 · 演武场：“Ancient Chinese Arena” 作者 zhuoyi0904
   https://sketchfab.com/3d-models/1bb1d60f152f4c9795ec8a411404efdf

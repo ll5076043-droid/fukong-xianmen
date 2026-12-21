@@ -35,6 +35,21 @@ func run() -> void:
 		var v: Vector3 = vs[i]
 		if absf(ml.height(v.x, v.z) - v.y) > 0.05: same = false
 	ok("bake_matches", same)
+	# v85：真实地理：宗门正下方（豫州）是陆地，东边远处是海（黄海）
+	ok("geo_home_land", Geo.height_m(0, 0) > 0.0, str(Geo.height_m(0, 0)))
+	ok("geo_east_sea", Geo.height_m(900, 100) < 0.0, str(Geo.height_m(900, 100)))
+	ok("geo_tibet_high", Geo.height_m(-1200, 300) > 2500.0, str(Geo.height_m(-1200, 300)))
+	var dir_ok := true
+	for r in 9:
+		if r == WorldIsles.HOME: continue
+		var il := WorldIsles.isle_layout(r, rt.world.defs["REG"])
+		var g := (Geo.zhou_km(r) - Geo.zhou_km(WorldIsles.HOME)).normalized()
+		if Vector2(il.x, il.z).normalized().dot(g) < 0.99: dir_ok = false
+	ok("isles_real_dir", dir_ok)
+	var MapS: GDScript = load("res://scenes/map.gd")
+	var cs: Array = MapS.get("CENTERS")
+	ok("map_centers_geo", cs.size() == 9 and (cs[0] as Vector2).length() < 0.01 and (cs[1] as Vector2).distance_to(Geo.zhou_km(1) * float(MapS.get_script_constant_map()["S"])) < 0.01)
+	ok("geo_rivers", Geo.rivers(20000.0).size() >= 2, str(Geo.rivers(20000.0).size()))
 	ok("forest", ml.forest != null and ml.forest.multimesh.instance_count > 500, str(ml.forest.multimesh.instance_count if ml.forest else 0))
 	var tm := Mainland.far_tree_mesh()
 	var tt := (tm.surface_get_arrays(0)[Mesh.ARRAY_INDEX] as PackedInt32Array).size() / 3 if tm.surface_get_arrays(0)[Mesh.ARRAY_INDEX] != null else (tm.surface_get_arrays(0)[Mesh.ARRAY_VERTEX] as PackedVector3Array).size() / 3
@@ -44,8 +59,7 @@ func run() -> void:
 	for r in ml.cities:
 		var n: Node3D = ml.cities[r]["node"]
 		if n.get_node_or_null("g_palace") == null: all_palace = false
-		var d := Vector2(n.position.x, n.position.z).length()
-		if absf(d - Mainland.CITY_R) > 1.0: all_palace = false
+		if Vector2(n.position.x, n.position.z).distance_to(Geo.zhou_km(int(r))) > 1.0: all_palace = false
 	ok("city_palace", all_palace)
 	rt.world.W["regions"][0]["own"] = "P"
 	ml.sync()
