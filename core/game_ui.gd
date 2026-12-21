@@ -1469,8 +1469,9 @@ func _bad_color() -> Color:
 	return Color("ffb26b") if AppSettings.get_b("colorblind") else Color("edba8c")
 
 
-const WHATS_NEW := """· 程序生成的宗门建筑也按座换屋顶瓦色、墙色、木色，和模型建筑一样不再千篇一律
-· 上一版：门前石狮换成实物扫描的一对石狮；模型建筑按座换瓦色、墙色、柱色"""
+const WHATS_NEW := """· 弟子发色各不相同：乌黑、黑褐、栗色、青黑、深棕，发髻跟着头发同色
+· 门前石狮换高精度版本（约 5.2 万面、2048 贴图），近看石纹更清楚
+· 上一版：程序生成的建筑也按座换瓦色、墙色、木色"""
 
 
 func settings_page() -> void:

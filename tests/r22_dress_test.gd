@@ -82,6 +82,12 @@ func run() -> void:
 				var gk: String = SV.variant_of(k, lv, id)
 				if gk != "" and not ResourceLoader.exists(GlbKit.BAKED_DIR + gk + ".res"): miss.append(gk)
 	ok("variants_baked", miss.is_empty(), str(miss))
+	# v84：发色
+	var hc := {}
+	for i in 60:
+		hc[CharDress.pick(float(i) * 1.37 + 0.11, i % 2, 0)["hcol"]] = true
+	ok("hair_colours", hc.size() >= 4, str(hc.keys()))
+	ok("hair_shader", (load("res://models/chars/mat_locks.tres") as ShaderMaterial).shader.code.contains("hair_tint"))
 	# v82：建筑换色
 	ok("tint_parts", BuildTint.part_of("temple_age3_roof") == 0 and BuildTint.part_of("house_age2_plaster") == 1 and BuildTint.part_of("Red_Dark") == 2 and BuildTint.part_of("Beam") == -1)
 	var tinted := 0

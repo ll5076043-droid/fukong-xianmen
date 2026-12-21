@@ -7,6 +7,7 @@ code = "shader_type spatial;
 uniform sampler2D strands : source_color, filter_linear_mipmap;
 uniform vec3 ink : source_color = vec3(0.21,0.20,0.24);
 instance uniform vec3 sway = vec3(0.0);
+instance uniform vec3 hair_tint = vec3(1.0);   // v84：每人发色（CharDress 设置）
 // R14 ClothSway：发尾随身体惯性摆动；按离头顶的距离加权，发饰（顶点 alpha 低）不动。
 void vertex() {
 	float w = clamp((1.74 - VERTEX.y) / 0.26, 0.0, 1.0);
@@ -15,7 +16,7 @@ void vertex() {
 }
 void fragment() {
 	// 发饰的颜色烘在顶点上；不输出 ALPHA，保持不透明批次。
-	vec3 hair = texture(strands, UV).rgb * ink;
+	vec3 hair = texture(strands, UV).rgb * ink * hair_tint;
 	vec3 metal = OUTPUT_IS_SRGB ? COLOR.rgb : pow(COLOR.rgb, vec3(2.2));
 	ALBEDO = mix(metal, hair, COLOR.a);
 	ROUGHNESS = mix(0.36,0.63,COLOR.a);

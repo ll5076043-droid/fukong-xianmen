@@ -39,6 +39,20 @@ static func h(key: float, i: int) -> float:
 	return v - floorf(v)
 
 
+## v84：发色（乘在原来的墨色上）：乌黑、黑褐、栗色、青黑、深棕
+const HAIR_TINTS := [Vector3(1.0, 1.0, 1.0), Vector3(1.45, 1.12, 0.82), Vector3(1.95, 1.25, 0.78), Vector3(0.82, 0.95, 1.35), Vector3(1.6, 1.22, 0.95)]
+const HAIR_W := [0.40, 0.22, 0.12, 0.14, 0.12]
+
+
+static func hair_tint_of(key: float) -> int:
+	var x := h(key, 8)
+	for i in HAIR_W.size():
+		x -= float(HAIR_W[i])
+		if x < 0.0:
+			return i
+	return 0
+
+
 ## 一个弟子的装扮选择（只由种子和品级决定，存档读回来样子不变）
 static func pick(key: float, g: int, r: int) -> Dictionary:
 	var hair := int(h(key, 1) * HAIR_STYLES)
@@ -51,6 +65,7 @@ static func pick(key: float, g: int, r: int) -> Dictionary:
 		"sword": h(key, 5) < (0.25 + 0.15 * float(r)),
 		"belt": int(h(key, 6) * 3.0) % 3,     # 0 无，1 玉佩，2 葫芦
 		"height": 0.95 + h(key, 7) * 0.10,
+		"hcol": hair_tint_of(key),
 	}
 
 
@@ -64,8 +79,22 @@ static func dress(ch: Node3D, key: float, g: int, r: int) -> Dictionary:
 		gi.set_instance_shader_parameter("trim_col", col[1])
 		gi.set_instance_shader_parameter("sash_col", col[2])
 		gi.set_instance_shader_parameter("pattern", float(p["pat"]))
+	set_hair_tint(ch, HAIR_TINTS[int(p["hcol"])])
 	accessorize(ch, g, int(p["hair"]), bool(p["sword"]), int(p["belt"]), col[1])
 	return p
+
+
+## 头发和发髻（Dress_Hair）一起换色
+static func set_hair_tint(ch: Node3D, t: Vector3) -> void:
+	var sk := ch.get_node_or_null("Armature/Skeleton3D")
+	if sk == null:
+		return
+	var hm := sk.get_node_or_null("Hair") as GeometryInstance3D
+	if hm != null:
+		hm.set_instance_shader_parameter("hair_tint", t)
+	var dm := sk.get_node_or_null("Dress_Hair/Mesh") as GeometryInstance3D
+	if dm != null:
+		dm.set_instance_shader_parameter("hair_tint", t)
 
 
 ## 只挂发饰 / 背剑 / 佩饰（长老、掌门等自带袍色的人物用）。hair 4 = 只戴冠不加髻（配银发）
@@ -79,6 +108,13 @@ static func accessorize(ch: Node3D, g: int, hair: int, sword: bool, belt: int, r
 		for mi in ch.find_children("Robe", "MeshInstance3D", true, false):
 			(mi as GeometryInstance3D).set_instance_shader_parameter("pattern", float(pattern))
 	_attach(sk, "Head", "Dress_Hair", _hair_mesh(g, hair, ribbon))
+	# v84：新挂的发髻跟着头发的颜色走
+	var hm := sk.get_node_or_null("Hair") as GeometryInstance3D
+	var dm := sk.get_node_or_null("Dress_Hair/Mesh") as GeometryInstance3D
+	if hm != null and dm != null:
+		var t: Variant = hm.get_instance_shader_parameter("hair_tint")
+		if t is Vector3:
+			dm.set_instance_shader_parameter("hair_tint", t)
 	if sword:
 		_attach(sk, "spine_03", "Dress_Sword", _sword_mesh())
 	if belt > 0:
