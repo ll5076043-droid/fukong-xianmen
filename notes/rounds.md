@@ -159,3 +159,9 @@ Known open: robe self-shadow speckles, beast.gdshader untested on device, owner 
 - core/arch.gdshader: instance uniforms roof_tint / wall_tint / wood_tint, applied via the shader's w_roof / w_plaster / w_wood weights (only when detail_on, i.e. not on low quality).
 - BuildTint.apply_inst(gi, id) sets them from the same ROOF/WALL/PILLAR palettes; sect.gd ArchGen branch uses it (StandardMaterial GlbKit meshes still use BuildTint.apply). Test r22 proc_tint.
 - No new assets; APK size unchanged.
+
+## v84 vc84 8.44.0 (2026-12-21, tag v84-8.44.0)
+- Owner 2026-12-21: APK size unlimited, make it finer.
+- Hair colour: mat_locks.tres instance uniform hair_tint; CharDress.HAIR_TINTS (5, weighted), pick()["hcol"], set_hair_tint (Hair + Dress_Hair/Mesh); accessorize copies Hair's tint to new bun. Elders untouched (silver).
+- Komainu re-made at simplify 0.4 (~52k tris pair) + 2048 textures (8.6 MB glb). APK 212 MB (+17 MB).
+- Note: Seahill (256 px) and vinish (≤512 px) textures are native size, not downscaled by us.
