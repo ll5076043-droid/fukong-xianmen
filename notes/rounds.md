@@ -154,3 +154,8 @@ Known open: robe self-shadow speckles, beast.gdshader untested on device, owner 
 - Lions: cz_guardian_lion_pair (blocky) removed; sf_komainu = "Lion-dog (Komainu, from Yasui-konpiragu Kyoto)" by Yu (FFT_kedar), CC BY 4.0, Sketchfab 4k GLB → weld + simplify 0.1 (~15k tris pair) + 1024 textures → models/sf/komainu_pair.glb. Credited in models/CREDITS.txt. (Dr. Lim "Chinese Guardian Lion" scan rejected: it's a head on a table.) Sketchfab downloads: API needs OAuth (session cookie rejected, curl hits WAF) → use browser session "sketchfab" pressing DOWNLOAD; file lands in /workspace/web/downloads.
 - core/build_tint.gd BuildTint: per-building-id albedo multipliers by material name (roof/ridge, plaster/wall/brick, pillar/red*), cached duplicated materials; applied to GlbKit variant buildings in sect.gd.
 - APK +8.8 MB.
+
+## v83 vc83 8.43.0 (2026-12-21, tag v83-8.43.0)
+- core/arch.gdshader: instance uniforms roof_tint / wall_tint / wood_tint, applied via the shader's w_roof / w_plaster / w_wood weights (only when detail_on, i.e. not on low quality).
+- BuildTint.apply_inst(gi, id) sets them from the same ROOF/WALL/PILLAR palettes; sect.gd ArchGen branch uses it (StandardMaterial GlbKit meshes still use BuildTint.apply). Test r22 proc_tint.
+- No new assets; APK size unchanged.
