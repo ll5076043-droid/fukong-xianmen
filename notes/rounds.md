@@ -165,3 +165,13 @@ Known open: robe self-shadow speckles, beast.gdshader untested on device, owner 
 - Hair colour: mat_locks.tres instance uniform hair_tint; CharDress.HAIR_TINTS (5, weighted), pick()["hcol"], set_hair_tint (Hair + Dress_Hair/Mesh); accessorize copies Hair's tint to new bun. Elders untouched (silver).
 - Komainu re-made at simplify 0.4 (~52k tris pair) + 2048 textures (8.6 MB glb). APK 212 MB (+17 MB).
 - Note: Seahill (256 px) and vinish (≤512 px) textures are native size, not downscaled by us.
+
+## v85 vc85 8.45.0 (2026-12-21, tag v85-8.45.0)
+- Owner asked: bigger map; land under the floating isles should use real geography; look at code-made games on GitHub (refs in notes/geo-refs.md).
+- tools/geo/build_geo.py: NOAA ETOPO1 (ERDDAP etopo180 csv, stride 2 = 2 arc-min, kept in /workspace/work/assets/dem) → 512² equidistant grid centred 113.6E 34.7N ±1300 km → models/geo/height.bin, river.bin (river influence), rivers.json. Priority-flood fill with random tie-break + flood-parent routing in flats (organic rivers), D8 on slopes, flow accumulation, river threshold 380 cells.
+- core/geo.gd (Geo): height_m, river, moisture, color, zhou_km (禹贡 positions, REG order 雍冀青梁豫徐荆扬兖), rivers().
+- map.gd: SIZE 220→650 (2600 km), N 260, CENTERS computed from Geo (static var), sea edge falloff, region tint inside 九州, camera target (-40,0,10).
+- mainland.gd: 1 unit = 1 km, N 360, VZ 0.045, real heights, river carving, cities at real zhou positions, forest by moisture (2600). Rebaked models/mainland.
+- WorldIsles.isle_layout direction from Geo (distance unchanged).
+- export include_filter adds models/geo/*.bin, *.json. APK 215 MB.
+- Shots via tests/r24_geo_shots.gd (PART=map|sect; sect part slow ~3 min under llvmpipe, RSS ~2.9 GB; don't run with other Godot jobs).
