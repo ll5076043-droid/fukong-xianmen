@@ -46,7 +46,7 @@ func run() -> void:
 	var ui_src := FileAccess.get_file_as_string("res://core/game_ui.gd")
 	ok("credits_in_settings", ui_src.contains("res://models/CREDITS.txt"))
 	var pre := FileAccess.get_file_as_string("res://export_presets.cfg")
-	ok("txt_exported", pre.contains("include_filter=\"*.txt\""))
+	ok("txt_exported", pre.contains("include_filter=\"*.txt") and pre.contains("models/geo/*.bin"))
 	print("R2_GLB n=%d fails=%d" % [n, fails])
 	if fails == 0:
 		print("R2_GLB_ALL_PASS")
