@@ -24,6 +24,10 @@ uniform float roof_scale = 0.55;
 uniform float wood_scale = 0.45;
 uniform float stone_scale = 0.38;
 uniform float plaster_scale = 0.3;
+// v83：每座建筑各自的瓦色、墙色、木色倍数（BuildTint.apply 设置，默认不变色）
+instance uniform vec3 roof_tint = vec3(1.0);
+instance uniform vec3 wall_tint = vec3(1.0);
+instance uniform vec3 wood_tint = vec3(1.0);
 
 varying vec3 v_p;
 varying vec3 v_n;
@@ -98,6 +102,7 @@ void fragment() {
 			wsum += w_plaster;
 		}
 		c *= mix(1.0, detail, strength / 0.55);
+		c *= mix(vec3(1.0), roof_tint, w_roof) * mix(vec3(1.0), wall_tint, w_plaster) * mix(vec3(1.0), wood_tint, w_wood);
 		tn = normalize(tn);
 		vec3 wn = normalize(t * tn.x + b * tn.y * -1.0 + n * tn.z);
 		vec3 mixed = normalize(mix(n, wn, clamp(bump * 4.0, 0.0, 1.0)));

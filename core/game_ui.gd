@@ -1469,9 +1469,8 @@ func _bad_color() -> Color:
 	return Color("ffb26b") if AppSettings.get_b("colorblind") else Color("edba8c")
 
 
-const WHATS_NEW := """· 门前石狮换成实物扫描的一对石狮（带石纹细节），原来的方块石狮不用了
-· 同款建筑按座换屋顶瓦色（青灰、墨绿、琉璃黄、赭红）、墙色和柱色，一排弟子舍不再一个颜色
-· 上一版：建筑多了六角亭、楼阁、望楼、城门楼、土楼、四合院等款式；长老、掌门、飞行修士换了装扮"""
+const WHATS_NEW := """· 程序生成的宗门建筑也按座换屋顶瓦色、墙色、木色，和模型建筑一样不再千篇一律
+· 上一版：门前石狮换成实物扫描的一对石狮；模型建筑按座换瓦色、墙色、柱色"""
 
 
 func settings_page() -> void:

@@ -254,6 +254,10 @@ func _sync_buildings(all:bool) -> void:
 		elif ArchGen.has(b["type"]):
 			# v32：程序化古建筑，每种建筑一个模型；等级分三档（屋下灯笼、加层等）
 			entity.mesh=ArchGen.mesh(b["type"],ArchGen.tier_of(int(b["lvl"])))
+			if entity.mesh.surface_get_material(0) is ShaderMaterial:
+				BuildTint.apply_inst(entity, id)   # v83：程序化建筑也按座换瓦色、墙色
+			else:
+				BuildTint.apply(entity, id)
 			var k:=1.0+0.08*(float(b["lvl"])-1.0)
 			entity.transform=Transform3D(Basis(Vector3.UP,deg_to_rad(float(b["rot"])*90)).scaled(Vector3.ONE*k),pos)
 			if b["type"] == "corridor" and GlbKit.has("corridor") and entity.mesh == GlbKit.mesh("corridor"):

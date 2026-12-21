@@ -26,6 +26,17 @@ static func pick(id: int) -> Vector3i:
 	return Vector3i(h % ROOF.size(), (h / 7) % WALL.size(), (h / 41) % PILLAR.size())
 
 
+## v83：程序化建筑（ArchGen，一个共享着色器材质）按实例参数换色，不复制材质
+static func apply_inst(gi: GeometryInstance3D, id: int) -> void:
+	var p := pick(id)
+	var r: Color = ROOF[p.x]
+	var w: Color = WALL[p.y]
+	var d: Color = PILLAR[p.z]
+	gi.set_instance_shader_parameter("roof_tint", Vector3(r.r, r.g, r.b))
+	gi.set_instance_shader_parameter("wall_tint", Vector3(w.r, w.g, w.b))
+	gi.set_instance_shader_parameter("wood_tint", Vector3(d.r, d.g, d.b))
+
+
 ## 按建筑编号给 MeshInstance3D 的各个面换色；id 落到全原色时什么都不做
 static func apply(mi: MeshInstance3D, id: int) -> int:
 	if mi.mesh == null:

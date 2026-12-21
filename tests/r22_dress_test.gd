@@ -95,5 +95,16 @@ func run() -> void:
 	ok("tint_applies", tinted > 0, str(tinted))
 	ok("tint_varies", tlooks.size() >= 6, str(tlooks.size()))
 	ok("komainu", GlbKit.has("sf_komainu"))
+	var pm := MeshInstance3D.new()
+	pm.mesh = ArchGen.mesh("dorm", 0)
+	var hit := -1
+	for id in 30:
+		if BuildTint.pick(id).x != 0:
+			hit = id
+			break
+	BuildTint.apply_inst(pm, hit)
+	var rt: Variant = pm.get_instance_shader_parameter("roof_tint")
+	ok("proc_tint", rt is Vector3 and (rt as Vector3) != Vector3.ONE, str(rt))
+	pm.free()
 	print("R22_DRESS_ALL_PASS" if fails == 0 else "R22_DRESS_FAIL %d" % fails)
 	quit()
