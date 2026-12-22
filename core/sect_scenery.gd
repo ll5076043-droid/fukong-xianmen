@@ -4,7 +4,7 @@ extends Node3D
 ## 位置用坐标哈希生成，不消耗随机数；画质「流畅」时数量减半。
 
 var isles: MultiMeshInstance3D
-const ISLE_N := 22
+const ISLE_N := 0   # v88：owner 2026-12-22 说这些纯装饰小岛没用，去掉（八州大岛、宗门五峰与石柱群峰不变）
 var cranes: MultiMeshInstance3D
 var clouds: MultiMeshInstance3D
 var _isle_data: Array = []
@@ -31,6 +31,7 @@ func _ready() -> void:
 	im.surface_set_material(0, IslandGen.material())
 	# v76：小岛 10 → 22 座、更大，分两圈（近圈 95–170 米；v86 让给群峰，移到 185–255 米，远圈 300–380 米，八州大岛之外）
 	isles = _mm(im, ISLE_N)
+	isles.visible = ISLE_N > 0
 	for i in ISLE_N:
 		var a := float(i) / float(ISLE_N) * TAU + IslandGen.h2(i, 1, 3) * 0.5
 		var far := i % 3 == 2

@@ -1469,8 +1469,8 @@ func _bad_color() -> Color:
 	return Color("ffb26b") if AppSettings.get_b("colorblind") else Color("edba8c")
 
 
-const WHATS_NEW := """· 宗门扩大：主峰可建造的地盘约是原来的 3 倍，其余四座峰也各向外长一圈，峰与峰之间仍留出索桥的空当
-· 镜头可以拉得更远，一眼看全主峰和四周的石柱群峰"""
+const WHATS_NEW := """· 去掉宗门四周那二十多座纯装饰的小浮岛，天上只留宗门群峰和八州大岛
+· 宗门扩大：主峰可建造的地盘约是原来的 3 倍，其余四座峰也各向外长一圈"""
 
 
 func settings_page() -> void:
