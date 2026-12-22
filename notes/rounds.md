@@ -175,3 +175,11 @@ Known open: robe self-shadow speckles, beast.gdshader untested on device, owner 
 - WorldIsles.isle_layout direction from Geo (distance unchanged).
 - export include_filter adds models/geo/*.bin, *.json. APK 215 MB.
 - Shots via tests/r24_geo_shots.gd (PART=map|sect; sect part slow ~3 min under llvmpipe, RSS ~2.9 GB; don't run with other Godot jobs).
+
+## v86 vc86 8.46.0 (2026-12-22, tag v86-8.46.0)
+- Owner: terrain must be fine/real, buildings across terrain (taken as towns/villages following terrain; no rule change), sect must be big like novel sects (approved: main peak + satellite peaks + bridges).
+- DEM: ETOPO1 1 arc-min via ERDDAP (two lat halves) → /workspace/work/assets/dem/etopo1_cn.npz. build_geo.py now takes the npz, G=1024, writes albedo.png + normal.png 4096 (ASTC high quality, .import hand-written). pip install numpy scipy pillow first (sandbox loses them).
+- Geo.land_material(normal_strength): StandardMaterial albedo+normal, vertex colour multiplies (map region tints, mainland field stripes). Mainland N 400 with UV+tangents; map N 400, mist ring hides square edge; GEO_NAMES 17 山川 labels.
+- Mainland villages (90 clusters, river plains) + 36 mountain temples, MultiMesh per GlbKit kind.
+- core/sect_peaks.gd SectPeaks: stone pillar peaks around island 0 (inner gaps avoiding the 5 buildable peaks + outer ring of 7), halls on top, pines, SectDeco chain bridges (2). Island 0 depth_scale 1.9. SectScenery near isles moved to 185–255.
+- APK 258 MB. Export took >20 min first time (4096 ASTC import); never pkill -f with a pattern that matches your own shell.
