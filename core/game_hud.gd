@@ -477,7 +477,7 @@ func _rebuild_cards() -> void:
 		sig += "1" if rt.sim.can_pay(rt.sim.B[k].get("cost", {})) else "0"
 	if tab == "sect":
 		var ni := next_isle()
-		sig += "|i%d%s" % [ni, "1" if ni >= 0 and float(S["res"]["stone"]) >= ISLE_COST[ni] and float(S["rep"]) >= ISLE_REP[ni] else "0"]
+		sig += "|i%d%s" % [ni, "1" if ni >= 0 and float(S["res"]["stone"]) >= SectSim.isle_price(ni)[0] and float(S["rep"]) >= SectSim.isle_price(ni)[1] else "0"]
 	if sig == _cards_sig:
 		return
 	_cards_sig = sig
@@ -782,8 +782,6 @@ static func fixed_text() -> String:
 
 
 ## v29：「宗门」页第一张卡片 = 召唤下一座浮岛（规则和费用沿用原「购入浮岛」：灵石 600/1500/3500/8000，声望 150/600/1600/3500）
-const ISLE_COST := [0, 600, 1500, 3500, 8000]
-const ISLE_REP := [0, 150, 600, 1600, 3500]
 
 
 func next_isle() -> int:
@@ -813,13 +811,14 @@ func _isle_card() -> void:
 	b.add_theme_constant_override("icon_max_width", 56)
 	UiTheme.press_pop(b)
 	if i < 0:
-		b.text = "召唤浮岛\n五岛已齐"
+		b.text = "召唤浮岛\n群峰已齐"
 		b.disabled = true
 	else:
 		var S: Dictionary = ui.runtime.state
 		var nm: String = SectSim.load_data()["islands"][i]["name"]
-		b.text = "召唤%s\n灵石 %d · 声望 %d" % [nm, ISLE_COST[i], ISLE_REP[i]]
-		if float(S["res"]["stone"]) < ISLE_COST[i] or float(S["rep"]) < ISLE_REP[i]:
+		var pr := SectSim.isle_price(i)
+		b.text = "召唤%s\n灵石 %d · 声望 %d" % [nm, pr[0], pr[1]]
+		if float(S["res"]["stone"]) < pr[0] or float(S["rep"]) < pr[1]:
 			b.add_theme_color_override("font_color", C_DOWN)
 		b.pressed.connect(func(): AudioKit.sfx("click"); ui.execute("island", {"index": i}); _cards_sig = ""; refresh())
 	b.set_meta("isle", i)

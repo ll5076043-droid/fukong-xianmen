@@ -151,9 +151,10 @@ func run(id: String, p: Dictionary = {}) -> Dictionary:
 			return result(true, ("卖出" if sell else "买入") + str(qty) + "，灵石 " + str(value))
 		"island":
 			var i := int(p["index"])
-			if i < 1 or i > 4: return result(false)
-			var cost: int = [0, 600, 1500, 3500, 8000][i]
-			var rep: int = [0, 150, 600, 1600, 3500][i]
+			if i < 1 or i >= s["owned"].size(): return result(false)
+			var price := SectSim.isle_price(i)
+			var cost: int = price[0]
+			var rep: int = price[1]
 			if s["owned"][i] or s["res"]["stone"] < cost or s["rep"] < rep: return result(false, "需声望 %d、灵石 %d，且未购入此峰" % [rep, cost])
 			s["res"]["stone"] -= cost
 			s["owned"][i] = true

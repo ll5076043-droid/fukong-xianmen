@@ -511,10 +511,12 @@ func overview_page() -> void:
 	action("举宗飞升 · 声望5000 / 灵丹300","ascend",{},not runtime.state["ascended"],"确认举宗飞升？消耗300灵丹，产出永久提高50%。")
 	layout_card()
 	heading("峰脉拓展")
-	for i in range(1, 5):
-		var name: String = SectSim.load_data()["islands"][i]["name"]
+	for i in range(1, runtime.state["owned"].size()):
+		var isl: Dictionary = SectSim.load_data()["islands"][i]
+		var name: String = isl["name"]
+		var pr := SectSim.isle_price(i)
 		if runtime.state["owned"][i]: label(name + " · 已并入")
-		else: action("购入" + name + " · 灵石 %d / 声望 %d" % [[0,600,1500,3500,8000][i], [0,150,600,1600,3500][i]], "island", {"index": i})
+		else: action(("开辟石柱峰 " if isl.get("pillar", false) else "购入") + name + " · 灵石 %d / 声望 %d" % [pr[0], pr[1]], "island", {"index": i})
 ## R5：宗门布局（中轴清单 + 一键布局）
 func layout_card() -> void:
 	var a: Dictionary = runtime.sim.axis()
@@ -1469,8 +1471,9 @@ func _bad_color() -> Color:
 	return Color("ffb26b") if AppSettings.get_b("colorblind") else Color("edba8c")
 
 
-const WHATS_NEW := """· 去掉宗门四周那二十多座纯装饰的小浮岛，天上只留宗门群峰和八州大岛
-· 宗门扩大：主峰可建造的地盘约是原来的 3 倍，其余四座峰也各向外长一圈"""
+const WHATS_NEW := """· 石柱群峰可开辟：剑隐、丹霞、观星、云栈四座石柱峰在「峰脉拓展」里开辟后可建造，各有增益建筑
+· 九州地图可第三人称看山川：拉近自动放平，双指同向上下拖调俯仰
+· 宗门镜头能飞到四周石柱峰，也可双指上下拖调俯仰"""
 
 
 func settings_page() -> void:

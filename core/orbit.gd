@@ -18,6 +18,15 @@ var auto_pitch := false            # 宗门：拉近时镜头放平，拉远时�
 var pitch_near := -24.0
 var pitch_far := -52.0
 var follow: Callable = Callable()
+## v89：双指同向上下拖 → 调俯仰（压低成第三人称平视，或抬高成俯视）；右键竖拖同理
+var tilt := false
+var pitch_min := -80.0
+var pitch_max := -8.0
+var pitch_curve := 0.5              # auto_pitch 曲线指数：越小越晚才放平
+var tilt_off := 0.0                # auto_pitch 时叠加的手动俯仰偏移
+var tilts := 0                     # 测试用：俯仰手势次数
+## v89：地面高度（x, z）→ y；设了就让注视点贴地、镜头不钻进山里
+var ground_of: Callable = Callable()
 var smooth := 12.0                 # 越大越跟手
 var _touches: Dictionary = {}
 var _g_target := Vector3.ZERO
@@ -100,7 +109,19 @@ func _clamp_t(t: Vector3) -> Vector3:
 func _auto_pitch() -> void:
 	if auto_pitch:
 		var k := clampf((_g_dist - min_d) / maxf(1.0, max_d - min_d), 0.0, 1.0)
-		_g_pitch = lerpf(pitch_near, pitch_far, sqrt(k))
+		_g_pitch = clampf(lerpf(pitch_near, pitch_far, pow(k, pitch_curve)) + tilt_off, pitch_min, pitch_max)
+
+
+## 俯仰：deg > 0 抬平（看向地平线），< 0 压成俯视
+func tilt_by(deg: float) -> void:
+	tilts += 1
+	if auto_pitch:
+		var k := clampf((_g_dist - min_d) / maxf(1.0, max_d - min_d), 0.0, 1.0)
+		var base := lerpf(pitch_near, pitch_far, pow(k, pitch_curve))
+		tilt_off = clampf(tilt_off + deg, pitch_min - base, pitch_max - base)
+		_auto_pitch()
+	else:
+		_g_pitch = clampf(_g_pitch + deg, pitch_min, pitch_max)
 
 
 func _process(delta: float) -> void:
@@ -128,6 +149,17 @@ func _process_body(delta: float) -> void:
 			_yaw_vel *= exp(-4.5 * delta)
 		else:
 			_yaw_vel = 0.0
+	if ground_of.is_valid():
+		var gy: float = ground_of.call(_g_target.x, _g_target.z)
+		if is_finite(gy):
+			_g_target.y = lerpf(_g_target.y, gy + 1.0, 1.0 - exp(-6.0 * delta))
+		var cy: float = ground_of.call(global_position.x, global_position.z)
+		if is_finite(cy) and global_position.y < cy + 3.0:
+			if auto_pitch:
+				tilt_off -= 30.0 * delta
+				_auto_pitch()
+			else:
+				_g_pitch = maxf(pitch_min, _g_pitch - 30.0 * delta)
 	var k := 1.0 - exp(-smooth * delta)
 	var moved := target.distance_to(_g_target) > 0.002 or absf(yaw - _g_yaw) > 0.01 or absf(pitch - _g_pitch) > 0.01 or absf(dist - _g_dist) > 0.005
 	if moved:
@@ -233,6 +265,12 @@ func handle(ev: InputEvent) -> bool:
 			var p0: Vector2 = _touches[d.index]
 			var before := p0.distance_to(other)
 			var after := d.position.distance_to(other)
+			# 双指同向竖拖：两指距离几乎不变、主要是上下移动 → 俯仰
+			if tilt and absf(d.relative.y) > 2.0 * absf(d.relative.x) and absf(after - before) < 0.5 * absf(d.relative.y):
+				tilt_by(-d.relative.y * 0.12)
+				_touches[d.index] = d.position
+				_vel = Vector3.ZERO
+				return true
 			zoom_by(before / maxf(after, 1.0))
 			# 扭转：两指连线的角度变化 → 旋转
 			var a0 := (p0 - other).angle()
@@ -257,6 +295,8 @@ func handle(ev: InputEvent) -> bool:
 			return true
 		if m.button_mask & MOUSE_BUTTON_MASK_RIGHT:
 			_g_yaw -= m.relative.x * 0.3
+			if tilt:
+				tilt_by(-m.relative.y * 0.2)
 			return true
 	elif ev is InputEventMouseButton:
 		var mb: InputEventMouseButton = ev

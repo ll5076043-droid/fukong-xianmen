@@ -45,8 +45,15 @@ func _ready() -> void:
 	cam.pitch = -58.0
 	cam.yaw = 0.0
 	cam.dist = 170.0
-	cam.min_d = 60.0
+	cam.min_d = 40.0   # v89：可拉近压低成第三人称看山川
+	cam.pitch_max = -24.0   # 再平就看到地图外沿
 	cam.max_d = 1100.0
+	cam.tilt = true
+	cam.auto_pitch = true
+	cam.pitch_near = -28.0
+	cam.pitch_far = -68.0
+	cam.pitch_curve = 0.2
+	cam.ground_of = func(x: float, z: float) -> float: return _gy(x, z)
 	add_child(cam)
 	# v85：镜头对准九州（豫州偏西，把梁州也框进来）
 	cam.target = Vector3(-40.0, 0.0, 10.0)
@@ -55,6 +62,7 @@ func _ready() -> void:
 	var aspect:float=viewport_size.x/maxf(1,viewport_size.y)
 	cam.dist=clampf(maxf(150/(tan(deg_to_rad(25.0))*aspect),150/tan(deg_to_rad(25.0))),240,560)
 	cam.far=2400
+	cam.pitch=-28.0+(-68.0+28.0)*pow(clampf((cam.dist-cam.min_d)/(cam.max_d-cam.min_d),0.0,1.0),0.2)
 	cam.apply()
 
 
@@ -234,6 +242,10 @@ func _landmarks() -> MeshInstance3D:
 		c.add(city, Prefab.place(city, 10.0, Vector3(p.x + 12, _gy(p.x + 12, p.y - 5), p.y - 5), i * 40.0))
 	var n := 0
 	var k := 0
+	# v89：地图上的树改用大地远景林的树（旧 pine_tree 方块模型从侧面看是黑块），一个 MultiMesh
+	var tm: Mesh = Mainland.far_tree_mesh()
+	var th := maxf(0.1, tm.get_aabb().size.y)
+	var xs: Array = []
 	while n < 160 and k < 3000:
 		k += 1
 		var x := (_hash(k, 11) - 0.5) * SIZE * 0.7
@@ -241,8 +253,18 @@ func _landmarks() -> MeshInstance3D:
 		var h := height(x, z)
 		var kk := _km(x, z)
 		if h > 2.0 and h < 14.0 and Geo.moisture(kk.x, kk.y) > 0.35:
-			c.add("pine_tree", Prefab.place("pine_tree", 3.5 + _hash(k, 5) * 2.0, Vector3(x, h - 0.2, z), k * 33.0))
+			xs.append(Transform3D(Basis(Vector3.UP, k * 0.58).scaled(Vector3.ONE * (3.5 + _hash(k, 5) * 2.0) / th), Vector3(x, h - 0.2, z)))
 			n += 1
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = tm
+	mm.instance_count = xs.size()
+	for i in xs.size():
+		mm.set_instance_transform(i, xs[i])
+	var mmi := MultiMeshInstance3D.new()
+	mmi.name = "MapTrees"
+	mmi.multimesh = mm
+	add_child(mmi)
 	return c.build("Landmarks")
 
 
@@ -412,6 +434,9 @@ func _process(delta:float)->void:
 	if _cam==null:_cam=get_viewport().get_camera_3d()
 	if _cam==null:return
 	_live_timer+=delta
+	# v89：镜头压低到云层下时藏起云团（从下面看是黑块）
+	var cl:=get_node_or_null("Clouds") as Node3D
+	if cl!=null:cl.visible=_cam.global_position.y>75.0
 	if _live_timer>=0.5:_live_timer=0;refresh_state()
 	for tag in _tags:
 		var l:Label=tag[0]

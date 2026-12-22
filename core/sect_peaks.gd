@@ -1,7 +1,7 @@
 class_name SectPeaks
 extends Node3D
-## v86：宗门群峰。主峰浮岛四周加几座高耸的石柱副峰（像小说里的仙门群峰），峰顶有楼阁、松林，
-## 近处几座用索桥连到主峰。只是景，不占建造格子，不改任何规则。
+## v86：宗门群峰。v89：近圈几座石柱峰可在「峰脉拓展」里开辟成可建造的峰。主峰浮岛四周加几座高耸的石柱副峰（像小说里的仙门群峰），峰顶有楼阁、松林，
+## 近处几座用索桥连到主峰。
 ## 方位避开五座可建造的峰（按 sect_data 地块中心算），位置用坐标哈希生成，不消耗随机数。
 
 const KINDS := ["vn_palace-hall", "vn_drum-tower", "vn_hexagonal-garden-pavilion", "sh_temple_age3", "vn_chinese-teahouse", "sh_temple_age5"]
@@ -9,21 +9,34 @@ var peaks: Array = []        # [{p: 峰顶中心, r, h, kind}]
 var bridge_count := 0
 
 
-## data: sect_data（含 tiles）；c0 / rim0：主峰中心与外沿（来自 IslandGen.build_into）
-func setup(data: Dictionary, c0: Vector3, rim0: PackedVector3Array) -> void:
+## v89：近处一圈副峰的方位与尺寸（只看五座原有峰的地块，不受新加的峰影响），load_data 与 setup 共用，
+## 保证可开辟的石柱峰地块和石柱本身对得上。返回 {c0: 主峰地块中心（世界坐标 xz）, near: [{a, dist, r}]}
+const BASE_ISLANDS := 5
+const NAMES := ["剑隐峰", "丹霞峰", "观星峰", "云栈峰", "落霞峰", "听涛峰", "栖鹤峰", "翠屏峰"]
+## 开辟后的增益（与原五峰的 ZONES 相同：在此峰上的这些建筑产出 ×1.2）
+const ZONES := [["train", "arena", "forge"], ["alchemy", "field", "pond"], ["cave", "mystic", "library"], ["mine", "wood", "crystal"],
+	["array", "tele", "ancestor"], ["beast", "market", "dorm"], ["chuangong", "law", "merit"], ["field", "wood", "mine"]]
+const COST := [12000, 18000, 26000, 36000, 48000, 62000, 78000, 96000]
+const REP := [5000, 7000, 9500, 12500, 16000, 20000, 25000, 30000]
+
+
+static func plan(data: Dictionary) -> Dictionary:
 	var cen: Dictionary = {}
 	var cnt: Dictionary = {}
 	for t in data["tiles"]:
 		var i := int(t[2])
+		if i >= BASE_ISLANDS:
+			continue
 		cen[i] = cen.get(i, Vector2.ZERO) + Vector2(float(t[0]), float(t[1])) * IslandGen.TILE
 		cnt[i] = int(cnt.get(i, 0)) + 1
+	var c0: Vector2 = cen.get(0, Vector2.ZERO) / maxf(1.0, float(cnt.get(0, 1)))
 	var dirs: Array = []
 	for i in cen:
 		if int(i) == 0:
 			continue
-		var v: Vector2 = cen[i] / float(cnt[i]) - Vector2(c0.x, c0.z)
-		dirs.append(v.angle())
+		dirs.append((cen[i] / float(cnt[i]) - c0).angle())
 	# 候选方位每 15 度一个，离可建造峰至少 22 度，彼此至少 36 度
+	var near: Array = []
 	var picks: Array = []
 	for k in 24:
 		var a := float(k) / 24.0 * TAU - PI + 0.13
@@ -36,25 +49,89 @@ func setup(data: Dictionary, c0: Vector3, rim0: PackedVector3Array) -> void:
 				ok = false
 		if ok:
 			picks.append(a)
+	for n in picks.size():
+		var main := n == 0
+		near.append({"a": picks[n], "dist": (135.0 if main else 112.0 + IslandGen.h2(n, 1, 9.0) * 30.0),
+			"r": (30.0 if main else 15.0 + IslandGen.h2(n, 2, 9.0) * 5.0)})
+	return {"c0": c0, "near": near}
+
+
+## v89：可开辟的石柱峰 = 近圈里除天柱主峰（第 0 座）外的几座；每座一块圆形地块，峰顶与各峰同高
+static func extra_islands(data: Dictionary) -> Array:
+	var pl := plan(data)
+	var c0: Vector2 = pl["c0"]
+	var out: Array = []
+	var near: Array = pl["near"]
+	var taken: Dictionary = {}
+	for t in data["tiles"]:
+		for ox in range(-3, 4):
+			for oz in range(-3, 4):
+				taken[Vector2i(int(t[0]) + ox, int(t[1]) + oz)] = true
+	for n in range(1, near.size()):
+		if out.size() >= NAMES.size():
+			break
+		var e: Dictionary = near[n]
+		var w := c0 + Vector2.from_angle(float(e["a"])) * float(e["dist"])
+		var cx := int(round(w.x / IslandGen.TILE))
+		var cz := int(round(w.y / IslandGen.TILE))
+		var rt := float(e["r"]) / IslandGen.TILE * 0.82
+		var tiles: Array = []
+		for dx in range(-int(rt) - 1, int(rt) + 2):
+			for dz in range(-int(rt) - 1, int(rt) + 2):
+				var dd := Vector2(dx, dz).length()
+				if dd <= rt - 0.6 * IslandGen.h2(cx + dx, cz + dz, 4.0) and not taken.has(Vector2i(cx + dx, cz + dz)):
+					tiles.append([cx + dx, cz + dz])
+		var k := out.size()
+		out.append({"name": NAMES[k], "cx": cx, "cz": cz, "tiles": tiles, "a": e["a"], "r": e["r"], "zone": ZONES[k], "cost": COST[k], "rep": REP[k]})
+	return out
+
+
+## data: sect_data（含 tiles）；c0 / rim0：主峰中心与外沿（来自 IslandGen.build_into）；owned：各岛是否已开辟
+func setup(data: Dictionary, c0: Vector3, rim0: PackedVector3Array, owned: Array = []) -> void:
+	var pl := plan(data)
+	var cc: Vector2 = pl["c0"]
+	var near: Array = pl["near"]
+	var nb := 0
+	for isl in data["islands"]:
+		if int(isl["id"]) >= BASE_ISLANDS:
+			nb += 1
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for n in picks.size():
-		var a: float = picks[n]
+	for n in near.size():
+		var e: Dictionary = near[n]
+		var a: float = e["a"]
 		var main := n == 0
-		var dist := (135.0 if main else 100.0 + IslandGen.h2(n, 1, 9.0) * 45.0)
-		var top_r := (30.0 if main else 12.0 + IslandGen.h2(n, 2, 9.0) * 9.0)
+		var dist: float = e["dist"]
+		var top_r: float = e["r"]
 		var top_y := c0.y + (58.0 if main else -8.0 + IslandGen.h2(n, 3, 9.0) * 34.0)
 		var height := (220.0 if main else 120.0 + IslandGen.h2(n, 4, 9.0) * 60.0)
-		var p := Vector3(c0.x + cos(a) * dist, top_y, c0.z + sin(a) * dist)
+		var isl := BASE_ISLANDS + n - 1
+		var buildable := not main and n - 1 < nb
+		var own := buildable and isl < owned.size() and bool(owned[isl])
+		if buildable:
+			# 可开辟的峰：峰顶与浮岛同高；开辟后峰顶换成可建造的地块，石柱只露在岛下
+			top_y = c0.y - (2.5 if own else 0.4)
+			height = 150.0 + IslandGen.h2(n, 4, 9.0) * 40.0
+			if own:
+				top_r *= 0.9
+		var p := Vector3(cc.x + cos(a) * dist, top_y, cc.y + sin(a) * dist)
+		if buildable:
+			p.x = round(p.x / IslandGen.TILE) * IslandGen.TILE
+			p.z = round(p.z / IslandGen.TILE) * IslandGen.TILE
 		column(st, p, top_r, height, 17.0 + n * 3.0)
-		peaks.append({"p": p, "r": top_r, "h": height, "kind": KINDS[0] if main else KINDS[1 + n % (KINDS.size() - 1)], "a": a})
+		var pk := {"p": p, "r": top_r, "h": height, "kind": KINDS[0] if main else KINDS[1 + n % (KINDS.size() - 1)], "a": a}
+		if buildable:
+			pk["isl"] = isl
+		if own:
+			pk["owned"] = true
+		peaks.append(pk)
 	# 外圈：更远更高的群峰，连成天际线（不架桥）
 	for n in 7:
 		var a := float(n) / 7.0 * TAU + 0.4 + IslandGen.h2(n, 5, 9.0) * 0.4
 		var dist := 215.0 + IslandGen.h2(n, 6, 9.0) * 60.0
 		var top_r := 16.0 + IslandGen.h2(n, 7, 9.0) * 12.0
 		var top_y := c0.y + 8.0 + IslandGen.h2(n, 8, 9.0) * 56.0
-		var p := Vector3(c0.x + cos(a) * dist, top_y, c0.z + sin(a) * dist)
+		var p := Vector3(cc.x + cos(a) * dist, top_y, cc.y + sin(a) * dist)
 		column(st, p, top_r, 200.0 + IslandGen.h2(n, 9, 9.0) * 60.0, 61.0 + n * 3.0)
 		peaks.append({"p": p, "r": top_r, "h": 220.0, "kind": KINDS[1 + (n + 2) % (KINDS.size() - 1)], "a": a, "outer": true})
 	var m := st.commit()
@@ -125,6 +202,8 @@ func _tops() -> void:
 		var p: Vector3 = pk["p"]
 		var r: float = pk["r"]
 		var kind: String = pk["kind"]
+		if pk.has("owned"):
+			continue
 		var y := p.y + r * 0.1
 		if GlbKit.has(kind):
 			var mi := MeshInstance3D.new()
@@ -159,7 +238,7 @@ func _bridges(c0: Vector3, rim0: PackedVector3Array) -> void:
 	for n in peaks.size():
 		var pk: Dictionary = peaks[n]
 		var p: Vector3 = pk["p"]
-		if n == 0 or pk.has("outer") or p.y < c0.y - 6.0 or p.y > c0.y + 20.0:
+		if n == 0 or pk.has("outer") or pk.has("owned") or p.y < c0.y - 6.0 or p.y > c0.y + 20.0:
 			continue
 		var best := INF
 		var a := rim0[0]

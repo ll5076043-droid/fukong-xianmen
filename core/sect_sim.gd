@@ -27,9 +27,20 @@ const WX_POOL := ["clear", "clear", "mist", "rain", "snow", "storm"]
 ## 三.js 对照测试（JS_COMPAT）仍按 45。
 const WX_EVERY := 150
 const MAXLVL := 5
+const ISLE_COST := [0, 600, 1500, 3500, 8000]
+const ISLE_REP := [0, 150, 600, 1600, 3500]
+
+
+## 开辟第 i 座峰的 [灵石, 声望]（原五峰按旧价；v89 石柱峰的价写在 islands 里）
+static func isle_price(i: int) -> Array:
+	if i < ISLE_COST.size():
+		return [ISLE_COST[i], ISLE_REP[i]]
+	var isl: Dictionary = load_data()["islands"][i]
+	return [int(isl.get("cost", 99999)), int(isl.get("rep", 99999))]
 
 var B: Dictionary
 var tile_isl: Dictionary = {}       # Vector2i -> 岛序号
+var zones: Array = []               # 每岛的增益建筑（ZONES + v89 石柱峰）
 var isl_tiles: Array = []           # 每岛的地块列表
 var S: Dictionary
 var rng: Mulberry32
@@ -51,6 +62,12 @@ static func load_data(path := "res://data/sect_data.json") -> Dictionary:
 		var d: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(path))
 		if not WorldExtended.JS_COMPAT and d.has("tiles"):
 			d["tiles"] = grow_tiles(d["tiles"])
+			# v89：近圈石柱峰作为可开辟的峰（序号 5 起），owner 2026-12-23 批准
+			for e in SectPeaks.extra_islands(d):
+				var id: int = d["islands"].size()
+				d["islands"].append({"id": id, "name": e["name"], "cx": e["cx"], "cz": e["cz"], "pillar": true, "zone": e["zone"], "cost": e["cost"], "rep": e["rep"]})
+				for t in e["tiles"]:
+					d["tiles"].append([int(t[0]), int(t[1]), id])
 		_data_cache[key] = d
 	return _data_cache[key]
 
@@ -204,6 +221,12 @@ func _init(state: Dictionary, seed: int, data: Dictionary) -> void:
 		var k := Vector2i(int(t[0]), int(t[1]))
 		tile_isl[k] = int(t[2])
 		isl_tiles[int(t[2])].append(k)
+	for isl in data["islands"]:
+		zones.append(isl.get("zone", ZONES[int(isl["id"])] if int(isl["id"]) < ZONES.size() else []))
+	# v89：旧存档只有五座峰的开辟状态，补齐新加的石柱峰（未开辟）
+	if S.has("owned") and S["owned"] is Array:
+		while S["owned"].size() < data["islands"].size():
+			S["owned"].append(false)
 	rng = Mulberry32.new(seed)
 	for k in ["_tide", "_tideMul", "_orbs"]:
 		assert(S.has(k), "运行时字段缺失：" + k)
@@ -240,7 +263,7 @@ func cnt(t: String) -> int:
 
 func zone_mul(b: Dictionary) -> float:
 	var i := isl_of(b)
-	return 1.2 if i < ZONES.size() and b["type"] in ZONES[i] else 1.0
+	return 1.2 if i < zones.size() and b["type"] in zones[i] else 1.0
 
 
 func lord_of(i: int) -> bool:
