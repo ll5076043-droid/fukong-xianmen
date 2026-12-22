@@ -186,3 +186,6 @@ Known open: robe self-shadow speckles, beast.gdshader untested on device, owner 
 
 ## v87 vc87 8.47.0 (2026-12-22, tag v87-8.47.0)
 - Owner approved enlarging sect (rule change): GROW_R [9,4,4,4,4], extra pass drops grown tiles within 3 of another peak; main island 253->735 tiles, total 1455. Sect cam max_d 300. Head-on lane giving earlier (LANE_R 3.0, LANE_RATE 2.2) since r15 failed with new layout.
+
+## v88 vc88 8.48.0 (2026-12-22, tag v88-8.48.0)
+- Owner asked to drop the small decorative floating isles: SectScenery.ISLE_N 22 -> 0 (WorldIsles 八州 and SectPeaks kept).
