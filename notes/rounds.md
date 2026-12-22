@@ -183,3 +183,6 @@ Known open: robe self-shadow speckles, beast.gdshader untested on device, owner 
 - Mainland villages (90 clusters, river plains) + 36 mountain temples, MultiMesh per GlbKit kind.
 - core/sect_peaks.gd SectPeaks: stone pillar peaks around island 0 (inner gaps avoiding the 5 buildable peaks + outer ring of 7), halls on top, pines, SectDeco chain bridges (2). Island 0 depth_scale 1.9. SectScenery near isles moved to 185–255.
 - APK 258 MB. Export took >20 min first time (4096 ASTC import); never pkill -f with a pattern that matches your own shell.
+
+## v87 vc87 8.47.0 (2026-12-22, tag v87-8.47.0)
+- Owner approved enlarging sect (rule change): GROW_R [9,4,4,4,4], extra pass drops grown tiles within 3 of another peak; main island 253->735 tiles, total 1455. Sect cam max_d 300. Head-on lane giving earlier (LANE_R 3.0, LANE_RATE 2.2) since r15 failed with new layout.
