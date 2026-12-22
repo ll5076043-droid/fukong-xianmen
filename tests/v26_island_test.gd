@@ -102,7 +102,7 @@ func run() -> void:
 	var sc: SectScenery = sect.scenery
 	ok("scenery_counts", sc.isles.multimesh.instance_count == SectScenery.ISLE_N and sc.cranes.multimesh.instance_count == 5 and sc.clouds.multimesh.instance_count == 14)
 	sc.apply_quality("low")
-	ok("scenery_low_halves", sc.isles.multimesh.visible_instance_count == 5 and sc.clouds.multimesh.visible_instance_count == 7)
+	ok("scenery_low_halves", sc.isles.multimesh.visible_instance_count == mini(5, SectScenery.ISLE_N) and sc.clouds.multimesh.visible_instance_count == 7)
 	sc.apply_quality("medium")
 	ok("scenery_medium_all", sc.isles.multimesh.visible_instance_count == -1)
 	var allon := true

@@ -199,7 +199,7 @@ func _place_bird(b: Dictionary, d: Dictionary, a: float, p: Vector3, fwd: Vector
 func apply_quality(q: String) -> void:
 	_q = q
 	var low := q == "low"
-	isles.multimesh.visible_instance_count = 5 if low else -1
+	isles.multimesh.visible_instance_count = mini(5, ISLE_N) if low else -1
 	clouds.multimesh.visible_instance_count = 7 if low else -1
 	cranes.multimesh.visible_instance_count = 3 if low else -1
 	for i in birds.size():
