@@ -48,6 +48,19 @@ func run() -> void:
 		if main.ui.hud != null:
 			main.ui.hud.visible = false
 		await wait(30)
+		await snap(out + "sect_default.png")
+		var oc: Array = main._cur.find_children("*", "Orbit", true, false)
+		if oc.size() > 0:
+			var so: Orbit = oc[0]
+			so.dist = so.max_d
+			so.pitch = -16.0
+			so.apply()
+			await wait(4)
+			await snap(out + "sect_far.png")
+			so.yaw += 120.0
+			so.apply()
+			await wait(4)
+			await snap(out + "sect_far2.png")
 		var sc: Camera3D = root.get_viewport().get_camera_3d()
 		var ml: Node3D = main._cur.find_child("Mainland", true, false)
 		if ml != null and sc != null:

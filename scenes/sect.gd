@@ -19,6 +19,7 @@ var world_isles: WorldIsles
 var traffic: IsleTraffic
 var mainland: Mainland
 var _isl_tiles: Dictionary = {}
+var peaks: SectPeaks
 const SEA_Y := -42.0
 const RISE_TIME := 2.6
 var rising := -1
@@ -517,7 +518,7 @@ func _build_islands(data: Dictionary) -> void:
 			_live.add_child(_beam_at(rr["centroid"]))
 			_tris.append_array(rr["top_tris"])
 			continue
-		var r: Dictionary = IslandGen.build_into(st, _isl_tiles[i], 11.0 + i * 5.0, 1.0 if i == 0 else 0.75)
+		var r: Dictionary = IslandGen.build_into(st, _isl_tiles[i], 11.0 + i * 5.0, 1.9 if i == 0 else 0.9)   # v86：主峰岛身更厚重
 		info[i] = r
 		rims.append(r["rim"])
 		cens.append(r["centroid"])
@@ -531,6 +532,12 @@ func _build_islands(data: Dictionary) -> void:
 	_live.add_child(SectDeco.tufts(rims, cens))
 	_rims = rims
 	_cens = cens
+	# v86：主峰四周的石柱副峰群（只是景）
+	if info.has(0):
+		peaks = SectPeaks.new()
+		peaks.name = "Peaks"
+		_live.add_child(peaks)
+		peaks.setup(data, info[0]["centroid"], info[0]["rim"])
 	if info.size() > 1 and info.has(0):
 		var bs := SurfaceTool.new()
 		bs.begin(Mesh.PRIMITIVE_TRIANGLES)

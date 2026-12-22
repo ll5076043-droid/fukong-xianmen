@@ -6,7 +6,7 @@ extends Node3D
 ## 远看为主：在宗门镜头下透过云隙看到，雾把它压进远景。
 
 const SIZE := 2600.0         # 边长（米）
-const N := 360               # 每边顶点数（v85：168 → 360，约 7 km 一格）
+const N := 400               # 每边顶点数（v85：168 → 360；v86：400，约 6.5 km 一格，细节靠法线贴图）
 const VZ := 0.045            # 真实高程（米）到场景高度的倍数（青藏高原约 200，再被软封顶压在云海下）
 const BASE := -175.0         # 平原高度
 const AMP := 120.0           # 群山起伏
@@ -42,6 +42,7 @@ func _ready() -> void:
 		_build_forest()
 	_build_water()
 	_build_cities()
+	_build_villages()
 	sync()
 
 
@@ -95,33 +96,20 @@ func height(x: float, z: float) -> float:
 	return BASE + h
 
 
-func _mat() -> ShaderMaterial:
-	var src := DetailMat.island()
-	var m := ShaderMaterial.new()
-	m.shader = src.shader
-	for k in ["grass_a", "grass_n", "rock_a", "rock_n", "ground_a", "dirt_a", "dirt_n"]:
-		m.set_shader_parameter(k, src.get_shader_parameter(k))
-	m.set_shader_parameter("detail_on", 1.0)
-	m.set_shader_parameter("bump", 0.12)
-	m.set_shader_parameter("path_rect", Vector4(90000.0, 90000.0, 1.0, 1.0))
-	m.set_shader_parameter("grass_scale", 0.035)
-	m.set_shader_parameter("rock_scale", 0.012)
-	return m
+func _mat() -> Material:
+	return Geo.land_material(1.0)
 
 
+## 顶点色乘在真实地表贴图上：城池周围的田畴条纹，其余为白
 func _col(h: float, slope: float, x: float, z: float) -> Color:
-	var n := IslandGen.vnoise(x * 0.05, z * 0.05, 7.0) - 0.5
-	var hm := Geo.height_m(x, z)
-	var c := Geo.color(hm, slope, x, z, n)
-	if hm > 0.0:
-		# 大河：平原上的水由水面表现，这里给河岸一道湿润的深色
-		c = c.lerp(Color(0.30, 0.40, 0.30), smoothstep(0.2, 0.5, Geo.river(x, z)) * 0.5)
-	# 田畴：城池附近条纹
+	var c := Color(1, 1, 1)
+	if Geo.height_m(x, z) <= 0.0:
+		return c
 	for cp in _city_pts:
 		var d := Vector2(x, z).distance_to(cp[1] as Vector2)
-		if d > CITY_FLAT * 0.9 and d < CITY_FLAT * 2.4 and hm > 0.0:
+		if d > CITY_FLAT * 0.9 and d < CITY_FLAT * 2.4:
 			var stripe := fmod(absf(x * 0.7 + z * 0.3) / 18.0, 1.0)
-			c = c.lerp(Color(0.86, 0.80, 0.46) if stripe < 0.5 else Color(0.58, 0.74, 0.36), 0.45)
+			c = c.lerp(Color(1.18, 1.06, 0.72) if stripe < 0.5 else Color(0.92, 1.08, 0.86), 0.5)
 	return c
 
 
@@ -135,9 +123,13 @@ func _build_terrain() -> void:
 	var verts := PackedVector3Array()
 	var norms := PackedVector3Array()
 	var cols := PackedColorArray()
+	var uvs := PackedVector2Array()
+	var tans := PackedFloat32Array()
 	verts.resize(N * N)
 	norms.resize(N * N)
 	cols.resize(N * N)
+	uvs.resize(N * N)
+	tans.resize(N * N * 4)
 	for j in N:
 		for i in N:
 			var x := -SIZE * 0.5 + i * step
@@ -151,6 +143,13 @@ func _build_terrain() -> void:
 			verts[j * N + i] = Vector3(x, h, z)
 			norms[j * N + i] = nrm
 			cols[j * N + i] = _col(h, 1.0 - nrm.y, x, z)
+			uvs[j * N + i] = Geo.uv(x, z)
+			var tg := Vector3(1, 0, 0)
+			tg = (tg - nrm * nrm.dot(tg)).normalized()
+			tans[(j * N + i) * 4] = tg.x
+			tans[(j * N + i) * 4 + 1] = tg.y
+			tans[(j * N + i) * 4 + 2] = tg.z
+			tans[(j * N + i) * 4 + 3] = 1.0
 	var idx := PackedInt32Array()
 	for j in N - 1:
 		for i in N - 1:
@@ -161,6 +160,8 @@ func _build_terrain() -> void:
 	arr[Mesh.ARRAY_VERTEX] = verts
 	arr[Mesh.ARRAY_NORMAL] = norms
 	arr[Mesh.ARRAY_COLOR] = cols
+	arr[Mesh.ARRAY_TEX_UV] = uvs
+	arr[Mesh.ARRAY_TANGENT] = tans
 	arr[Mesh.ARRAY_INDEX] = idx
 	var m := ArrayMesh.new()
 	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
@@ -314,6 +315,96 @@ func _build_cities() -> void:
 			fl.rotation.y = a
 			root.add_child(fl)
 		cities[r] = {"node": root, "flag_mat": fm, "owner": null}
+
+
+## v86：村落顺着山势河流分布——平原河边成簇的农舍，山里的寺观楼阁；全部 MultiMesh，几次绘制
+const VILLAGE_SET := ["sh_house_age1", "sh_farm_age1", "sh_house_age2", "sh_mill_age1", "sh_farm_age2", "sh_house_age3", "sh_lumber_camp_age1"]
+const TEMPLE_SET := ["vn_hexagonal-garden-pavilion", "vn_drum-tower", "vn_chinese-teahouse", "vn_stilt-house"]
+var village_count := 0
+var temple_count := 0
+
+
+func _flat_at(x: float, z: float, r: float) -> float:
+	var h0 := height(x - r, z)
+	var h1 := height(x + r, z)
+	var h2 := height(x, z - r)
+	var h3 := height(x, z + r)
+	return maxf(maxf(h0, h1), maxf(h2, h3)) - minf(minf(h0, h1), minf(h2, h3))
+
+
+func _build_villages() -> void:
+	var by_kind: Dictionary = {}
+	var placed: Array = []
+	var tries := 0
+	while village_count < 90 and tries < 6000:
+		tries += 1
+		var x := (IslandGen.h2(tries, 31, 59.0) - 0.5) * SIZE * 0.92
+		var z := (IslandGen.h2(tries, 32, 59.0) - 0.5) * SIZE * 0.92
+		var hm := Geo.height_m(x, z)
+		var rv := Geo.river(x, z)
+		if hm < 15.0 or hm > 1600.0 or rv > 0.35 or (rv < 0.04 and IslandGen.h2(tries, 33, 59.0) > 0.25):
+			continue
+		var p := Vector2(x, z)
+		if p.length() < 70.0:
+			continue
+		var bad := false
+		for c in _city_pts:
+			if p.distance_to(c[1] as Vector2) < CITY_FLAT * 2.6:
+				bad = true
+		for q in placed:
+			if p.distance_to(q) < 34.0:
+				bad = true
+		if bad or _flat_at(x, z, 5.0) > 4.0:
+			continue
+		placed.append(p)
+		village_count += 1
+		var n := 5 + int(IslandGen.h2(tries, 34, 59.0) * 5.0)
+		for k in n:
+			var a := float(k) / float(n) * TAU + IslandGen.h2(tries, k, 61.0)
+			var rr := 2.5 + IslandGen.h2(k, tries, 62.0) * 6.0
+			var hx := x + cos(a) * rr
+			var hz := z + sin(a) * rr
+			var kind: String = VILLAGE_SET[(tries + k) % VILLAGE_SET.size()]
+			if not by_kind.has(kind):
+				by_kind[kind] = []
+			by_kind[kind].append(Transform3D(Basis(Vector3.UP, a + PI).scaled(Vector3.ONE * (3.2 + IslandGen.h2(k, tries, 63.0) * 1.4)), Vector3(hx, height(hx, hz) - 0.2, hz)))
+	# 山中寺观：中高山的缓处
+	tries = 0
+	while temple_count < 36 and tries < 8000:
+		tries += 1
+		var x := (IslandGen.h2(tries, 41, 67.0) - 0.5) * SIZE * 0.92
+		var z := (IslandGen.h2(tries, 42, 67.0) - 0.5) * SIZE * 0.92
+		var hm := Geo.height_m(x, z)
+		if hm < 700.0 or hm > 3200.0 or _flat_at(x, z, 3.0) > 6.0:
+			continue
+		var p := Vector2(x, z)
+		var bad := false
+		for q in placed:
+			if p.distance_to(q) < 40.0:
+				bad = true
+		if bad:
+			continue
+		placed.append(p)
+		temple_count += 1
+		var kind: String = TEMPLE_SET[tries % TEMPLE_SET.size()]
+		if not by_kind.has(kind):
+			by_kind[kind] = []
+		by_kind[kind].append(Transform3D(Basis(Vector3.UP, IslandGen.h2(tries, 43, 67.0) * TAU).scaled(Vector3.ONE * 7.0), Vector3(x, height(x, z) - 0.3, z)))
+	for kind in by_kind:
+		if not GlbKit.has(kind):
+			continue
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = GlbKit.mesh(kind)
+		var xs: Array = by_kind[kind]
+		mm.instance_count = xs.size()
+		for i in xs.size():
+			mm.set_instance_transform(i, xs[i])
+		var mi := MultiMeshInstance3D.new()
+		mi.name = "Village_" + str(kind)
+		mi.multimesh = mm
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(mi)
 
 
 const WALL_C := Color(0.62, 0.58, 0.52)

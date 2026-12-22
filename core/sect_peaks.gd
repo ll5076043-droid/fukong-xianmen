@@ -1,0 +1,184 @@
+class_name SectPeaks
+extends Node3D
+## v86：宗门群峰。主峰浮岛四周加几座高耸的石柱副峰（像小说里的仙门群峰），峰顶有楼阁、松林，
+## 近处几座用索桥连到主峰。只是景，不占建造格子，不改任何规则。
+## 方位避开五座可建造的峰（按 sect_data 地块中心算），位置用坐标哈希生成，不消耗随机数。
+
+const KINDS := ["vn_palace-hall", "vn_drum-tower", "vn_hexagonal-garden-pavilion", "sh_temple_age3", "vn_chinese-teahouse", "sh_temple_age5"]
+var peaks: Array = []        # [{p: 峰顶中心, r, h, kind}]
+var bridge_count := 0
+
+
+## data: sect_data（含 tiles）；c0 / rim0：主峰中心与外沿（来自 IslandGen.build_into）
+func setup(data: Dictionary, c0: Vector3, rim0: PackedVector3Array) -> void:
+	var cen: Dictionary = {}
+	var cnt: Dictionary = {}
+	for t in data["tiles"]:
+		var i := int(t[2])
+		cen[i] = cen.get(i, Vector2.ZERO) + Vector2(float(t[0]), float(t[1])) * IslandGen.TILE
+		cnt[i] = int(cnt.get(i, 0)) + 1
+	var dirs: Array = []
+	for i in cen:
+		if int(i) == 0:
+			continue
+		var v: Vector2 = cen[i] / float(cnt[i]) - Vector2(c0.x, c0.z)
+		dirs.append(v.angle())
+	# 候选方位每 15 度一个，离可建造峰至少 22 度，彼此至少 36 度
+	var picks: Array = []
+	for k in 24:
+		var a := float(k) / 24.0 * TAU - PI + 0.13
+		var ok := true
+		for d in dirs:
+			if absf(angle_difference(a, d)) < deg_to_rad(22.0):
+				ok = false
+		for q in picks:
+			if absf(angle_difference(a, q)) < deg_to_rad(36.0):
+				ok = false
+		if ok:
+			picks.append(a)
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for n in picks.size():
+		var a: float = picks[n]
+		var main := n == 0
+		var dist := (135.0 if main else 100.0 + IslandGen.h2(n, 1, 9.0) * 45.0)
+		var top_r := (30.0 if main else 12.0 + IslandGen.h2(n, 2, 9.0) * 9.0)
+		var top_y := c0.y + (58.0 if main else -8.0 + IslandGen.h2(n, 3, 9.0) * 34.0)
+		var height := (220.0 if main else 120.0 + IslandGen.h2(n, 4, 9.0) * 60.0)
+		var p := Vector3(c0.x + cos(a) * dist, top_y, c0.z + sin(a) * dist)
+		column(st, p, top_r, height, 17.0 + n * 3.0)
+		peaks.append({"p": p, "r": top_r, "h": height, "kind": KINDS[0] if main else KINDS[1 + n % (KINDS.size() - 1)], "a": a})
+	# 外圈：更远更高的群峰，连成天际线（不架桥）
+	for n in 7:
+		var a := float(n) / 7.0 * TAU + 0.4 + IslandGen.h2(n, 5, 9.0) * 0.4
+		var dist := 215.0 + IslandGen.h2(n, 6, 9.0) * 60.0
+		var top_r := 16.0 + IslandGen.h2(n, 7, 9.0) * 12.0
+		var top_y := c0.y + 8.0 + IslandGen.h2(n, 8, 9.0) * 56.0
+		var p := Vector3(c0.x + cos(a) * dist, top_y, c0.z + sin(a) * dist)
+		column(st, p, top_r, 200.0 + IslandGen.h2(n, 9, 9.0) * 60.0, 61.0 + n * 3.0)
+		peaks.append({"p": p, "r": top_r, "h": 220.0, "kind": KINDS[1 + (n + 2) % (KINDS.size() - 1)], "a": a, "outer": true})
+	var m := st.commit()
+	m.surface_set_material(0, IslandGen.material())
+	var mi := MeshInstance3D.new()
+	mi.name = "PeakRocks"
+	mi.mesh = m
+	add_child(mi)
+	_tops()
+	_bridges(c0, rim0)
+
+
+## 一座石柱峰：自下而上一圈圈截面，半径随高度收放并按方位起伏（竖向石棱），底部尖收入云海；顶面微隆，长草
+static func column(st: SurfaceTool, top: Vector3, top_r: float, height: float, seed: float) -> void:
+	const SEG := 28
+	const RINGS := 22
+	var rings: Array = []
+	for j in RINGS + 1:
+		var t := float(j) / float(RINGS)       # 0 底 → 1 顶
+		var y := top.y - height * (1.0 - t)
+		var prof := pow(t, 0.45) * (0.9 + 0.1 * sin(t * 9.0 + seed))
+		# 中段一两道外凸的岩檐
+		prof += 0.08 * exp(-pow((t - 0.62) * 9.0, 2.0)) + 0.05 * exp(-pow((t - 0.83) * 12.0, 2.0))
+		var ring := PackedVector3Array()
+		for i in SEG:
+			var a := float(i) / float(SEG) * TAU
+			var rib := 1.0 + 0.16 * (IslandGen.vnoise(a * 3.0, t * 2.0, seed) - 0.5) * 2.0 + 0.07 * sin(a * 7.0 + seed)
+			var r := top_r * maxf(0.04, prof) * rib
+			if j == RINGS:
+				r = top_r * rib * 0.98
+			ring.append(Vector3(top.x + cos(a) * r, y + (IslandGen.vnoise(a * 2.0, seed, 3.0) - 0.5) * 1.2 * t, top.z + sin(a) * r))
+		rings.append(ring)
+	for j in RINGS:
+		var t := float(j) / float(RINGS)
+		var t2 := float(j + 1) / float(RINGS)
+		var ca := _rock(t, seed)
+		var cb := _rock(t2, seed)
+		var r0: PackedVector3Array = rings[j]
+		var r1: PackedVector3Array = rings[j + 1]
+		for i in SEG:
+			var i2 := (i + 1) % SEG
+			var mid := (r0[i] + r1[i2]) * 0.5
+			var out := Vector3(mid.x - top.x, 0, mid.z - top.z).normalized()
+			IslandGen.quad4(st, r0[i], r0[i2], r1[i2], r1[i], out, ca, ca, cb, cb)
+	# 顶面：中心微隆，草色
+	var rt: PackedVector3Array = rings[RINGS]
+	var cc := top + Vector3.UP * top_r * 0.12
+	var g0 := Color(0.42, 0.58, 0.30)
+	var g1 := Color(0.36, 0.50, 0.28)
+	for i in SEG:
+		var i2 := (i + 1) % SEG
+		var m0 := rt[i].lerp(cc, 0.5) + Vector3.UP * top_r * 0.05
+		var m1 := rt[i2].lerp(cc, 0.5) + Vector3.UP * top_r * 0.05
+		IslandGen.quad4(st, rt[i], rt[i2], m1, m0, Vector3.UP, g1, g1, g0, g0)
+		IslandGen.tri(st, m0, m1, cc, Vector3.UP, g0)
+
+
+static func _rock(t: float, seed: float) -> Color:
+	var base := Color(0.46, 0.44, 0.42).lerp(Color(0.58, 0.55, 0.50), IslandGen.h2(t * 37.0, seed, 5.0) * 0.6)
+	# 靠顶有苔藓、垂草
+	return base.lerp(Color(0.34, 0.46, 0.28), smoothstep(0.8, 0.97, t) * 0.7)
+
+
+func _tops() -> void:
+	var trees: Array = []
+	for n in peaks.size():
+		var pk: Dictionary = peaks[n]
+		var p: Vector3 = pk["p"]
+		var r: float = pk["r"]
+		var kind: String = pk["kind"]
+		var y := p.y + r * 0.1
+		if GlbKit.has(kind):
+			var mi := MeshInstance3D.new()
+			mi.name = "PeakHall_%d" % n
+			mi.mesh = GlbKit.mesh(kind)
+			var w := r * (1.15 if n == 0 else 0.95)
+			mi.transform = Transform3D(Basis(Vector3.UP, -float(pk["a"]) - PI * 0.5).scaled(Vector3.ONE * w), Vector3(p.x, y - 0.3, p.z))
+			add_child(mi)
+		var k := 7 + int(r * 0.35)
+		for i in k:
+			var a := float(i) / float(k) * TAU + IslandGen.h2(i, n, 21.0)
+			var rr := r * (0.72 + IslandGen.h2(n, i, 22.0) * 0.2)
+			trees.append(Transform3D(Basis(Vector3.UP, a).scaled(Vector3.ONE * (0.55 + IslandGen.h2(i, n, 23.0) * 0.35)), Vector3(p.x + cos(a) * rr, p.y + r * 0.02, p.z + sin(a) * rr)))
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = Mainland.far_tree_mesh()
+	mm.instance_count = trees.size()
+	for i in trees.size():
+		mm.set_instance_transform(i, trees[i])
+	var mmi := MultiMeshInstance3D.new()
+	mmi.name = "PeakPines"
+	mmi.multimesh = mm
+	add_child(mmi)
+
+
+## 近处的副峰用索桥连到主峰外沿（桥面下垂，木板 + 绳栏）
+func _bridges(c0: Vector3, rim0: PackedVector3Array) -> void:
+	if rim0.is_empty():
+		return
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for n in peaks.size():
+		var pk: Dictionary = peaks[n]
+		var p: Vector3 = pk["p"]
+		if n == 0 or pk.has("outer") or p.y < c0.y - 6.0 or p.y > c0.y + 20.0:
+			continue
+		var best := INF
+		var a := rim0[0]
+		for q in rim0:
+			var d := Vector2(q.x - p.x, q.z - p.z).length()
+			if d < best:
+				best = d
+				a = q
+		if best > 120.0:
+			continue
+		var dir := Vector3(a.x - p.x, 0, a.z - p.z).normalized()
+		var b := p + dir * float(pk["r"]) * 0.9
+		SectDeco.bridge(st, a + Vector3.UP * 0.15, b + Vector3.UP * 0.3)
+		bridge_count += 1
+	if bridge_count == 0:
+		return
+	var bm := st.commit()
+	bm.surface_set_material(0, ArchGen.material())
+	var bi := MeshInstance3D.new()
+	bi.name = "PeakBridges"
+	bi.mesh = bm
+	add_child(bi)

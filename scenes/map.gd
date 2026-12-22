@@ -12,7 +12,7 @@ var _live_timer := 0.0
 var _tap_start := Vector2.ZERO
 const REGION_AT := [4,1,2,5,8,0,6,7,3]
 const SIZE := 650.0          # v85：覆盖 2600 km（豫州为中心），原来 220
-const N := 260
+const N := 400
 const S := SIZE / (2.0 * Geo.HALF)    # 每公里多少地图单位
 const VZ := 0.0065                    # 高程（米）到地图高度的倍数（青藏高原约 29）
 ## 各槽位（REGION_AT 顺序）的地图坐标，由九州真实方位换算
@@ -115,23 +115,19 @@ func height(x: float, z: float) -> float:
 		return hm * 0.002 - 0.05
 	var h := 0.25 + hm * VZ
 	h -= Geo.river(k.x, k.y) * minf(1.2, h * 0.5)
-	# 四海：地图外缘沉入海中，不留一道硬切边
-	var e := maxf(absf(x), absf(z)) / (SIZE * 0.5)
-	return lerpf(h, -0.4, smoothstep(0.86, 0.98, e))
+	return h
 
 
-## 九州范围内按州淡淡着色（离州中心太远的边地不染）
+## 顶点色乘在真实地表贴图上：九州范围内按州淡淡着色，州界一道暗线（离州中心太远的边地不染）
 func _color(x: float, z: float, hm: float, slope: float) -> Color:
-	var k := _km(x, z)
-	var c := Geo.color(hm, slope, k.x, k.y, _noise(x * 0.4, z * 0.4) - 0.5)
+	var c := Color(1, 1, 1)
 	if hm > 0.0:
-		var rv := Geo.river(k.x, k.y)
-		c = c.lerp(Color(0.26, 0.50, 0.66), smoothstep(0.35, 0.7, rv))
 		var r := _region(Vector2(x, z))
 		var inside := 1.0 - smoothstep(55.0, 95.0, r.y)
 		var edge := smoothstep(0.0, 3.0, r.z - r.y)
-		c = c.lerp(TINTS[int(r.x)], 0.16 * inside * edge)
-		c = c.darkened(0.18 * inside * (1.0 - edge))   # 州界一道暗线
+		var t: Color = TINTS[int(r.x)]
+		c = c.lerp(Color(t.r * 1.6, t.g * 1.6, t.b * 1.6), 0.14 * inside * edge)
+		c = c.darkened(0.22 * inside * (1.0 - edge))
 	return c
 
 
@@ -164,7 +160,7 @@ func _terrain() -> MeshInstance3D:
 			var hd := hs[mini(N, j + 1) * (N + 1) + i]
 			var slope := 1.0 - Vector3(hl - hr, 2.0 * step, hu - hd).normalized().y
 			verts[o] = Vector3(x, maxf(hs[o], -0.3), z)
-			cols[o] = _color(x, z, hms[o] if hs[o] > 0.0 else minf(hms[o], -20.0), slope * 4.0)
+			cols[o] = _color(x, z, hms[o], slope * 4.0)
 	var idx := PackedInt32Array()
 	for j in N:
 		for i in N:
@@ -174,15 +170,14 @@ func _terrain() -> MeshInstance3D:
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for o in verts.size():
 		st.set_color(cols[o])
+		var kk := _km(verts[o].x, verts[o].z)
+		st.set_uv(Geo.uv(kk.x, kk.y))
 		st.add_vertex(verts[o])
 	for k in idx:
 		st.add_index(k)
 	st.generate_normals()
-	var mat := StandardMaterial3D.new()
-	mat.vertex_color_use_as_albedo = true
-	mat.vertex_color_is_srgb = true
-	mat.roughness = 0.95
-	st.set_material(mat)
+	st.generate_tangents()
+	st.set_material(Geo.land_material(0.6))
 	var mi := MeshInstance3D.new()
 	mi.name = "Terrain"
 	mi.mesh = st.commit()
@@ -267,11 +262,50 @@ func _clouds() -> void:
 		var z := (_hash(i, 91) - 0.5) * SIZE * 0.9
 		var w := 26.0 + _hash(i, 3) * 24.0
 		mm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, i * 1.3), Vector3(x, 40.0 + _hash(i, 9) * 10.0, z)) * Prefab.fit("fx_cloud_puff", w, true))
+	add_child(_mist_ring())
 	var mmi := MultiMeshInstance3D.new()
 	mmi.name = "Clouds"
 	mmi.multimesh = mm
 	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(mmi)
+
+
+## 地图四周一圈渐浓的云雾（内缘透明，外缘不透明，伸到地图外），遮住方形的边
+func _mist_ring() -> MeshInstance3D:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var c := Color(0.80, 0.84, 0.90)
+	var r0 := SIZE * 0.40
+	var r1 := SIZE * 0.5
+	var r2 := SIZE * 1.6
+	var lay := [[r0, 0.0, 9.0], [r1, 0.92, 12.0], [r2, 1.0, 16.0]]
+	const SEG := 64
+	for l in 2:
+		for i in SEG:
+			var a0 := float(i) / SEG * TAU
+			var a1 := float(i + 1) / SEG * TAU
+			var pts: Array = []
+			for q in [[l, a0], [l, a1], [l + 1, a1], [l + 1, a0]]:
+				var L: Array = lay[q[0]]
+				var a: float = q[1]
+				# 方形外缘：按方向把半径拉到方框上
+				var k := 1.0 / maxf(absf(cos(a)), absf(sin(a)))
+				pts.append([Vector3(cos(a) * float(L[0]) * k, float(L[2]), sin(a) * float(L[0]) * k), float(L[1])])
+			for t in [0, 1, 2, 0, 2, 3]:
+				st.set_color(Color(c.r, c.g, c.b, pts[t][1]))
+				st.set_normal(Vector3.UP)
+				st.add_vertex(pts[t][0])
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.vertex_color_use_as_albedo = true
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	st.set_material(m)
+	var mi := MeshInstance3D.new()
+	mi.name = "MistRing"
+	mi.mesh = st.commit()
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return mi
 
 
 ## 势力名：画在 2D 层，不占 3D draw call，每帧按镜头投影
@@ -347,7 +381,33 @@ func _labels() -> void:
 		var p:Vector2=CENTERS[i]
 		_tags.append([l,Vector3(p.x,_gy(p.x,p.y)+LEADER_SIZE+3,p.y),REGION_AT[i]])
 	_live_signature=""
+	_geo_labels(layer,font)
 	refresh_state()
+
+
+## v86：山川地名（经纬度落位），山名暖色、水名淡蓝
+const GEO_NAMES := [["黄河", 110.6, 38.6, 1], ["长江", 116.4, 29.95, 1], ["泰山", 117.1, 36.25, 0], ["华山", 110.08, 34.48, 0],
+	["嵩山", 113.03, 34.45, 0], ["衡山", 112.65, 27.25, 0], ["恒山", 113.7, 39.67, 0], ["秦岭", 107.6, 33.75, 0],
+	["太行山", 113.4, 37.2, 0], ["青藏高原", 100.9, 32.2, 0], ["四川盆地", 106.4, 29.4, 0], ["黄土高原", 107.3, 37.3, 0],
+	["渤海", 120.1, 38.9, 1], ["黄海", 123.0, 35.2, 1], ["东海", 124.2, 29.6, 1], ["洞庭湖", 112.9, 29.25, 1], ["鄱阳湖", 116.25, 29.05, 1]]
+var _geo_tags: Array = []
+
+
+func _geo_labels(layer: CanvasLayer, font: Font) -> void:
+	for g in GEO_NAMES:
+		var l := Label.new()
+		l.text = str(g[0])
+		l.add_theme_font_override("font", font)
+		l.add_theme_font_size_override("font_size", 17)
+		l.add_theme_color_override("font_color", Color("d8f0ff") if int(g[3]) == 1 else Color("f6e6c2"))
+		l.add_theme_color_override("font_outline_color", Color("1f3448") if int(g[3]) == 1 else Color("3d3020"))
+		l.add_theme_constant_override("outline_size", 5)
+		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		layer.add_child(l)
+		var k := Geo.lonlat_to_km(Vector2(float(g[1]), float(g[2]))) * S
+		_geo_tags.append([l, Vector3(k.x, _gy(k.x, k.y) + 3.0, k.y)])
+
+
 func _process(delta:float)->void:
 	if _cam==null:_cam=get_viewport().get_camera_3d()
 	if _cam==null:return
@@ -362,6 +422,14 @@ func _process(delta:float)->void:
 			l.position=_cam.unproject_position(p)-l.size*0.5
 			l.position.x=clampf(l.position.x,8,maxf(8,viewport_size.x-l.size.x-8))
 			l.position.y=clampf(l.position.y,125,maxf(125,viewport_size.y-l.size.y-68))
+	var vs:=get_viewport().get_visible_rect().size
+	for gt in _geo_tags:
+		var gl:Label=gt[0]
+		var gp:Vector3=gt[1]
+		gl.visible=not _cam.is_position_behind(gp)
+		if gl.visible:
+			gl.position=_cam.unproject_position(gp)-gl.size*0.5
+			gl.visible=gl.position.y>110 and gl.position.y<vs.y-60
 	if runtime!=null:
 		for m in runtime.world.W["missions"]:
 			if not _mission_nodes.has(int(m["id"])):continue

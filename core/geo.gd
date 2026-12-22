@@ -7,7 +7,7 @@ extends RefCounted
 const LON0 := 113.6
 const LAT0 := 34.7
 const HALF := 1300.0
-const G := 512
+const G := 1024
 const KX := 91.54     # 111.32 * cos(34.7°)，每经度公里数
 const KZ := 110.57
 ## 《禹贡》九州的大致中心（经度、纬度），顺序同 world_data REG：雍 冀 青 梁 豫 徐 荆 扬 兖
@@ -115,3 +115,29 @@ static func rivers(min_acc := 0.0) -> Array:
 	if min_acc <= 0.0:
 		return _rivers
 	return _rivers.filter(func(r: Dictionary) -> bool: return (r["a"] as PackedFloat32Array)[-1] >= min_acc)
+
+
+## 地表贴图坐标（km → 0..1）
+static func uv(x: float, z: float) -> Vector2:
+	return Vector2((x + HALF) / (2.0 * HALF), (z + HALF) / (2.0 * HALF))
+
+
+static var _mats: Dictionary = {}
+
+
+## v86：真实地表材质（4096² 地表颜色 + 由 ETOPO 高程算出的法线贴图）；顶点色乘在上面（州色、田畴）
+static func land_material(normal_strength: float) -> StandardMaterial3D:
+	var key := str(normal_strength)
+	if _mats.has(key):
+		return _mats[key]
+	var m := StandardMaterial3D.new()
+	m.albedo_texture = load("res://models/geo/albedo.png") as Texture2D
+	m.normal_enabled = true
+	m.normal_texture = load("res://models/geo/normal.png") as Texture2D
+	m.normal_scale = normal_strength
+	m.vertex_color_use_as_albedo = true
+	m.vertex_color_is_srgb = true
+	m.roughness = 0.93
+	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	_mats[key] = m
+	return m
