@@ -55,8 +55,16 @@ static func load_data(path := "res://data/sect_data.json") -> Dictionary:
 	return _data_cache[key]
 
 
-const GROW_R := [3, 2, 2, 2, 2]
+const GROW_R := [9, 4, 4, 4, 4]   # v86b：主峰外扩 9 格、其余 4 格（owner 2026-12-22 批准扩大宗门）
 const GROW_GAP := 6.0
+static var _orig_cache: Dictionary = {}
+
+
+static func orig_has(tiles: Array, m: Vector2i) -> bool:
+	if _orig_cache.is_empty():
+		for t in tiles:
+			_orig_cache[Vector2i(int(t[0]), int(t[1]))] = true
+	return _orig_cache.has(m)
 
 
 ## 每座峰向外长 GROW_R 格；新格归最近的峰，离别的峰原始地块不足 GROW_GAP 格的不要（留出桥的空当）；外圈按噪声参差。
@@ -106,6 +114,18 @@ static func grow_tiles(tiles: Array) -> Array:
 		if dd > 1.5 and IslandGen.h2(m.x, m.y, 7.0) > 0.72:
 			continue
 		taken[m] = i
+	# v86b：外扩更大后，两座峰新长的格子可能互相挨近；离别的峰不足 3 格的新格都去掉（留出桥的空当）
+	var near: Array = []
+	for m in taken:
+		if orig_has(tiles, m):
+			continue
+		for dx in range(-2, 3):
+			for dz in range(-2, 3):
+				var k: Vector2i = m + Vector2i(dx, dz)
+				if taken.has(k) and taken[k] != taken[m] and Vector2(dx, dz).length() < 3.0:
+					near.append(m)
+	for m in near:
+		taken.erase(m)
 	# 修边：去掉孤尖和一格宽的细条（崖边抹圆后格心会落在岛外）；三面被围的凹口补齐
 	var orth := [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]
 	var orig := {}

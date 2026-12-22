@@ -110,7 +110,7 @@ func _finish_setup() -> void:
 	var cam:=Orbit.new()
 	cam.target=Vector3(0,ground(0,0)+1,2)
 	cam.dist=60
-	cam.max_d=240
+	cam.max_d=300
 	cam.pan_mode=true
 	cam.min_d=7  # R3：真人比例角色，允许拉近看
 	var cd:=OS.get_environment("FUKONG_CAMDIST")

@@ -15,7 +15,7 @@ func run() -> void:
 	WorldExtended.JS_COMPAT = false
 	var tiles: Array = SectSim.load_data()["tiles"]
 	ok("tiles_js_same", t_js == 516, str(t_js))
-	ok("tiles_grown", tiles.size() > 700, str(tiles.size()))
+	ok("tiles_grown", tiles.size() > 1300, str(tiles.size()))
 	var seen := {}
 	var dup := false
 	var by := {}
