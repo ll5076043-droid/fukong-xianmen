@@ -20,7 +20,7 @@ var runtime: GameRuntime
 var cities: Dictionary = {}  # 州序号 -> {pos, flag_mat}
 var terrain: MeshInstance3D
 var water: MeshInstance3D
-var forest: MultiMeshInstance3D
+var forest: Node3D
 var _city_pts: Array = []    # [Vector2 中心]
 var _rivers: Array = []      # 每条河一串 Vector2
 var _sync_acc := 99.0
@@ -181,23 +181,15 @@ func _use_baked() -> void:
 	terrain.mesh = m
 	terrain.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(terrain)
-	var tm := far_tree_mesh()
 	if not ResourceLoader.exists(BAKED_FOREST):
 		return
 	var src: Resource = load(BAKED_FOREST)
 	var xf: PackedFloat32Array = src.get_meta("xf", PackedFloat32Array())
-	var mm := MultiMesh.new()
-	mm.transform_format = MultiMesh.TRANSFORM_3D
-	mm.mesh = tm
-	mm.instance_count = xf.size() / 5
-	for i in mm.instance_count:
+	var xs: Array = []
+	for i in xf.size() / 5:
 		var o := i * 5
-		mm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, xf[o + 3]).scaled(Vector3.ONE * xf[o + 4]), Vector3(xf[o], xf[o + 1], xf[o + 2])))
-	forest = MultiMeshInstance3D.new()
-	forest.name = "Forest"
-	forest.multimesh = mm
-	forest.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(forest)
+		xs.append(Transform3D(Basis(Vector3.UP, xf[o + 3]).scaled(Vector3.ONE * xf[o + 4]), Vector3(xf[o], xf[o + 1], xf[o + 2])))
+	_plant(xs)
 
 
 ## 烘焙：生成地形网格与林木位置存成资源（材质、树模型运行时再挂）
@@ -244,12 +236,6 @@ static func far_tree_mesh() -> ArrayMesh:
 
 
 func _build_forest() -> void:
-	var tm := far_tree_mesh()
-	forest = MultiMeshInstance3D.new()
-	forest.name = "Forest"
-	var mm := MultiMesh.new()
-	mm.transform_format = MultiMesh.TRANSFORM_3D
-	mm.mesh = tm
 	var xs: Array = []
 	var k := 0
 	var tries := 0
@@ -267,12 +253,96 @@ func _build_forest() -> void:
 		_forest_xf.append_array([x, h - 0.5, z, IslandGen.h2(tries, 4, 41.0) * TAU, s])
 		xs.append(Transform3D(Basis(Vector3.UP, IslandGen.h2(tries, 4, 41.0) * TAU).scaled(Vector3.ONE * s), Vector3(x, h - 0.5, z)))
 		k += 1
-	mm.instance_count = xs.size()
-	for i in xs.size():
-		mm.set_instance_transform(i, xs[i])
-	forest.multimesh = mm
-	forest.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_plant(xs)
+
+
+## v93：林木分块（8x8），每块近处用实景松（Scots Pine lod2，约两千面），远处换成烘焙的十字面片（4 个三角形）。
+const FOREST_CH := 8
+const FOREST_NEAR := 460.0
+var forest_n := 0
+
+
+func _plant(xs: Array) -> void:
+	forest = Node3D.new()
+	forest.name = "Forest"
 	add_child(forest)
+	forest_n = xs.size()
+	var cells: Dictionary = {}
+	var cw := SIZE / float(FOREST_CH)
+	for t in xs:
+		var o: Vector3 = (t as Transform3D).origin
+		var key := Vector2i(clampi(int((o.x + SIZE * 0.5) / cw), 0, FOREST_CH - 1), clampi(int((o.z + SIZE * 0.5) / cw), 0, FOREST_CH - 1))
+		if not cells.has(key):
+			cells[key] = []
+		(cells[key] as Array).append(t)
+	var near_m: Mesh = pine_mesh(0, 2)
+	var far_m: Mesh = impostor_mesh(0)
+	for key in cells:
+		var arr: Array = cells[key]
+		for far in [false, true]:
+			if far and far_m == null:
+				continue
+			var mm := MultiMesh.new()
+			mm.transform_format = MultiMesh.TRANSFORM_3D
+			mm.mesh = far_m if far else near_m
+			mm.instance_count = arr.size()
+			for i in arr.size():
+				mm.set_instance_transform(i, arr[i])
+			var mi := MultiMeshInstance3D.new()
+			mi.name = "%s_%d_%d" % ["Far" if far else "Near", key.x, key.y]
+			mi.multimesh = mm
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			if far_m != null:
+				if far:
+					mi.visibility_range_begin = FOREST_NEAR
+				else:
+					mi.visibility_range_end = FOREST_NEAR
+			forest.add_child(mi)
+
+
+## v93：松树（Flora.PINE：0 = Scots Pine 高松，1 = 园林迎客松）；素材缺失时退回旧的程序化松树
+static func pine_mesh(variant := 0, lod := 2) -> Mesh:
+	var m: ArrayMesh = Flora.real_tree(Flora.PINE, variant, lod)
+	return m if m != null else far_tree_mesh()
+
+
+static var _imp: Dictionary = {}
+
+
+## 远景十字面片：贴图由 tools/bake_impostor.gd 从实景松树渲染；法线朝上，四面受光一致
+static func impostor_mesh(variant := 0) -> ArrayMesh:
+	if _imp.has(variant):
+		return _imp[variant]
+	var files: Array = Flora.TREE_FILES[Flora.PINE]
+	var name: String = files[variant % files.size()]
+	var path := "res://models/trees/%s_impostor.png" % name
+	if not ResourceLoader.exists(path):
+		return null
+	var tex: Texture2D = load(path)
+	var h: float = float(Flora.FILE_H.get(name, Flora.TREE_H[Flora.PINE])) * 1.02
+	var w := h * float(tex.get_width()) / float(tex.get_height())
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for k in 2:
+		var d := Vector3(1, 0, 0) if k == 0 else Vector3(0, 0, 1)
+		var a := -d * w * 0.5
+		var b := d * w * 0.5
+		var q := [[a, Vector2(0, 1)], [b, Vector2(1, 1)], [b + Vector3(0, h, 0), Vector2(1, 0)], [a + Vector3(0, h, 0), Vector2(0, 0)]]
+		for idx in [0, 1, 2, 0, 2, 3]:
+			st.set_normal(Vector3.UP)
+			st.set_uv(q[idx][1])
+			st.add_vertex(q[idx][0])
+	var mesh := st.commit()
+	var mat := StandardMaterial3D.new()
+	mat.albedo_texture = tex
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+	mat.alpha_scissor_threshold = 0.45
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mat.roughness = 0.95
+	mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	mesh.surface_set_material(0, mat)
+	_imp[variant] = mesh
+	return mesh
 
 
 ## 城池：方城 + 四门 + 街巷屋舍 + 主殿（或塔）+ 旗

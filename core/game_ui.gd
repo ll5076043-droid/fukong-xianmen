@@ -1485,9 +1485,9 @@ func _bad_color() -> Color:
 	return Color("ffb26b") if AppSettings.get_b("colorblind") else Color("edba8c")
 
 
-const WHATS_NEW := """· 州岛分舵有弟子值守：每级一人站在分舵殿旁，一人来回巡视；派弟子驻守灵脉时，旗下再多一人
-· 分舵旗挪到殿侧，大殿不再挡住旗杆
-· 上一版：名山历练（八州八座名山），九州地图显示外出弟子飞行路线"""
+const WHATS_NEW := """· 松树换成实景模型：州岛与山峰上是苍劲的园林松，九州地图上三株一丛
+· 宗门下方大地的林子换成实景高松，远处自动换成烘焙贴片，省帧率
+· 上一版：州岛分舵有弟子值守"""
 
 
 func settings_page() -> void:

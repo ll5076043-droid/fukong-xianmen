@@ -59,7 +59,8 @@ func run() -> void:
 	ok("sect_peaks", pk.peaks.size() >= 9, str(pk.peaks.size()))
 	ok("peak_bridges", pk.bridge_count >= 1, str(pk.bridge_count))
 	ok("map_geo_names", (MapS.get_script_constant_map()["GEO_NAMES"] as Array).size() >= 15)
-	ok("forest", ml.forest != null and ml.forest.multimesh.instance_count > 500, str(ml.forest.multimesh.instance_count if ml.forest else 0))
+	ok("pine_assets", Flora.real_tree(Flora.PINE, 0, 2) != null and Flora.real_tree(Flora.PINE, 1, 2) != null and Mainland.impostor_mesh(0) != null)
+	ok("forest", ml.forest != null and ml.forest_n > 500 and ml.forest.get_child_count() > 8, str(ml.forest_n))
 	var tm := Mainland.far_tree_mesh()
 	var tt := (tm.surface_get_arrays(0)[Mesh.ARRAY_INDEX] as PackedInt32Array).size() / 3 if tm.surface_get_arrays(0)[Mesh.ARRAY_INDEX] != null else (tm.surface_get_arrays(0)[Mesh.ARRAY_VERTEX] as PackedVector3Array).size() / 3
 	ok("far_tree_cheap", tt < 400, str(tt))

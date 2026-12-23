@@ -219,7 +219,7 @@ func _tops() -> void:
 			trees.append(Transform3D(Basis(Vector3.UP, a).scaled(Vector3.ONE * (0.55 + IslandGen.h2(i, n, 23.0) * 0.35)), Vector3(p.x + cos(a) * rr, p.y + r * 0.02, p.z + sin(a) * rr)))
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
-	mm.mesh = Mainland.far_tree_mesh()
+	mm.mesh = Mainland.pine_mesh(1, 2)   # v93：峰顶迎客松
 	mm.instance_count = trees.size()
 	for i in trees.size():
 		mm.set_instance_transform(i, trees[i])

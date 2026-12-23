@@ -116,7 +116,7 @@ func _make_isle(r: int, pos: Vector3, home_fac: int) -> Dictionary:
 	for i in 7:
 		# 远岛上的树用低面数松树（实景树一株两万面，八座岛撑不起）
 		var tr := MeshInstance3D.new()
-		tr.mesh = Mainland.far_tree_mesh()
+		tr.mesh = Mainland.pine_mesh(1, 2)   # v93：园林迎客松
 		tr.scale = Vector3.ONE * (0.55 + 0.1 * float(i % 3))
 		tr.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		var a := float(i) / 7.0 * TAU + 0.4

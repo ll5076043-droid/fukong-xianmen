@@ -243,17 +243,21 @@ func _landmarks() -> MeshInstance3D:
 	var n := 0
 	var k := 0
 	# v89：地图上的树改用大地远景林的树（旧 pine_tree 方块模型从侧面看是黑块），一个 MultiMesh
-	var tm: Mesh = Mainland.far_tree_mesh()
+	var tm: Mesh = Mainland.pine_mesh(1, 2)   # v93：实景迎客松，三株一丛
 	var th := maxf(0.1, tm.get_aabb().size.y)
 	var xs: Array = []
-	while n < 160 and k < 3000:
+	while n < 100 and k < 3000:
 		k += 1
 		var x := (_hash(k, 11) - 0.5) * SIZE * 0.7
 		var z := (_hash(k, 23) - 0.5) * SIZE * 0.7
 		var h := height(x, z)
 		var kk := _km(x, z)
 		if h > 2.0 and h < 14.0 and Geo.moisture(kk.x, kk.y) > 0.35:
-			xs.append(Transform3D(Basis(Vector3.UP, k * 0.58).scaled(Vector3.ONE * (3.5 + _hash(k, 5) * 2.0) / th), Vector3(x, h - 0.2, z)))
+			for j in 3:
+				var ox := x + (0.0 if j == 0 else (_hash(k, 31 + j) - 0.5) * 9.0)
+				var oz := z + (0.0 if j == 0 else (_hash(k, 41 + j) - 0.5) * 9.0)
+				var sc := (3.0 + _hash(k, 5 + j) * 2.0) * (1.0 if j == 0 else 0.75)
+				xs.append(Transform3D(Basis(Vector3.UP, k * 0.58 + j * 2.1).scaled(Vector3.ONE * sc / th), Vector3(ox, height(ox, oz) - 0.2, oz)))
 			n += 1
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D

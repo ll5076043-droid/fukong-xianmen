@@ -7,6 +7,7 @@ extends RefCounted
 
 const BLOSSOM := 0
 const GREEN := 1
+const PINE := 2         # v93：松（tevy Scots Pine / Pruned Garden Pine，CC0）
 
 static var _trees: Dictionary = {}
 static var _leaf_mats: Dictionary = {}
@@ -76,9 +77,11 @@ void fragment() {
 ## kind: BLOSSOM / GREEN；variant 换种子。缓存。
 ## v74：真实树模型（tevy.dev CC0：樱花、欧洲水青冈、悬铃木、糖枫），合并成一个 ArrayMesh 以便 MultiMesh 摆放。
 ## lod 0 = 近景高模（建筑树），1 = 中模（成片摆放）。高度归一到 TREE_H，树干基部在原点。
-const TREE_FILES := {BLOSSOM: ["cherry-blossom-tree"], GREEN: ["european-beech", "plane-tree", "sugar-maple"]}
-const TREE_H := {BLOSSOM: 4.4, GREEN: 6.0}
-const TREE_SKIP := ["leaves_autumn", "leaves_autumn_lod1", "tree_grate", "bamboo_prop"]
+const TREE_FILES := {BLOSSOM: ["cherry-blossom-tree"], GREEN: ["european-beech", "plane-tree", "sugar-maple"], PINE: ["scots-pine", "pruned-garden-pine"]}
+const TREE_H := {BLOSSOM: 4.4, GREEN: 6.0, PINE: 8.7}
+const TREE_SKIP := ["leaves_autumn", "leaves_autumn_lod1", "tree_grate", "bamboo_prop", "bamboo_prop_lod1", "bamboo_prop_lod2"]
+## 个别树种按文件另定高度（园林松矮而横展）
+const FILE_H := {"pruned-garden-pine": 5.2}
 static var _real: Dictionary = {}
 static var _real_leaf: Dictionary = {}
 
@@ -104,7 +107,8 @@ static func real_tree(kind: int, variant := 0, lod := 0) -> ArrayMesh:
 		var a: AABB = (pt[1] as Transform3D) * (pt[0] as Mesh).get_aabb()
 		lo = lo.min(a.position)
 		hi = hi.max(a.end)
-	var k: float = float(TREE_H[kind]) / maxf(0.01, hi.y - lo.y)
+	var th: float = float(FILE_H.get(name, TREE_H[kind]))
+	var k: float = th / maxf(0.01, hi.y - lo.y)
 	var base := Vector3(0.0, lo.y, 0.0)
 	# 树干中心：取名字含 trunk 的部件底部中心，没有就用包围盒中心
 	var cx := (lo.x + hi.x) * 0.5
@@ -138,7 +142,7 @@ static func real_tree(kind: int, variant := 0, lod := 0) -> ArrayMesh:
 					ns[i] = (nb * ns[i]).normalized()
 				# COLOR：r 相位，g 明暗（树冠外侧亮），a 风摆权重（离树干越远越大）
 				var rad := Vector2(v.x, v.z).length() / crown_r
-				var hy := clampf(v.y / float(TREE_H[kind]), 0.0, 1.0)
+				var hy := clampf(v.y / th, 0.0, 1.0)
 				var ph := fposmod(v.x * 0.37 + v.z * 0.53 + v.y * 0.21, 1.0)
 				var w := clampf(rad * 0.8 + hy * 0.35, 0.0, 1.0) if leafy else clampf(rad * 0.5, 0.0, 0.35) * hy
 				cols[i] = Color(ph, clampf(0.45 + 0.6 * rad * hy, 0.0, 1.0), 0.0, w)
@@ -202,8 +206,8 @@ static func real_leaf_material(kind: int, src: Material) -> ShaderMaterial:
 	m.set_shader_parameter("nor", nor)
 	m.set_shader_parameter("use_nor", nor != null)
 	m.set_shader_parameter("tint", Color(1.0, 0.97, 0.98) if kind == BLOSSOM else Color(0.95, 1.0, 0.92))
-	m.set_shader_parameter("back", Color(1.0, 0.72, 0.8) if kind == BLOSSOM else Color(0.7, 0.92, 0.35))
-	m.set_shader_parameter("lift", 0.16 if kind == BLOSSOM else 0.08)
+	m.set_shader_parameter("back", Color(1.0, 0.72, 0.8) if kind == BLOSSOM else (Color(0.42, 0.58, 0.3) if kind == PINE else Color(0.7, 0.92, 0.35)))
+	m.set_shader_parameter("lift", 0.16 if kind == BLOSSOM else (0.1 if kind == PINE else 0.08))
 	_real_leaf[key] = m
 	return m
 
