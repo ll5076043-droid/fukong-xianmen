@@ -1059,6 +1059,15 @@ func missions_page() -> void:
 		action(w.defs["MKIND"].get(kind,{"n":"支援盟友"})["n"]+(" · "+why if not why.is_empty() else ""),"dispatch",{"kind":kind,"r":selected_region,"options":options},why.is_empty() and not ds.is_empty())
 	end_card()
 	end_card()
+	begin_card("名山历练", UiTheme.ACCENT_WORLD, "MountCard", [], "mission")
+	lab(content, "修为长得比寻常历练多，归来带回山中灵材；山越险越易负伤。", 17, UiTheme.DIM)
+	begin_grid(2)
+	for mi in WorldMissions.MOUNTS.size():
+		var mt: Array = WorldMissions.MOUNTS[mi]
+		var mopt:Dictionary={"seed":selected_seed,"mt":mi}
+		action("%s · %s · 得%s" % [mt[0], w.defs["REG"][int(mt[1])]["name"], w.defs["GOODS"][str(mt[5])]["n"]],"dispatch",{"kind":"train","r":int(mt[1]),"options":mopt},not ds.is_empty())
+	end_card()
+	end_card()
 	heading("正在执行 · %d" % w.W["missions"].size())
 	if w.W["missions"].is_empty(): lab(content, "眼下没有外出的弟子。", 18, UiTheme.DIM)
 	for m in w.W["missions"].duplicate():
@@ -1071,7 +1080,7 @@ func missions_page() -> void:
 		pb.show_percentage = false
 		pb.custom_minimum_size = Vector2(0, 12)
 		content.add_child(pb)
-		lab(content, "→ %s · 进度 %.0f%% · 收益 %.0f" % [w.defs["REG"][int(m["r"])]["name"], m["p"]*100, m["earn"]], 18, UiTheme.DIM)
+		lab(content, "→ %s · 进度 %.0f%% · 收益 %.0f" % [w.dest_name(m), m["p"]*100, m["earn"]], 18, UiTheme.DIM)
 		action("召回","recall",{"id":m["id"]},m["ph"]!="back")
 		end_card()
 func goods_picker() -> void:
@@ -1476,9 +1485,9 @@ func _bad_color() -> Color:
 	return Color("ffb26b") if AppSettings.get_b("colorblind") else Color("edba8c")
 
 
-const WHATS_NEW := """· 州岛分舵：攻下的州建分舵后每日产当州特产（数量 = 分舵等级，派弟子驻守再 +1）
-· 宗门远景里，有分舵的州岛会立起本宗的分舵殿和青绿旗，岛名下写分舵等级与驻守
-· 上一版：石柱群峰可开辟、九州地图第三人称"""
+const WHATS_NEW := """· 名山历练：任务页新增「名山历练」，八州各一座名山（华山、恒山、崂山、峨眉山、云台山、衡山、黄山、泰山），修为长得更多，归来带回山中灵材与声望
+· 九州地图上能看到外出弟子的飞行路线和名牌，名山历练飞往山上
+· 上一版：州岛分舵产当州特产，分舵殿立在州岛上"""
 
 
 func settings_page() -> void:

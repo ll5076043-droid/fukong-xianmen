@@ -368,6 +368,7 @@ func refresh_state() -> void:
 			composer.add("hall_small",Prefab.place("hall_small",8,flag.position+Vector3(7,-5,0),0,true))
 			_world_overlay.add_child(composer.build("Branch_"+str(r)))
 	for m in w.W["missions"]:
+		_route(m)
 		var marker:=MeshInstance3D.new()
 		marker.name="Mission_"+str(int(m["id"]))
 		var sphere:=SphereMesh.new()
@@ -378,6 +379,19 @@ func refresh_state() -> void:
 		material.emission=Color("3f9b9b")
 		sphere.material=material
 		marker.mesh=sphere
+		var ml:=Label3D.new()
+		ml.name="Tag"
+		ml.text=str(m["dn"])+" · "+str(w.defs["MKIND"].get(m["k"],{"n":"支援"})["n"])+" · "+w.dest_name(m)
+		ml.font=load("res://fonts/wenkai.ttf") as Font
+		ml.font_size=22
+		ml.fixed_size=true
+		ml.pixel_size=0.0006
+		ml.outline_size=8
+		ml.modulate=Color("c8fff0")
+		ml.billboard=BaseMaterial3D.BILLBOARD_ENABLED
+		ml.no_depth_test=true
+		ml.position=Vector3(0,4.5,0)
+		marker.add_child(ml)
 		_world_overlay.add_child(marker)
 		_mission_nodes[int(m["id"])]=marker
 	_world_overlay.set_meta("mission_count",w.W["missions"].size())
@@ -386,6 +400,41 @@ func refresh_state() -> void:
 		var r:int=tag[2]
 		var region:Dictionary=w.W["regions"][r]
 		tag[0].text=w.defs["REG"][r]["name"]+" · "+("无主" if w.same(region["own"],-1) else w.fname(region["own"]))+(" ⚔" if region["war"] else "")
+## v91：任务目的地（名山历练飞往山上，其余飞往州中心）
+func mission_target(m:Dictionary)->Vector2:
+	var mt:Array=WorldMissions.MOUNTS[int(m["mt"])] if int(m.get("mt",-1))>=0 and int(m.get("mt",-1))<WorldMissions.MOUNTS.size() else []
+	if not mt.is_empty():
+		return Geo.lonlat_to_km(Vector2(float(mt[2]),float(mt[3])))*S
+	return CENTERS[REGION_AT.find(int(m["r"]))]
+
+
+## v91：飞行路线：从本宗到目的地的弧线，一串发光小点（MultiMesh 一次绘制）
+func _route(m:Dictionary)->void:
+	var a:Vector2=CENTERS[0]
+	var b:Vector2=mission_target(m)
+	var n:=28
+	var mm:=MultiMesh.new()
+	mm.transform_format=MultiMesh.TRANSFORM_3D
+	var sp:=SphereMesh.new()
+	sp.radius=0.9;sp.height=1.8;sp.radial_segments=6;sp.rings=3
+	var mat:=StandardMaterial3D.new()
+	mat.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.albedo_color=Color(0.62,1.0,0.9,0.9) if int(m.get("mt",-1))>=0 else Color(0.85,0.95,1.0,0.55)
+	mat.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
+	sp.material=mat
+	mm.mesh=sp
+	mm.instance_count=n
+	for i in n:
+		var t:=(float(i)+0.5)/float(n)
+		var p:Vector2=a.lerp(b,t)
+		mm.set_instance_transform(i,Transform3D(Basis(),Vector3(p.x,_gy(p.x,p.y)+8+sin(t*PI)*14,p.y)))
+	var mi:=MultiMeshInstance3D.new()
+	mi.name="Route_"+str(int(m["id"]))
+	mi.multimesh=mm
+	mi.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_world_overlay.add_child(mi)
+
+
 func _labels() -> void:
 	var layer:=CanvasLayer.new()
 	layer.layer=-1
@@ -411,7 +460,8 @@ func _labels() -> void:
 const GEO_NAMES := [["黄河", 110.6, 38.6, 1], ["长江", 116.4, 29.95, 1], ["泰山", 117.1, 36.25, 0], ["华山", 110.08, 34.48, 0],
 	["嵩山", 113.03, 34.45, 0], ["衡山", 112.65, 27.25, 0], ["恒山", 113.7, 39.67, 0], ["秦岭", 107.6, 33.75, 0],
 	["太行山", 113.4, 37.2, 0], ["青藏高原", 100.9, 32.2, 0], ["四川盆地", 106.4, 29.4, 0], ["黄土高原", 107.3, 37.3, 0],
-	["渤海", 120.1, 38.9, 1], ["黄海", 123.0, 35.2, 1], ["东海", 124.2, 29.6, 1], ["洞庭湖", 112.9, 29.25, 1], ["鄱阳湖", 116.25, 29.05, 1]]
+	["渤海", 120.1, 38.9, 1], ["黄海", 123.0, 35.2, 1], ["东海", 124.2, 29.6, 1], ["洞庭湖", 112.9, 29.25, 1], ["鄱阳湖", 116.25, 29.05, 1],
+	["峨眉山", 103.33, 29.52, 0], ["黄山", 118.17, 30.13, 0], ["崂山", 120.6, 36.15, 0], ["云台山", 119.3, 34.65, 0]]
 var _geo_tags: Array = []
 
 
@@ -458,7 +508,7 @@ func _process(delta:float)->void:
 	if runtime!=null:
 		for m in runtime.world.W["missions"]:
 			if not _mission_nodes.has(int(m["id"])):continue
-			var to:Vector2=CENTERS[REGION_AT.find(int(m["r"]))]
+			var to:Vector2=mission_target(m)
 			var t:float=m["p"] if m["ph"]=="go" else (1.0 if m["ph"]=="stay" else 1.0-m["p"])
 			var p:Vector2=(CENTERS[0] as Vector2).lerp(to,t*t*(3-2*t))
 			_mission_nodes[int(m["id"])].position=Vector3(p.x,_gy(p.x,p.y)+8+sin(t*PI)*14,p.y)

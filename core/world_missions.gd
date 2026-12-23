@@ -1,5 +1,23 @@
 class_name WorldMissions
 extends WorldEvents
+## v91（owner 2026-12-23 批准）：名山历练。八州各一座名山 [名, 州, 经度, 纬度, 险峻, 山中所得]；
+## 历练名山比寻常历练修为长得多（0.8 对 0.65），险峻越高越易负伤，归来带回山中灵材（1 + 险峻）与声望 2。
+const MOUNTS := [["华山", 0, 110.08, 34.48, 3, "iron"], ["恒山", 1, 113.7, 39.67, 2, "tea"], ["崂山", 2, 120.6, 36.15, 3, "core"],
+	["峨眉山", 3, 103.33, 29.52, 3, "pill"], ["云台山", 5, 119.3, 34.65, 1, "talis"], ["衡山", 6, 112.65, 27.25, 2, "herb"],
+	["黄山", 7, 118.17, 30.13, 1, "tea"], ["泰山", 8, 117.1, 36.25, 2, "talis"]]
+const MOUNT_XP := 0.8
+
+
+func mount_of(m: Dictionary) -> Array:
+	var i := int(m.get("mt", -1))
+	return MOUNTS[i] if i >= 0 and i < MOUNTS.size() else []
+
+
+func dest_name(m: Dictionary) -> String:
+	var mt := mount_of(m)
+	return str(mt[0]) if not mt.is_empty() else str(defs["REG"][int(m["r"])]["name"])
+
+
 func _init(state: Dictionary, world: Dictionary, seed: int) -> void:
 	super(state, world, seed)
 	travel_dispatch = travel_event
@@ -73,7 +91,12 @@ func dispatch(kind: String, r: int, options: Dictionary = {}) -> Dictionary:
 		m["good"] = good
 		m["qty"] = qty
 		m["st"] = 0.15
-	elif kind == "train": m["st"] = 1.0
+	elif kind == "train":
+		m["st"] = 1.0
+		var mi := int(options.get("mt", -1))
+		if mi >= 0 and mi < MOUNTS.size():
+			if int(MOUNTS[mi][1]) != r: return {"err": "名山不在此州"}
+			m["mt"] = mi
 	elif kind == "explore": m["st"] = 0.8
 	elif kind == "garrison": m["st"] = 1e9
 	elif kind in ["envoy", "hostage"]:
@@ -123,9 +146,15 @@ func stay_end(m: Dictionary, early := false) -> void:
 	var r: Dictionary = defs["REG"][int(m["r"])]
 	var d := disciple(m.get("seed", -1))
 	if m["k"] == "train":
-		var hurt: bool = model.rnd() < r["danger"] * 0.07
+		var mt := mount_of(m)
+		var hurt: bool = model.rnd() < (int(mt[4]) if not mt.is_empty() else r["danger"]) * 0.07
 		if hurt: m["hurt"] = 1
-		if not d.is_empty(): d["xp"] = minf(SectSim.XP_NEED[int(d["realm"])], d["xp"] + SectSim.XP_NEED[int(d["realm"])] * (0.3 if hurt else 0.65))
+		if not d.is_empty(): d["xp"] = minf(SectSim.XP_NEED[int(d["realm"])], d["xp"] + SectSim.XP_NEED[int(d["realm"])] * (0.3 if hurt else (MOUNT_XP if not mt.is_empty() else 0.65)))
+		if not mt.is_empty():
+			var q := 1 + int(mt[4])
+			add_good(str(mt[5]), q)
+			act("player.res", {"res": "rep", "amt": 2}, "rules")
+			m["out"] = defs["GOODS"][str(mt[5])]["n"] + " " + str(q)
 	elif m["k"] == "explore":
 		var bonus := 2 if same(W.get("caveBonus"), m["r"]) else 1
 		if bonus > 1: W["caveBonus"] = null
@@ -160,7 +189,7 @@ func mission_history(m: Dictionary, d: Dictionary) -> void:
 	var text := ""
 	if m.get("recalled", 0) and m["k"] not in ["garrison", "support"]: text = defs["MKIND"][m["k"]]["n"] + "途中被召回（" + r + "）"
 	elif m["k"] == "trade": text = "跑商至" + r + "，" + ("获利 " if m["earn"] >= 0 else "亏损 ") + js(abs(m["earn"])) + " 灵石"
-	elif m["k"] == "train": text = "历练于" + r + ("，负伤而归" if m["hurt"] else "，修为大进")
+	elif m["k"] == "train": text = "历练于" + dest_name(m) + ("，负伤而归" if m["hurt"] else "，修为大进") + ("，得" + m["out"] if m.get("out", "") else "")
 	elif m["k"] == "explore": text = "探" + r + "秘境" + ("，得" + m["out"] if m.get("out", "") else "") + ("，负伤" if m["hurt"] and not "负伤" in m.get("out", "") else "")
 	elif m["k"] == "garrison": text = "驻守" + r + "灵脉，产出灵石 " + js(m["earn"])
 	elif m["k"] == "envoy": text = "出使" + fname(m["f"]) + ("，好感 +" + js(m["dl"]) if m.get("dl", 0) else "")
