@@ -48,6 +48,21 @@ func run() -> void:
 	ok("branch_label", (it["label"] as Label3D).text.contains("分舵 2 级") and (it["label"] as Label3D).text.contains("驻守"), (it["label"] as Label3D).text)
 	var other: Dictionary = wi.isles[2]
 	ok("no_branch_elsewhere", not (other["branch"] as Node3D).visible)
+	# v92：殿前值守弟子（2 级 = 2 人，驻守 +1），第一人巡视会走动
+	ok("guards_l2_garrison", wi.guard_count(r) == 3, str(wi.guard_count(r)))
+	ok("no_guards_elsewhere", wi.guard_count(2) == 0)
+	var gs: Array = it["guards"]
+	var walker: Dictionary = gs[0]
+	ok("walker", walker["walk"] and not gs[1]["walk"] and gs[2]["stay"])
+	var p0: Vector3 = (walker["node"] as Node3D).position
+	for i in 20: await process_frame
+	wi._guards_step(it, 0.8, null)
+	ok("walker_moves", (walker["node"] as Node3D).position.distance_to(p0) > 0.5)
+	ok("guard_anim", (gs[1]["ap"] as AnimationPlayer).is_playing())
+	w.W["missions"] = w.W["missions"].filter(func(m): return int(m["id"]) != 999)
+	wi.sync()
+	ok("guards_drop_after_garrison", wi.guard_count(r) == 2, str(wi.guard_count(r)))
+	w.W["missions"].append({"id": 999, "k": "garrison", "r": r, "ph": "stay", "p": 0.0})
 	# JS 对照模式不产特产
 	WorldExtended.JS_COMPAT = true
 	var b2 := 0

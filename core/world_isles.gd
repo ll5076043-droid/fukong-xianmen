@@ -25,6 +25,10 @@ var runtime: GameRuntime
 var isles: Dictionary = {}    # 州序号 -> {node, base, banners, flag_mat, label, owner, br}
 const BRANCH_KINDS := ["sh_temple_age3", "vn_drum-tower", "vn_palace-hall"]   # 分舵 1/2/3 级
 const BRANCH_W := [5.5, 6.5, 8.0]
+## v92：分舵值守弟子（只是画面）：每级一人在殿前值守，其中一人来回巡视；有弟子驻守再多一人站在旗下。
+const GUARD_SCALE := 1.3
+const GUARD_FAR := 220.0      # 镜头离岛超过这个距离停动画
+const GUARD_WALK := 1.6       # 巡视速度 米/秒
 var _t := 0.0
 var _sync_acc := 99.0
 var _font: Font
@@ -168,7 +172,7 @@ func _make_isle(r: int, pos: Vector3, home_fac: int) -> Dictionary:
 	bra.position = Vector3(-7.0, 0, 7.0)
 	bra.visible = false
 	body.add_child(bra)
-	return {"node": root, "base": pos, "banners": banners, "flag_mat": flag_mat, "label": lb, "owner": null, "ph": IslandGen.h2(r, 35, 3) * TAU, "br": "", "branch": bra}
+	return {"node": root, "base": pos, "banners": banners, "flag_mat": flag_mat, "label": lb, "owner": null, "ph": IslandGen.h2(r, 35, 3) * TAU, "br": "", "branch": bra, "guards": []}
 
 
 ## 我方分舵状态：[等级 0=无, 是否有弟子驻守]
@@ -182,6 +186,7 @@ func branch_of(r: int) -> Array:
 
 func _sync_branch(r: int, it: Dictionary, bs: Array) -> void:
 	var bra: Node3D = it["branch"]
+	it["guards"] = []
 	for c in bra.get_children():
 		bra.remove_child(c)
 		c.queue_free()
@@ -215,7 +220,8 @@ func _sync_branch(r: int, it: Dictionary, bs: Array) -> void:
 	var pm := StandardMaterial3D.new()
 	pm.albedo_color = Color(0.32, 0.22, 0.16)
 	pole.material_override = pm
-	pole.position = Vector3(3.5, 4.0, -1.0)
+	var fp := _flag_spot(lvl)
+	pole.position = fp + Vector3(0, 4.0, 0)
 	bra.add_child(pole)
 	var cloth := MeshInstance3D.new()
 	cloth.name = "BranchFlag"
@@ -223,8 +229,94 @@ func _sync_branch(r: int, it: Dictionary, bs: Array) -> void:
 	qm.size = Vector2(1.4, 2.4)
 	cloth.mesh = qm
 	cloth.material_override = fm
-	cloth.position = Vector3(4.25, 6.6, -1.0)
+	cloth.position = fp + Vector3(0.75, 6.6, 0)
 	bra.add_child(cloth)
+	_add_guards(r, it, bra, lvl, bool(bs[1]))
+
+
+## v92：分舵殿的侧旁（与岛心等距，不会踩进岛中央的殿宇，也不会走出岛边）。
+const BR_FWD := Vector3(0.70710678, 0, -0.70710678)    # 指向岛心
+const BR_SIDE := Vector3(0.70710678, 0, 0.70710678)
+
+
+static func _side_off(lvl: int) -> float:
+	return BRANCH_W[clampi(lvl - 1, 0, 2)] * 0.62 + 1.4
+
+
+static func _flag_spot(lvl: int) -> Vector3:
+	return BR_SIDE * (_side_off(lvl) + 1.2) + BR_FWD * 3.6
+
+
+## v92：值守弟子站在殿侧一列，面朝外；第一人沿这一列来回巡视；驻守弟子站在旗下。
+func _add_guards(r: int, it: Dictionary, bra: Node3D, lvl: int, garrison: bool) -> void:
+	if not DiscipleAnim.char_assets():
+		return
+	var fwd := BR_SIDE          # 面朝方向（背对殿）
+	var side := BR_FWD          # 站成一列的方向
+	var front: Vector3 = BR_SIDE * _side_off(lvl)
+	var n := clampi(lvl, 1, 3)
+	var list: Array = it["guards"]
+	for i in n + (1 if garrison else 0):
+		var stay := i >= n          # 驻守弟子：站在旗下
+		var g := 1 if (i + r) % 3 == 1 else 0
+		var ch: Node3D = DiscipleAnim.instantiate_character(g)
+		ch.name = "Guard_%d" % i
+		var ap := AnimationPlayer.new()
+		ap.name = "AP"
+		ch.add_child(ap)
+		ap.add_animation_library("", DiscipleAnim._char_lib)
+		ch.scale = Vector3.ONE * GUARD_SCALE
+		CharDress.dress(ch, 3.17 + float(r) * 2.41 + float(i) * 0.77, g, (i + r) % 3)
+		for gi in ch.find_children("*", "GeometryInstance3D", true, false):
+			(gi as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var walk := i == 0 and n >= 2
+		var a: Vector3 = front + side * (-2.6)
+		var b: Vector3 = front + side * 2.6
+		var pos: Vector3
+		if stay:
+			pos = _flag_spot(lvl) + BR_SIDE * 0.9 - BR_FWD * 0.8
+		elif walk:
+			pos = a
+		else:
+			pos = front + side * ((float(i) - float(n) * 0.5) * 2.2 + (0.0 if n == 1 else 0.6))
+		ch.position = pos
+		ch.rotation.y = atan2(fwd.x, fwd.z)
+		bra.add_child(ch)
+		var clip := "Walk_Loop" if walk else ("Idle_FoldArms_Loop" if stay or i % 2 == 0 else "Idle_Loop")
+		if ap.has_animation(clip):
+			ap.play(clip)
+			ap.seek(float(i) * 0.53 + float(r) * 0.31, true)
+		list.append({"node": ch, "ap": ap, "walk": walk, "a": a, "b": b, "t": float(r) * 0.37, "stay": stay})
+
+
+## 测试用：州 r 上的值守弟子数
+func guard_count(r: int) -> int:
+	return (isles[r].get("guards", []) as Array).size() if isles.has(r) else 0
+
+
+func _guards_step(it: Dictionary, dt: float, cam: Camera3D) -> void:
+	var gs: Array = it.get("guards", [])
+	if gs.is_empty():
+		return
+	var near := cam == null or cam.global_position.distance_to((it["node"] as Node3D).global_position) < GUARD_FAR
+	for gd in gs:
+		var ap: AnimationPlayer = gd["ap"]
+		if near != ap.is_playing():
+			if near: ap.play()
+			else: ap.pause()
+		if not near or not gd["walk"]:
+			continue
+		var a: Vector3 = gd["a"]
+		var b: Vector3 = gd["b"]
+		var span := a.distance_to(b) / GUARD_WALK
+		gd["t"] = fmod(float(gd["t"]) + dt, span * 2.0)
+		var u := float(gd["t"]) / span
+		var back := u > 1.0
+		var k := 2.0 - u if back else u
+		var ch: Node3D = gd["node"]
+		ch.position = a.lerp(b, k)
+		var dir := (a - b) if back else (b - a)
+		ch.rotation.y = atan2(dir.x, dir.z)
 
 
 ## 州 r 的占据者：势力序号 / "P" / -1
@@ -305,9 +397,11 @@ func _process(dt: float) -> void:
 	if _sync_acc >= 1.0:
 		_sync_acc = 0.0
 		sync()
+	var cam: Camera3D = get_viewport().get_camera_3d() if is_inside_tree() else null
 	for r in isles:
 		var it: Dictionary = isles[r]
 		var n: Node3D = it["node"]
 		n.position = (it["base"] as Vector3) + Vector3(0, sin(_t * 0.25 + float(it["ph"])) * 1.6, 0)
 		for b in it["banners"]:
 			(b as Node3D).rotation.y = sin(_t * 1.3 + float(it["ph"])) * 0.25
+		_guards_step(it, dt, cam)
