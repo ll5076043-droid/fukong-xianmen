@@ -2,7 +2,7 @@ class_name WorldIsles
 extends Node3D
 ## v76：九州同处一片云海。除豫州（本宗）外的八州各是一座远处的浮空大岛，方位按九州地图摆放；
 ## 岛上是该州原主势力风格的殿宇、树木，插着「现在占据者」的旗帜（被攻下就换旗），岛上方写着「州名 · 势力」。
-## 只是画面：九州规则不变。人物往来见 IsleTraffic。
+## 人物往来见 IsleTraffic。v90：我方在该州建了分舵，岛上就立起本宗风格的分舵殿（随等级变大）和本宗旗，名字后写分舵等级与驻守。
 
 const ISLE_K := 1.8          # 岛整体放大（地块 2 米一格 × 1.8）
 const R_K := 3.3             # 地图坐标 → 场景距离
@@ -22,7 +22,9 @@ const STYLE := {
 }
 
 var runtime: GameRuntime
-var isles: Dictionary = {}    # 州序号 -> {node, base, banners, flag_mat, label, owner}
+var isles: Dictionary = {}    # 州序号 -> {node, base, banners, flag_mat, label, owner, br}
+const BRANCH_KINDS := ["sh_temple_age3", "vn_drum-tower", "vn_palace-hall"]   # 分舵 1/2/3 级
+const BRANCH_W := [5.5, 6.5, 8.0]
 var _t := 0.0
 var _sync_acc := 99.0
 var _font: Font
@@ -161,7 +163,68 @@ func _make_isle(r: int, pos: Vector3, home_fac: int) -> Dictionary:
 	lb.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	lb.position = Vector3(0, 26.0, 0)
 	root.add_child(lb)
-	return {"node": root, "base": pos, "banners": banners, "flag_mat": flag_mat, "label": lb, "owner": null, "ph": IslandGen.h2(r, 35, 3) * TAU}
+	var bra := Node3D.new()
+	bra.name = "Branch"
+	bra.position = Vector3(-7.0, 0, 7.0)
+	bra.visible = false
+	body.add_child(bra)
+	return {"node": root, "base": pos, "banners": banners, "flag_mat": flag_mat, "label": lb, "owner": null, "ph": IslandGen.h2(r, 35, 3) * TAU, "br": "", "branch": bra}
+
+
+## 我方分舵状态：[等级 0=无, 是否有弟子驻守]
+func branch_of(r: int) -> Array:
+	if runtime == null or runtime.world == null or not runtime.world.has_method("ensure"):
+		return [0, false]
+	var b: Dictionary = runtime.world.ensure()["br"].get(str(r), {})
+	var g: bool = runtime.world.has_method("garrisoned") and runtime.world.garrisoned(r)
+	return [0 if b.is_empty() else int(b["lvl"]), g]
+
+
+func _sync_branch(r: int, it: Dictionary, bs: Array) -> void:
+	var bra: Node3D = it["branch"]
+	for c in bra.get_children():
+		bra.remove_child(c)
+		c.queue_free()
+	var lvl: int = bs[0]
+	bra.visible = lvl > 0
+	if lvl <= 0:
+		return
+	var kind: String = BRANCH_KINDS[clampi(lvl - 1, 0, 2)]
+	if GlbKit.has(kind):
+		var hall := MeshInstance3D.new()
+		hall.name = "BranchHall"
+		hall.mesh = GlbKit.mesh(kind)
+		hall.scale = Vector3.ONE * BRANCH_W[clampi(lvl - 1, 0, 2)]
+		hall.rotation.y = atan2(7.0, -7.0)
+		hall.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		bra.add_child(hall)
+	# 本宗旗（青绿）
+	var fm := StandardMaterial3D.new()
+	fm.albedo_color = PLAYER_COL
+	fm.emission_enabled = true
+	fm.emission = PLAYER_COL
+	fm.emission_energy_multiplier = 0.5
+	fm.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var pole := MeshInstance3D.new()
+	var cm := CylinderMesh.new()
+	cm.top_radius = 0.1
+	cm.bottom_radius = 0.14
+	cm.height = 8.0
+	cm.radial_segments = 6
+	pole.mesh = cm
+	var pm := StandardMaterial3D.new()
+	pm.albedo_color = Color(0.32, 0.22, 0.16)
+	pole.material_override = pm
+	pole.position = Vector3(3.5, 4.0, -1.0)
+	bra.add_child(pole)
+	var cloth := MeshInstance3D.new()
+	cloth.name = "BranchFlag"
+	var qm := QuadMesh.new()
+	qm.size = Vector2(1.4, 2.4)
+	cloth.mesh = qm
+	cloth.material_override = fm
+	cloth.position = Vector3(4.25, 6.6, -1.0)
+	bra.add_child(cloth)
 
 
 ## 州 r 的占据者：势力序号 / "P" / -1
@@ -186,8 +249,13 @@ func sync() -> void:
 	for r in isles:
 		var it: Dictionary = isles[r]
 		var own: Variant = owner_of(r)
-		if typeof(it["owner"]) == typeof(own) and it["owner"] == own:
+		var bs := branch_of(r)
+		var bkey := "%d|%s" % [bs[0], str(bs[1])]
+		if typeof(it["owner"]) == typeof(own) and it["owner"] == own and it["br"] == bkey:
 			continue
+		if it["br"] != bkey:
+			it["br"] = bkey
+			_sync_branch(r, it, bs)
 		it["owner"] = own
 		var c := owner_col(defs, own)
 		var fm: StandardMaterial3D = it["flag_mat"]
@@ -200,6 +268,8 @@ func sync() -> void:
 			who = runtime.world.fname(own)
 		var lb: Label3D = it["label"]
 		lb.text = str(defs["REG"][r]["name"]) + " · " + who
+		if int(bs[0]) > 0:
+			lb.text += "\n分舵 %d 级%s" % [int(bs[0]), " · 弟子驻守" if bs[1] else ""]
 		lb.modulate = c.lightened(0.35)
 
 

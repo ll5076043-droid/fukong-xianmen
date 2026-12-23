@@ -991,8 +991,13 @@ func world_page() -> void:
 		lab(content, "占领条件：" + why, 17, UiTheme.DIM)
 	if w.capital_of(selected_region) >= 0 and not WorldCore.is_player(w.W["regions"][selected_region]["own"]):
 		lab(content, "此州是%s都城：守军更强，战局需达到 %d 才能占领" % [w.fname(w.capital_of(selected_region)), int(WorldExtended.SCORE_CAPITAL)], 17, UiTheme.DIM)
+	var prod_names: Array = w.defs["REG"][selected_region].get("prod", []).map(func(g): return str(w.defs["GOODS"][g]["n"]))
 	if info["branch"]!=null:
 		lab(content, "分舵 %d 级 · 累计收益 %d" % [info["branch"]["lvl"],info["branch"].get("earn",0)], 18)
+		if not prod_names.is_empty():
+			lab(content, "当州特产 %s · 每日 +%d（分舵等级%s）· 累计 %d" % ["、".join(prod_names), w.branch_special_qty(selected_region), "，驻守弟子 +1" if w.garrisoned(selected_region) else "；派弟子驻守再 +1", int(info["branch"].get("spec", 0))], 17, UiTheme.DIM)
+	elif not prod_names.is_empty() and info["canBuild"]:
+		lab(content, "建分舵后每日产当州特产：" + "、".join(prod_names), 17, UiTheme.DIM)
 	var x:=w.ensure()
 	action("领地保护："+("开启" if x["protect"] else "关闭"),"protect",{"value":not x["protect"]},true,"切换领地保护？关闭后战败可能失地、分舵受损。")
 	end_card()
@@ -1471,9 +1476,9 @@ func _bad_color() -> Color:
 	return Color("ffb26b") if AppSettings.get_b("colorblind") else Color("edba8c")
 
 
-const WHATS_NEW := """· 石柱群峰可开辟：剑隐、丹霞、观星、云栈四座石柱峰在「峰脉拓展」里开辟后可建造，各有增益建筑
-· 九州地图可第三人称看山川：拉近自动放平，双指同向上下拖调俯仰
-· 宗门镜头能飞到四周石柱峰，也可双指上下拖调俯仰"""
+const WHATS_NEW := """· 州岛分舵：攻下的州建分舵后每日产当州特产（数量 = 分舵等级，派弟子驻守再 +1）
+· 宗门远景里，有分舵的州岛会立起本宗的分舵殿和青绿旗，岛名下写分舵等级与驻守
+· 上一版：石柱群峰可开辟、九州地图第三人称"""
 
 
 func settings_page() -> void:

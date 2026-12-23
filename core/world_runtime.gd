@@ -188,6 +188,36 @@ func sign_contract(o: Dictionary) -> void:
 	W["nid"] += 1
 	set_relation(o["f"], "P", relation(o["f"], "P") + 5)
 	chron("📑 浮空仙门与" + fname(o["f"]) + "签订" + defs["GOODS"][o["good"]]["n"] + "供货契约。", "trade")
+## v90（owner 2026-12-23 批准）：分舵每日产当州特产（该州 prod 货物轮流），数量 = 分舵等级，有弟子驻守再 +1；战火中减半（向下取整，至少 0）
+func branch_special_qty(r: int) -> int:
+	var b: Dictionary = ensure()["br"].get(js(r), {})
+	if b.is_empty():
+		return 0
+	var q := int(b["lvl"]) + (1 if garrisoned(r) else 0)
+	if WorldState.truth(W["regions"][r]["war"]):
+		q = q / 2
+	return q
+
+
+func garrisoned(r: int) -> bool:
+	for m in W["missions"]:
+		if m["k"] == "garrison" and int(m["r"]) == r and m["ph"] == "stay":
+			return true
+	return false
+
+
+func branch_special(r: int, b: Dictionary) -> void:
+	var prod: Array = defs["REG"][r].get("prod", [])
+	if prod.is_empty():
+		return
+	var q := branch_special_qty(r)
+	if q <= 0:
+		return
+	var g: String = prod[int(W["d"]) % prod.size()]
+	add_good(g, q)
+	b["spec"] = int(b.get("spec", 0)) + q
+
+
 func branch_daily() -> void:
 	var x := ensure()
 	for key in x["br"].keys():
@@ -203,6 +233,8 @@ func branch_daily() -> void:
 		if herb: act("player.res", {"res": "herb", "amt": herb}, "rules")
 		if b["lvl"] >= 2: act("player.res", {"res": "rep", "amt": b["lvl"]}, "rules")
 		b["earn"] = b.get("earn", 0) + stone
+		if not JS_COMPAT:
+			branch_special(int(key), b)
 	for key in x["vas"].keys():
 		if treaty("tribute", int(key), "P").is_empty():
 			x["vas"].erase(key)
