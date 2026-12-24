@@ -16,6 +16,7 @@ func _init() -> void:
 
 
 func run() -> void:
+	DiscipleAnim.HD = false   # v94：此测试检查旧模型的分部件结构
 	# 选择是确定的，而且 40 个种子里样式要够多
 	var looks := {}
 	var hairs := {}

@@ -107,6 +107,8 @@ const WORK_CLIPS := {"wood": ["TreeChopping_Loop"], "mine": ["Fixing_Kneeling"],
 	"library": ["PickUp_Table"], "pond": ["Farm_Watering"], "crystal": ["Fixing_Kneeling"]}
 const SWORD_TYPES := ["train", "arena"]
 static var _char_scenes: Array = []
+static var _hd_scenes: Array = []
+static var HD := true   # 旧模型专项测试置 false   # v94：mint.gg 古装人物自绑骨架（弟子用）；长老、掌门仍用旧模型
 static var _char_lib: AnimationLibrary = null
 static var _chars_tried := false
 var use_chars := false
@@ -119,6 +121,8 @@ static func char_assets() -> bool:
 		_chars_tried = true
 		if ResourceLoader.exists("res://models/chars/disciple_m.scn") and ResourceLoader.exists("res://models/chars/anims.res"):
 			_char_scenes = [load("res://models/chars/disciple_m.scn"), load("res://models/chars/disciple_f.scn")]
+			if ResourceLoader.exists("res://models/chars/disciple_m_hd.scn") and ResourceLoader.exists("res://models/chars/disciple_f_hd.scn"):
+				_hd_scenes = [load("res://models/chars/disciple_m_hd.scn"), load("res://models/chars/disciple_f_hd.scn")]
 			_char_lib = load("res://models/chars/anims.res")
 			# 素材库没有行礼：tools/bake_bow.gd 烘焙的拱手礼并入同一库（只加一次，共享缓存资源）
 			if _char_lib != null and not _char_lib.has_animation("Bow") and ResourceLoader.exists("res://models/chars/anim_bow.res"):
@@ -129,11 +133,13 @@ static func char_assets() -> bool:
 
 ## 旧版打包的角色省略了默认父骨架路径。4.7 读到的是空路径：骨头在动，网格却没有蒙皮引用。
 ## 仅在实例化时补全缺省值，保留资源内已有的显式绑定，不产生逐帧开销。
-static func instantiate_character(g: int) -> Node3D:
+static func instantiate_character(g: int, hd := true) -> Node3D:
+	hd = hd and HD
 	if not char_assets():
 		push_error("Character assets unavailable")
 		return null
-	var ch: Node3D = (_char_scenes[g] as PackedScene).instantiate()
+	var src: Array = _hd_scenes if hd and _hd_scenes.size() == 2 else _char_scenes
+	var ch: Node3D = (src[g] as PackedScene).instantiate()
 	var sk := ch.get_node("Armature/Skeleton3D") as Skeleton3D
 	for child in sk.get_children():
 		var part := child as MeshInstance3D

@@ -16,6 +16,7 @@ func _init() -> void:
 
 
 func run() -> void:
+	DiscipleAnim.HD = false   # v94：此测试检查旧模型的分部件结构
 	SaveData.dir = "/tmp/v60-beast/"
 	DirAccess.make_dir_recursive_absolute(SaveData.dir)
 	# 园子模型

@@ -18,6 +18,7 @@ func sway_of(ch: Node3D) -> Vector2:
 	return st.get("o", Vector2.ZERO)
 
 func run() -> void:
+	DiscipleAnim.HD = false   # v94：此测试检查旧模型的分部件结构
 	var anim := DiscipleAnim.new()
 	root.add_child(anim)
 	var ch := anim._make_char(0.0, 0)

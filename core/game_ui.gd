@@ -1485,9 +1485,9 @@ func _bad_color() -> Color:
 	return Color("ffb26b") if AppSettings.get_b("colorblind") else Color("edba8c")
 
 
-const WHATS_NEW := """· 松树换成实景模型：州岛与山峰上是苍劲的园林松，九州地图上三株一丛
-· 宗门下方大地的林子换成实景高松，远处自动换成烘焙贴片，省帧率
-· 上一版：州岛分舵有弟子值守"""
+const WHATS_NEW := """· 弟子换成精细古装人物：白衣剑客、汉服少女，长发、宽袖、腰间佩剑
+· 袍色仍按品级与个人配色变化，走路、出剑、打坐等动作照旧
+· 上一版：松树换成实景模型"""
 
 
 func settings_page() -> void:

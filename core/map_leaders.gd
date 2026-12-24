@@ -22,7 +22,7 @@ func trim_col(c: Color) -> Color:
 func build(i: int, tint: Color) -> Node3D:
 	if not DiscipleAnim.char_assets():
 		return null
-	var ch: Node3D = DiscipleAnim.instantiate_character(1 if i in FEMALE else 0)   # v76：4.7 蒙皮路径修正
+	var ch: Node3D = DiscipleAnim.instantiate_character(1 if i in FEMALE else 0, false)   # v94 掌门用旧模型；v76：4.7 蒙皮路径修正
 	ch.name = "Leader_%d" % i
 	var ap := AnimationPlayer.new()
 	ap.name = "AP"

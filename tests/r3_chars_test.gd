@@ -40,13 +40,13 @@ func run() -> void:
 			all_loop = false
 	ok("clips_loop", all_loop)
 	# 片段里每条轨道都指向角色场景里真实存在的骨架
-	var scn: Node3D = DiscipleAnim.instantiate_character(0)
+	var scn: Node3D = DiscipleAnim.instantiate_character(0, false)
 	root.add_child(scn)
 	var sk: Skeleton3D = scn.get_node("Armature/Skeleton3D")
 	ok("skeleton_65", sk != null and sk.get_bone_count() == 65)
 	# 播放器和骨架会动不代表网格已蒙皮：两个性别的六个部件都必须实际绑定。
 	for gender in 2:
-		var actor: Node3D = scn if gender == 0 else DiscipleAnim.instantiate_character(1)
+		var actor: Node3D = scn if gender == 0 else DiscipleAnim.instantiate_character(1, false)
 		if gender == 1:
 			root.add_child(actor)
 		var skeleton := actor.get_node("Armature/Skeleton3D") as Skeleton3D

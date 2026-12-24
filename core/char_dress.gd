@@ -107,7 +107,9 @@ static func accessorize(ch: Node3D, g: int, hair: int, sword: bool, belt: int, r
 	if pattern >= 0:
 		for mi in ch.find_children("Robe", "MeshInstance3D", true, false):
 			(mi as GeometryInstance3D).set_instance_shader_parameter("pattern", float(pattern))
-	_attach(sk, "Head", "Dress_Hair", _hair_mesh(g, hair, ribbon))
+	# v94 新模型自带发型与发带，不再加发髻 / 冠
+	if not bool(ch.get_meta("hd", false)):
+		_attach(sk, "Head", "Dress_Hair", _hair_mesh(g, hair, ribbon))
 	# v84：新挂的发髻跟着头发的颜色走
 	var hm := sk.get_node_or_null("Hair") as GeometryInstance3D
 	var dm := sk.get_node_or_null("Dress_Hair/Mesh") as GeometryInstance3D
@@ -115,7 +117,7 @@ static func accessorize(ch: Node3D, g: int, hair: int, sword: bool, belt: int, r
 		var t: Variant = hm.get_instance_shader_parameter("hair_tint")
 		if t is Vector3:
 			dm.set_instance_shader_parameter("hair_tint", t)
-	if sword:
+	if sword and not (bool(ch.get_meta("hd", false)) and g == 0):   # v94 新男弟子腰间自带佩剑
 		_attach(sk, "spine_03", "Dress_Sword", _sword_mesh())
 	if belt > 0:
 		_attach(sk, "pelvis", "Dress_Belt", _belt_mesh(belt, g))

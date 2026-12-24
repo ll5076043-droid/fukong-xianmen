@@ -111,6 +111,7 @@ func step_unit() -> void:
 
 
 func run() -> void:
+	DiscipleAnim.HD = false   # v94：此测试检查旧模型的分部件结构
 	await step_unit()
 	SaveData.dir = "/tmp/fk-r10-gait-%d/" % OS.get_process_id()
 	DirAccess.make_dir_recursive_absolute(SaveData.dir)
