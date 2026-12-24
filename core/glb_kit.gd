@@ -22,6 +22,10 @@ const SPECS := {
 	# v82：一对石狮（Yu 实物扫描 Lion-dog Komainu，CC BY 4.0）
 	"sf_komainu": {"path": "res://models/sf/komainu_pair.glb", "w": 1.0, "yaw": 0.0},
 	"g_gatehouse": {"path": "res://models/glb2/bridge.glb", "w": 1.0, "yaw": 0.0, "flat": true},
+	# v96：第三批 CC BY 4.0 写实古建筑（Thost 殿宇、andertan 官式殿、Aaron Huo 佛塔；减面后用）
+	"g_temple": {"path": "res://models/glb3/temple_thost.glb", "w": 1.0, "yaw": 0.0},
+	"g_imperial": {"path": "res://models/glb3/imperial.glb", "w": 1.0, "yaw": 0.0, "flat": true},
+	"g_pagoda": {"path": "res://models/glb3/pagoda.glb", "w": 1.0, "yaw": 0.0},
 }
 
 

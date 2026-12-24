@@ -723,22 +723,23 @@ static func flora_kind(kind: String) -> int:
 const VAR_W := 1.9
 const VARIANTS := {
 	# v81：每类再加款式（同类建筑按编号轮换）
-	"dorm": ["", "g_house", "sh:house", "g_courtyard", "vn_stilt-house", "vn_water-town-house", "vn_courtyard-house", "vn_round-earthen-ring-house"],
-	"shanmen": ["", "g_paifang", "vn_painted-memorial-archway", "vn_city-gate-tower"],
-	"library": ["", "sh:academy", "g_estate"],
-	"market": ["", "sh:market", "vn_chinese-teahouse"],
-	"bell": ["vn_drum-tower", "", "sh:watch_tower"],
-	"lingguan": ["", "sh:temple", "vn_hexagonal-garden-pavilion"],
-	"chuangong": ["sh:academy", "", "g_estate"],
-	"merit": ["", "sh:temple"],
-	"law": ["sh:barracks", "", "g_tower"],
-	"ancestor": ["sh:temple", ""],
-	"train": ["", "sh:archery_range"],
-	"beast": ["sh:stable", ""],
-	"cave": ["vn_loess-cave-dwelling", ""],
-	"mine": ["", "sh:mining_camp"],
-	"forge": ["sh:siege_workshop", ""],
-	"alchemy": ["", "vn_hexagonal-garden-pavilion"],
+	# v96：有实景模型的种类不再用程序化方块模型（去掉 ""），并加入第三批写实殿宇 / 佛塔
+	"dorm": ["g_house", "sh:house", "g_courtyard", "vn_stilt-house", "vn_water-town-house", "vn_courtyard-house", "vn_round-earthen-ring-house"],
+	"shanmen": ["g_paifang", "vn_painted-memorial-archway", "vn_city-gate-tower"],
+	"library": ["sh:academy", "g_estate", "g_temple"],
+	"market": ["sh:market", "vn_chinese-teahouse"],
+	"bell": ["vn_drum-tower", "sh:watch_tower"],
+	"lingguan": ["g_imperial", "sh:temple", "vn_hexagonal-garden-pavilion"],
+	"chuangong": ["sh:academy", "g_temple", "g_estate"],
+	"merit": ["g_temple", "sh:temple"],
+	"law": ["sh:barracks", "g_imperial", "g_tower"],
+	"ancestor": ["g_pagoda", "sh:temple"],
+	"train": ["sh:archery_range"],
+	"beast": ["sh:stable"],
+	"cave": ["vn_loess-cave-dwelling"],
+	"mine": ["sh:mining_camp"],
+	"forge": ["sh:siege_workshop"],
+	"alchemy": ["vn_hexagonal-garden-pavilion"],
 }
 ## v79：建筑周边摆件（CC0 宫苑摆件包）。每项 [模型, 宽(米), 横向偏移, 前后偏移, 朝向角]；
 ## 偏移以建筑半边长为单位，1 = 占地边缘，略大于 1 = 摆在门前 / 屋角外；随建筑朝向转。
@@ -792,7 +793,7 @@ static func variant_of(kind: String, lvl: int, id: int) -> String:
 	var g := ""
 	if kind == "hall":
 		var t := ArchGen.tier_of(lvl)
-		g = "" if t == 0 else ("sh_town_center_age%d" % age_of(lvl) if t == 1 else "vn_palace-hall")
+		g = "g_temple" if t == 0 else ("g_imperial" if t == 1 else "vn_palace-hall")   # v96：大殿各档都用写实殿宇
 	elif VARIANTS.has(kind):
 		var v: Array = VARIANTS[kind]
 		g = v[absi(id) % v.size()]

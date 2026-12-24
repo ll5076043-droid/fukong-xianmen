@@ -1485,9 +1485,9 @@ func _bad_color() -> Color:
 	return Color("ffb26b") if AppSettings.get_b("colorblind") else Color("edba8c")
 
 
-const WHATS_NEW := """· 长老、各派掌门也换成精细古装人物：长老银发长须，掌门按门派配色
-· 山石换成实景扫描石头（十余种轮换），宗门岛沿、群峰峰顶、各州岛上都有
-· 上一版：弟子换成白衣剑客、汉服少女"""
+const WHATS_NEW := """· 宗门建筑换成写实古建：大殿是红墙官式殿宇，祖师堂是多层佛塔，功德堂、传功堂等用重檐殿宇
+· 弟子舍、山门、藏经阁等全部改用实景古建模型，不再有方块状的程序化房子
+· 上一版：长老、掌门换新人物，山石换实景扫描"""
 
 
 func settings_page() -> void:

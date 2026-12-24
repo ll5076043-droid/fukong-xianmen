@@ -63,3 +63,7 @@
   https://game-icons.net  许可：Creative Commons Attribution 3.0（https://creativecommons.org/licenses/by/3.0/）
   游戏内已重新上色、加描边与投影。
 · 界面框体、云纹角花、回纹顶栏、印章、灵丹图标、建筑缩略图为本作自制。
+· v96 写实古建筑（CC BY 4.0，经减面、去地面）：
+  “Chinese Temple” 作者 Thost (Thomas.Osterhammel)  https://sketchfab.com/3d-models/chinese-temple-01c6a525a8144693b1eb2446f761051c
+  “Small Chinese imperial style building” 作者 andertan  https://sketchfab.com/3d-models/small-chinese-imperial-style-building-631615777ba4421a98814559dc2d4c5a
+  “Chinese Buddhist Pagoda” 作者 Aaron Huo (aaronz_huo)  https://sketchfab.com/3d-models/chinese-buddhist-pagoda-c95a8214aa6147629d1442c02261d351
