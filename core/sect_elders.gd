@@ -96,7 +96,7 @@ func _head_bone(sk: Skeleton3D) -> int:
 func make_elder(idx: int) -> Node3D:
 	if not DiscipleAnim.char_assets():
 		return null
-	var ch: Node3D = DiscipleAnim.instantiate_character(0, false)   # v94：长老用旧模型；v76：4.7 蒙皮路径修正（原来直接实例化会不蒙皮）
+	var ch: Node3D = DiscipleAnim.instantiate_character(0)   # v95：长老也换新模型（银发 + 长须）；v76：4.7 蒙皮路径修正（原来直接实例化会不蒙皮）
 	ch.name = "Elder_%d" % idx
 	var ap := AnimationPlayer.new()
 	ap.name = "AP"
@@ -109,6 +109,7 @@ func make_elder(idx: int) -> Node3D:
 		gi.set_instance_shader_parameter("robe_col", col[0])
 		gi.set_instance_shader_parameter("trim_col", col[1])
 		gi.set_instance_shader_parameter("sash_col", col[2])
+		gi.set_instance_shader_parameter("silver", 1.0)
 	for nm in ["Hair", "Eyebrows"]:
 		for mi in ch.find_children(nm, "MeshInstance3D", true, false):
 			(mi as MeshInstance3D).material_override = hair_material()

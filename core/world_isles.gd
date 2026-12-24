@@ -123,6 +123,17 @@ func _make_isle(r: int, pos: Vector3, home_fac: int) -> Dictionary:
 		tr.position = Vector3(cos(a) * 12.0, 0, sin(a) * 12.0)
 		tr.rotation.y = a
 		body.add_child(tr)
+	# v95：岛上几块实拍山石
+	var rv := Flora.rock_variants()
+	for i in 4:
+		if rv.is_empty():
+			break
+		var rk := MeshInstance3D.new()
+		rk.mesh = rv[(i * 3 + 1) % rv.size()]
+		var a3 := float(i) / 4.0 * TAU + 1.1
+		var sz := 1.4 + 0.5 * float(i % 3)
+		rk.transform = Transform3D(Basis(Vector3.UP, a3 * 2.3).scaled(Vector3.ONE * sz), Vector3(cos(a3) * 13.5, -0.1, sin(a3) * 13.5))
+		body.add_child(rk)
 	# 旗：四面占据者旗帜（颜色随占据者变）
 	var flag_mat := StandardMaterial3D.new()
 	flag_mat.albedo_color = NONE_COL

@@ -36,7 +36,7 @@
 · 宗门摆件（石狮、铜鼎、香炉、石灯、盆景、钟架、木人桩、兵器架、鼓、井、石凳、竹等）：3DAssets.dev《Imperial China Palace and Garden》 https://3dassets.dev/packs/imperial-china-palace-and-garden
 · 宗门与城池的五时代中式建筑（居舍、书院、坊市、庙宇、箭楼、磨坊、田舍等）：Seahill Studio《Seahill Buildings》 https://seehiong.itch.io/seahill-buildings
 · 地形与筒瓦贴图：ambientCG（Grass004、Ground037、Rock051、PavingStones070、RoofingTiles006）
-· 木、石、粉墙、树皮贴图及草、羊齿、灌木、苔石扫描模型：Poly Haven
+· 木、石、粉墙、树皮贴图及草、羊齿、灌木、苔石及山石扫描模型（Rock Moss Set 01/02、Rock 07、Rock 09）：Poly Haven
 · 弟子身体、发型：Quaternius《Universal Base Characters》
 · 弟子动作：Quaternius《Universal Animation Library》1、2（走路、打坐底稿、种田、伐木、练剑等）
   https://quaternius.com

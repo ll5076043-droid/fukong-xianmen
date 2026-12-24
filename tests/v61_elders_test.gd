@@ -54,8 +54,10 @@ func run() -> void:
 		ok(ap.has_animation(clip), "has clip " + clip)
 	ok(not n.find_children("Beard", "MeshInstance3D", true, false).is_empty(), "elder has beard")
 	var hair := n.find_children("Hair", "MeshInstance3D", true, false)
-	ok(not hair.is_empty() and (hair[0] as MeshInstance3D).material_override == el.hair_material(), "silver hair")
 	var robe := n.find_children("Robe", "MeshInstance3D", true, false)
+	# v95：长老用新模型，银发由道袍着色器的 silver 参数给出；旧模型则是 Hair 换银发材质
+	var silver_ok := (not hair.is_empty() and (hair[0] as MeshInstance3D).material_override == el.hair_material()) or (not robe.is_empty() and float((robe[0] as GeometryInstance3D).get_instance_shader_parameter("silver")) > 0.5)
+	ok(silver_ok, "silver hair")
 	ok(not robe.is_empty() and (robe[0] as GeometryInstance3D).get_instance_shader_parameter("robe_col") != DiscipleAnim.ROBE_COLS[0][0], "elder robe colour")
 	var p: Vector3 = e["pos"]
 	ok(absf(p.y - float(sect.call("ground", p.x, p.z))) < 0.01, "stands on ground")

@@ -341,6 +341,12 @@ func rig(g: String, path: String, height: float) -> void:
 		arr[Mesh.ARRAY_TANGENT] = tg
 	# 顶点色 R = 头颈权重（着色器据此不给头发换色）
 	var cols := PackedColorArray()
+	# 顶点色 G = 发丝（深色低饱和、膝以上、不在佩剑轴线上）：长老银发用
+	var sword_v: Dictionary = {}
+	for i in vs.size():
+		var d0: Dictionary = W[rep[i]]
+		if d0.size() == 1 and d0.has(sk.find_bone("pelvis")) and g == "m":
+			sword_v[i] = true
 	var hb := sk.find_bone("Head")
 	var nkb := sk.find_bone("neck_01")
 	for i in vs.size():
@@ -348,7 +354,13 @@ func rig(g: String, path: String, height: float) -> void:
 		for c in 4:
 			if bones[i * 4 + c] == hb or bones[i * 4 + c] == nkb:
 				hw += weights[i * 4 + c]
-		cols.append(Color(hw, 0.0, 0.0, 1.0))
+		var hairf := 0.0
+		if timg != null and vs[i].y > 0.6 and not sword_v.has(i):
+			var uv3 := uvs[i]
+			var c3 := timg.get_pixel(clampi(int(fposmod(uv3.x, 1.0) * timg.get_width()), 0, timg.get_width() - 1), clampi(int(fposmod(uv3.y, 1.0) * timg.get_height()), 0, timg.get_height() - 1))
+			if c3.v < 0.3 and c3.s < 0.5:
+				hairf = 1.0
+		cols.append(Color(hw, hairf, 0.0, 1.0))
 	arr[Mesh.ARRAY_COLOR] = cols
 	arr[Mesh.ARRAY_BONES] = bones
 	arr[Mesh.ARRAY_WEIGHTS] = weights

@@ -1485,9 +1485,9 @@ func _bad_color() -> Color:
 	return Color("ffb26b") if AppSettings.get_b("colorblind") else Color("edba8c")
 
 
-const WHATS_NEW := """· 弟子换成精细古装人物：白衣剑客、汉服少女，长发、宽袖、腰间佩剑
-· 袍色仍按品级与个人配色变化，走路、出剑、打坐等动作照旧
-· 上一版：松树换成实景模型"""
+const WHATS_NEW := """· 长老、各派掌门也换成精细古装人物：长老银发长须，掌门按门派配色
+· 山石换成实景扫描石头（十余种轮换），宗门岛沿、群峰峰顶、各州岛上都有
+· 上一版：弟子换成白衣剑客、汉服少女"""
 
 
 func settings_page() -> void:

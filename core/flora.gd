@@ -386,6 +386,59 @@ static func _card(st: SurfaceTool, rng: RandomNumberGenerator, c: Vector3, size:
 
 
 # --------------------------------------------------------------- 实拍模型 ----
+## v95 实拍山石（Poly Haven CC0，2k 贴图）：每块石头底面中心归到原点、最大水平宽度归一为 1 米，
+## 摆放时按需要的尺寸缩放。返回 Array[Mesh]，缓存。
+const ROCK_SRC := [["rock_moss_set_02", ["rock10", "rock08", "rock12"]], ["rock_moss_set_01", []], ["rock_07", []], ["rock_09", []]]
+static var _rocks: Array = []
+
+
+static func rock_variants() -> Array:
+	if not _rocks.is_empty():
+		return _rocks
+	for src in ROCK_SRC:
+		var asset: String = src[0]
+		var want: Array = src[1]
+		var ps: PackedScene = load("res://models/flora/%s/%s.gltf" % [asset, asset])
+		if ps == null:
+			continue
+		var root := ps.instantiate()
+		for n in root.find_children("*", "MeshInstance3D", true, false):
+			var mi := n as MeshInstance3D
+			if not want.is_empty():
+				var hit := false
+				for w in want:
+					if str(w) in str(mi.name):
+						hit = true
+				if not hit:
+					continue
+			var m := _unit_rock(mi.mesh)
+			if m != null:
+				_rocks.append(m)
+		root.free()
+	return _rocks
+
+
+static func _unit_rock(src: Mesh) -> ArrayMesh:
+	if src == null or src.get_surface_count() == 0:
+		return null
+	var ab := src.get_aabb()
+	var w := maxf(ab.size.x, ab.size.z)
+	if w <= 0.0:
+		return null
+	var k := 1.0 / w
+	var off := Vector3(ab.position.x + ab.size.x * 0.5, ab.position.y + ab.size.y * 0.08, ab.position.z + ab.size.z * 0.5)
+	var out := ArrayMesh.new()
+	for s in src.get_surface_count():
+		var a: Array = src.surface_get_arrays(s)
+		var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+		for i in v.size():
+			v[i] = (v[i] - off) * k
+		a[Mesh.ARRAY_VERTEX] = v
+		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+		out.surface_set_material(s, src.surface_get_material(s))
+	return out
+
+
 ## 取 glTF 里名字含 part 的网格（缓存）
 static func scan_mesh(asset: String, part: String) -> Mesh:
 	var key := asset + "/" + part

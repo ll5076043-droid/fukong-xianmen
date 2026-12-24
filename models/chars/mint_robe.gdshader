@@ -8,6 +8,7 @@ instance uniform vec3 trim_col : source_color = vec3(0.30, 0.45, 0.60);
 instance uniform vec3 sash_col : source_color = vec3(0.35, 0.52, 0.40);
 instance uniform vec3 sway = vec3(0.0);
 instance uniform float pattern = 0.0;
+instance uniform float silver = 0.0;   // 长老银发：头部深色发丝变银白
 uniform sampler2D albedo_tex : source_color, filter_linear_mipmap_anisotropic;
 uniform sampler2D normal_tex : hint_normal, filter_linear_mipmap_anisotropic;
 uniform bool use_normal = false;
@@ -47,6 +48,8 @@ void fragment() {
 	vec3 rc = robe_col / max(0.05, max(robe_col.r, max(robe_col.g, robe_col.b)));
 	vec3 col = mix(c, acc_c, accent);
 	col = mix(col, c * mix(vec3(1.0), rc, tint_amt) * 0.9, cloth);
+	float hair = max(head, COLOR.g) * (1.0 - smoothstep(0.22, 0.36, hsv.z)) * (1.0 - smoothstep(0.3, 0.55, hsv.y));
+	col = mix(col, vec3(0.78, 0.79, 0.80) * (0.55 + 1.6 * lum), hair * silver);
 	ALBEDO = col;
 	if (use_normal) {
 		NORMAL_MAP = texture(normal_tex, UV).rgb;

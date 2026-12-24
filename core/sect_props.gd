@@ -19,6 +19,7 @@ var grass: MultiMeshInstance3D         # R2：实拍草丛 / 羊齿 / 灌木 / �
 var ferns: MultiMeshInstance3D
 var shrubs: MultiMeshInstance3D
 var rocks: MultiMeshInstance3D
+var rock_vars: Array = []   # v95
 var flora_counts: Dictionary = {}
 var flora_xf: Dictionary = {}       # 每类实例变换（测试与调试用；无头模式下 MultiMesh 读不回变换）
 var censer: MeshInstance3D
@@ -199,6 +200,10 @@ func _ready() -> void:
 	ferns = _mmi("Ferns", Flora.scan_bundle("fern_02", Flora.FERN_PARTS, 2.4, 0.35, 5))
 	shrubs = _mmi("Shrubs", Flora.scan_bundle("shrub_02", Flora.SHRUB_PARTS, 1.15, 0.4, 7))
 	rocks = _mmi("MossRocks", Flora.scan_mesh("rock_moss_set_02", "rock10"))
+	# v95：多种实拍山石轮换（Flora.rock_variants，归一 1 米宽）
+	rock_vars.clear()
+	for i in Flora.rock_variants().size():
+		rock_vars.append(_mmi("Rocks_%d" % i, Flora.rock_variants()[i]))
 	censer = MeshInstance3D.new()
 	censer.name = "Censer"
 	censer.mesh = censer_mesh()
@@ -490,7 +495,20 @@ func _place_flora(land: Dictionary, occ: Dictionary, cands: Array) -> void:
 	_fill(grass, g_x)
 	_fill(ferns, f_x)
 	_fill(shrubs, s_x)
-	_fill(rocks, r_x)
+	if rock_vars.is_empty():
+		_fill(rocks, r_x)
+	else:
+		# 原 rock10 约 0.9 米宽；归一后的石头按 0.9 米乘原缩放
+		_fill(rocks, [])
+		var per: Array = []
+		for i in rock_vars.size():
+			per.append([])
+		for j in r_x.size():
+			var xf: Transform3D = r_x[j]
+			var vi := int(hsh(float(j), xf.origin.x, 91.0) * rock_vars.size()) % rock_vars.size()
+			(per[vi] as Array).append(Transform3D(xf.basis.scaled(Vector3.ONE * 0.95), xf.origin + Vector3.UP * 0.12))
+		for i in rock_vars.size():
+			_fill(rock_vars[i], per[i])
 	flora_xf = {"grass": g_x, "fern": f_x, "shrub": s_x, "rock": r_x}
 	flora_counts = {"grass": g_x.size(), "fern": f_x.size(), "shrub": s_x.size(), "rock": r_x.size(), "green_tree": green_pos.size()}
 

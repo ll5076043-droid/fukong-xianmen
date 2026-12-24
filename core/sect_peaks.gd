@@ -197,6 +197,7 @@ static func _rock(t: float, seed: float) -> Color:
 
 func _tops() -> void:
 	var trees: Array = []
+	var boulders: Array = []
 	for n in peaks.size():
 		var pk: Dictionary = peaks[n]
 		var p: Vector3 = pk["p"]
@@ -217,6 +218,13 @@ func _tops() -> void:
 			var a := float(i) / float(k) * TAU + IslandGen.h2(i, n, 21.0)
 			var rr := r * (0.72 + IslandGen.h2(n, i, 22.0) * 0.2)
 			trees.append(Transform3D(Basis(Vector3.UP, a).scaled(Vector3.ONE * (0.55 + IslandGen.h2(i, n, 23.0) * 0.35)), Vector3(p.x + cos(a) * rr, p.y + r * 0.02, p.z + sin(a) * rr)))
+		# v95：峰顶松间散几块实拍山石
+		for i in 3:
+			var a2 := float(i) / 3.0 * TAU + 0.9 + IslandGen.h2(n, i, 31.0)
+			var rr2 := r * (0.5 + IslandGen.h2(i, n, 32.0) * 0.3)
+			var sz := 1.2 + IslandGen.h2(n, i, 33.0) * 1.8
+			boulders.append(Transform3D(Basis(Vector3.UP, a2).scaled(Vector3.ONE * sz), Vector3(p.x + cos(a2) * rr2, p.y + r * 0.02 - sz * 0.08, p.z + sin(a2) * rr2)))
+	_boulders(boulders)
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.mesh = Mainland.pine_mesh(1, 2)   # v93：峰顶迎客松
@@ -261,3 +269,26 @@ func _bridges(c0: Vector3, rim0: PackedVector3Array) -> void:
 	bi.name = "PeakBridges"
 	bi.mesh = bm
 	add_child(bi)
+
+
+## v95：峰顶山石，按变体分批（MultiMesh 一种石头一批）
+func _boulders(xs: Array) -> void:
+	var vars := Flora.rock_variants()
+	if vars.is_empty() or xs.is_empty():
+		return
+	var per: Array = []
+	for i in vars.size():
+		per.append([])
+	for j in xs.size():
+		(per[j % vars.size()] as Array).append(xs[j])
+	for i in vars.size():
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = vars[i]
+		mm.instance_count = (per[i] as Array).size()
+		for j in mm.instance_count:
+			mm.set_instance_transform(j, per[i][j])
+		var mmi := MultiMeshInstance3D.new()
+		mmi.name = "PeakRocks_%d" % i
+		mmi.multimesh = mm
+		add_child(mmi)
