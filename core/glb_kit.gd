@@ -35,6 +35,11 @@ const SPECS := {
 	"x_arch": {"path": "res://models/glb4/rock_arch.glb", "w": 1.0, "yaw": 0.0},
 	"x_lantern": {"path": "res://models/glb4/stone_lantern.glb", "w": 0.4, "yaw": 0.0},
 	"x_pond": {"path": "res://models/glb4/pond.glb", "w": 1.0, "yaw": 0.0},
+	# v98：飞升台（符文石盘 + 盘龙石柱 + 晶簇）、护山大阵（符文石盘 + 六面旗）、灵田、牌坊（均 CC BY 4.0，Sketchfab）
+	"x_ascend": {"path": "res://models/glb4/ascend.glb", "w": 1.0, "yaw": 0.0},
+	"x_shield": {"path": "res://models/glb4/shield_flags.glb", "w": 1.0, "yaw": 0.0},
+	"x_field": {"path": "res://models/glb4/field.glb", "w": 1.0, "yaw": 0.0},
+	"x_archway": {"path": "res://models/glb4/archway.glb", "w": 1.0, "yaw": 0.0},
 }
 
 

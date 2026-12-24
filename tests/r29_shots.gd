@@ -39,7 +39,7 @@ func run() -> void:
 	for mk in sect.get_node("LiveSect").get_children():
 		if not str(mk.name).begins_with("Building_"): continue
 		var bt := str((mk.get_meta("building") as Dictionary)["type"])
-		if shot_k.has(bt) or not bt in ["hall", "train", "dorm", "ancestor", "bell", "shanmen", "lingguan", "merit", "law", "chuangong", "library", "alchemy", "crystal", "resonance", "pillar", "tele", "array", "mystic", "lamp", "pond"]: continue
+		if shot_k.has(bt) or not bt in ["hall", "train", "dorm", "ancestor", "bell", "shanmen", "lingguan", "merit", "law", "chuangong", "library", "alchemy", "crystal", "resonance", "pillar", "tele", "array", "mystic", "lamp", "pond", "gate", "shield", "field", "dorm", "library"]: continue
 		var has_p := false
 		for ch in mk.get_children(): has_p = has_p or str(ch.name).begins_with("Prop_")
 		

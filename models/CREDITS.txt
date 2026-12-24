@@ -77,3 +77,9 @@
   “Water Lily (Nymphaea Odorata)” 作者 Valery.Li  https://sketchfab.com/3d-models/water-lily-nymphaea-odorata-4c793ce129424a1aa8e05aef5838e269
   “Bright Water Lily” 作者 Francesca Cepparulo  https://sketchfab.com/3d-models/bright-water-lily-537ab44681b74fb9902fdc9af1955989
   莲池石块：Poly Haven Rock 09（CC0）
+· v98 飞升台、护山大阵、灵田、牌坊（CC BY 4.0，Sketchfab，经组合/减面）：
+  “Wooden Post Banner (game ready asset)” 作者 Aparicio Silva 3D  https://sketchfab.com/3d-models/wooden-post-banner-game-ready-asset-2fd4ab61e5224563a686d8b98ecd02d0
+  “Fallow Fields” 作者 novusod  https://sketchfab.com/3d-models/fallow-fields-0987a75b33054a7695af3f5c71949698
+  “Golden Fields: Wheat 3D for Game” 作者 Doran  https://sketchfab.com/3d-models/golden-fields-wheat-3d-for-game-5b7f34b35b9b483080c3e93907f5f52e
+  “Chinese Archway” 作者 Sora  https://sketchfab.com/3d-models/chinese-archway-2c7b9af31ed3444b9398535e9503a0e8
+  飞升台另用 v97 的 Stone Portal（hirairmak）、Stone Dragon Pillar 02（zhengzhangxun）、Crystal Cluster 2（chrismartin1337）

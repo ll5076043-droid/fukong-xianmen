@@ -725,7 +725,7 @@ const VARIANTS := {
 	# v81：每类再加款式（同类建筑按编号轮换）
 	# v96：有实景模型的种类不再用程序化方块模型（去掉 ""），并加入第三批写实殿宇 / 佛塔
 	"dorm": ["g_house", "sh:house", "g_courtyard", "vn_stilt-house", "vn_water-town-house", "vn_courtyard-house", "vn_round-earthen-ring-house"],
-	"shanmen": ["g_paifang", "vn_painted-memorial-archway", "vn_city-gate-tower"],
+	"shanmen": ["g_paifang", "vn_painted-memorial-archway", "x_archway", "vn_city-gate-tower"],
 	"library": ["sh:academy", "g_estate", "g_temple"],
 	"market": ["sh:market", "vn_chinese-teahouse"],
 	"bell": ["vn_drum-tower", "sh:watch_tower"],
@@ -749,6 +749,10 @@ const VARIANTS := {
 	"mystic": ["x_arch"],
 	"lamp": ["x_lantern"],
 	"pond": ["x_pond"],
+	# v98
+	"gate": ["x_ascend"],
+	"shield": ["x_shield"],
+	"field": ["x_field"],
 }
 ## v79：建筑周边摆件（CC0 宫苑摆件包）。每项 [模型, 宽(米), 横向偏移, 前后偏移, 朝向角]；
 ## 偏移以建筑半边长为单位，1 = 占地边缘，略大于 1 = 摆在门前 / 屋角外；随建筑朝向转。
@@ -795,8 +799,9 @@ func _add_props(marker: Node3D, kind: String, id: int, half: float, rot_deg: flo
 		marker.add_child(mi)
 
 
+## v98：一级起就用砖木瓦房（第 2 款），不再用茅草木屋（第 1 款）；之后每两级换一款
 static func age_of(lvl: int) -> int:
-	return clampi((lvl + 1) / 2, 1, 5)
+	return clampi((lvl + 1) / 2 + 1, 2, 5)
 
 static func variant_of(kind: String, lvl: int, id: int) -> String:
 	var g := ""
@@ -807,7 +812,10 @@ static func variant_of(kind: String, lvl: int, id: int) -> String:
 		var v: Array = VARIANTS[kind]
 		g = v[absi(id) % v.size()]
 		if g.begins_with("sh:"):
-			g = "sh_%s_age%d" % [g.substr(3), age_of(lvl)]
+			var a := age_of(lvl)
+			while a > 1 and not GlbKit.has("sh_%s_age%d" % [g.substr(3), a]):
+				a -= 1
+			g = "sh_%s_age%d" % [g.substr(3), a]
 	return g if g != "" and GlbKit.has(g) else ""
 
 
