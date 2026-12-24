@@ -39,7 +39,7 @@ PERM_N=$(echo "$BAD" | grep -c "^uses-permission:")
 echo "$BAD" | grep -q "android.permission.INTERNET" && echo "$BAD" | grep -q "android.permission.VIBRATE" || { echo PERMISSION_ASSERT_FAIL; exit 1; }
 $BT/apksigner verify --print-certs build/fukong-godot-proto-signed.apk 2>/dev/null | grep -q "2a32a3e3a5ab41828734fc05a9c786792b37cf1106b296a14304ea7e80138909" || { echo CERT_ASSERT_FAIL; exit 1; }
 SZ=$(stat -c %s build/fukong-godot-proto-signed.apk)
-[ "$SZ" -le 419430400 ] || { echo SIZE_ASSERT_FAIL $SZ; exit 1; }
+[ "$SZ" -le 671088640 ] || { echo SIZE_ASSERT_FAIL $SZ; exit 1; }   # v98：所有者说包体不限，只防异常膨胀（640 MB）
 python3 tools/check_apk_network.py --aapt2 "$BT/aapt2" build/fukong-godot-proto-signed.apk || exit 1
 echo "ASSERTS_OK size=$SZ"
 echo EXPORT_DONE
