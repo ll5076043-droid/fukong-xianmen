@@ -740,6 +740,15 @@ const VARIANTS := {
 	"mine": ["sh:mining_camp"],
 	"forge": ["sh:siege_workshop"],
 	"alchemy": ["vn_hexagonal-garden-pavilion"],
+	# v97：法阵类、莲池、石灯也换成实景模型
+	"crystal": ["x_crystal"],
+	"resonance": ["x_armillary"],
+	"pillar": ["x_pillar"],
+	"tele": ["x_portal"],
+	"array": ["x_rune"],
+	"mystic": ["x_arch"],
+	"lamp": ["x_lantern"],
+	"pond": ["x_pond"],
 }
 ## v79：建筑周边摆件（CC0 宫苑摆件包）。每项 [模型, 宽(米), 横向偏移, 前后偏移, 朝向角]；
 ## 偏移以建筑半边长为单位，1 = 占地边缘，略大于 1 = 摆在门前 / 屋角外；随建筑朝向转。

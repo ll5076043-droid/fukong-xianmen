@@ -26,6 +26,15 @@ const SPECS := {
 	"g_temple": {"path": "res://models/glb3/temple_thost.glb", "w": 1.0, "yaw": 0.0},
 	"g_imperial": {"path": "res://models/glb3/imperial.glb", "w": 1.0, "yaw": 0.0, "flat": true},
 	"g_pagoda": {"path": "res://models/glb3/pagoda.glb", "w": 1.0, "yaw": 0.0},
+	# v97：法阵类建筑、莲池、石灯（CC BY 4.0，Sketchfab；pond 由睡莲 + 荷花 + Poly Haven 石块拼成）
+	"x_crystal": {"path": "res://models/glb4/crystal.glb", "w": 0.85, "yaw": 0.0},
+	"x_armillary": {"path": "res://models/glb4/armillary.glb", "w": 0.8, "yaw": 0.0},
+	"x_pillar": {"path": "res://models/glb4/dragon_pillar.glb", "w": 0.55, "yaw": 0.0},
+	"x_portal": {"path": "res://models/glb4/portal_ring.glb", "w": 1.0, "yaw": 0.0},
+	"x_rune": {"path": "res://models/glb4/rune_dais.glb", "w": 1.0, "yaw": 0.0},
+	"x_arch": {"path": "res://models/glb4/rock_arch.glb", "w": 1.0, "yaw": 0.0},
+	"x_lantern": {"path": "res://models/glb4/stone_lantern.glb", "w": 0.4, "yaw": 0.0},
+	"x_pond": {"path": "res://models/glb4/pond.glb", "w": 1.0, "yaw": 0.0},
 }
 
 

@@ -186,8 +186,11 @@ func bake_thumbs() -> void:
 			c.free()
 		var mi := MeshInstance3D.new()
 		var fk: int = sect_script.flora_kind(kind)
+		var gk: String = sect_script.variant_of(kind, 1, 0)
 		if fk >= 0:
 			mi.mesh = Flora.tree_mesh(fk, 0)
+		elif gk != "":
+			mi.mesh = GlbKit.mesh(gk)   # v96：有实景模型的建筑，图标也用实景模型
 		elif ArchGen.has(kind):
 			mi.mesh = ArchGen.mesh(kind, 1)
 		else:
