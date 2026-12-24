@@ -87,9 +87,9 @@ func run() -> void:
 	ok("hall_low", SectView.variant_of("hall", 1, 0) == "g_temple")   # v96
 	ok("hall_mid", SectView.variant_of("hall", 3, 0) == "g_imperial")
 	ok("hall_high", SectView.variant_of("hall", 6, 0) == "vn_palace-hall")
-	ok("lib_proc", SectView.variant_of("library", 3, 0) == "sh_academy_age2")   # v96：不再有程序化款
+	ok("lib_proc", SectView.variant_of("library", 3, 0) == "sh_academy_age3")   # v98：一级起即第 2 款，3 级为第 3 款
 	ok("lib_age", SectView.variant_of("library", 3, 1) == "g_estate" and SectView.variant_of("library", 9, 0) == "sh_academy_age5")
-	ok("field_proc", SectView.variant_of("field", 5, 1) == "")
+	ok("field_proc", SectView.variant_of("field", 5, 1) == "x_field")   # v98：灵田也用实景模型
 	# 所有轮换用到的模型都在
 	var missing := []
 	for k in SectView.VARIANTS:
