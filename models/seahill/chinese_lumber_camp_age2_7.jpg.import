@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bl03w6n64akdb"
-path="res://.godot/imported/chinese_lumber_camp_age2_7.jpg-f32f6d1510ea393b11b6c5f57fcf421e.ctex"
+path.etc2="res://.godot/imported/chinese_lumber_camp_age2_7.jpg-f32f6d1510ea393b11b6c5f57fcf421e.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "9728cff7575cbf13f99745b3a213b826"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://models/seahill/chinese_lumber_camp_age2_7.jpg"
-dest_files=["res://.godot/imported/chinese_lumber_camp_age2_7.jpg-f32f6d1510ea393b11b6c5f57fcf421e.ctex"]
+dest_files=["res://.godot/imported/chinese_lumber_camp_age2_7.jpg-f32f6d1510ea393b11b6c5f57fcf421e.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

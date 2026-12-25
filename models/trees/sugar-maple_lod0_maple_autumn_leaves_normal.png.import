@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cbyrkjdqrjecn"
-path="res://.godot/imported/sugar-maple_lod0_maple_autumn_leaves_normal.png-714bebc4813776a3f7e642c3330c7948.ctex"
+path.etc2="res://.godot/imported/sugar-maple_lod0_maple_autumn_leaves_normal.png-714bebc4813776a3f7e642c3330c7948.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "1424c419483edd711703377831b15604"
@@ -14,17 +15,17 @@ generator_parameters={
 [deps]
 
 source_file="res://models/trees/sugar-maple_lod0_maple_autumn_leaves_normal.png"
-dest_files=["res://.godot/imported/sugar-maple_lod0_maple_autumn_leaves_normal.png-714bebc4813776a3f7e642c3330c7948.ctex"]
+dest_files=["res://.godot/imported/sugar-maple_lod0_maple_autumn_leaves_normal.png-714bebc4813776a3f7e642c3330c7948.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
-compress/normal_map=0
+compress/normal_map=1
 compress/channel_pack=0
 mipmaps/generate=true
 mipmaps/limit=-1

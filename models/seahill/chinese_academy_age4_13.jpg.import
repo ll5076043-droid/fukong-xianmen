@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://besjehr7wkq5t"
-path="res://.godot/imported/chinese_academy_age4_13.jpg-ce0892a684b7d65b3585a93de03a4051.ctex"
+path.etc2="res://.godot/imported/chinese_academy_age4_13.jpg-ce0892a684b7d65b3585a93de03a4051.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "fe4ba0c97180777bd9f6325c4e290c36"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://models/seahill/chinese_academy_age4_13.jpg"
-dest_files=["res://.godot/imported/chinese_academy_age4_13.jpg-ce0892a684b7d65b3585a93de03a4051.ctex"]
+dest_files=["res://.godot/imported/chinese_academy_age4_13.jpg-ce0892a684b7d65b3585a93de03a4051.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

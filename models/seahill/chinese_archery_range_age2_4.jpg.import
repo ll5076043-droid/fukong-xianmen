@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://olmufvoee8f7"
-path="res://.godot/imported/chinese_archery_range_age2_4.jpg-1fc89b99c4043a4ba334a965d45a8d53.ctex"
+path.etc2="res://.godot/imported/chinese_archery_range_age2_4.jpg-1fc89b99c4043a4ba334a965d45a8d53.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "779d33cdcbc04efc2975f52cb55c97cf"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://models/seahill/chinese_archery_range_age2_4.jpg"
-dest_files=["res://.godot/imported/chinese_archery_range_age2_4.jpg-1fc89b99c4043a4ba334a965d45a8d53.ctex"]
+dest_files=["res://.godot/imported/chinese_archery_range_age2_4.jpg-1fc89b99c4043a4ba334a965d45a8d53.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

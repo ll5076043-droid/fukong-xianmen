@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cbk7b5qa0wl3h"
-path="res://.godot/imported/plane-tree_lod1_plane_leaves_normal.png-b035d197b341cded2371e8aa5d103950.ctex"
+path.etc2="res://.godot/imported/plane-tree_lod1_plane_leaves_normal.png-b035d197b341cded2371e8aa5d103950.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "66480f6e87ac58c48762d356199f672a"
@@ -14,17 +15,17 @@ generator_parameters={
 [deps]
 
 source_file="res://models/trees/plane-tree_lod1_plane_leaves_normal.png"
-dest_files=["res://.godot/imported/plane-tree_lod1_plane_leaves_normal.png-b035d197b341cded2371e8aa5d103950.ctex"]
+dest_files=["res://.godot/imported/plane-tree_lod1_plane_leaves_normal.png-b035d197b341cded2371e8aa5d103950.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
-compress/normal_map=0
+compress/normal_map=1
 compress/channel_pack=0
 mipmaps/generate=true
 mipmaps/limit=-1

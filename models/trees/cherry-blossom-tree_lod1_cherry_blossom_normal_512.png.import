@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cde6vhp342k6l"
-path="res://.godot/imported/cherry-blossom-tree_lod1_cherry_blossom_normal_512.png-9f6e9302d1e198929973d51c64d2a07d.ctex"
+path.etc2="res://.godot/imported/cherry-blossom-tree_lod1_cherry_blossom_normal_512.png-9f6e9302d1e198929973d51c64d2a07d.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "dda577af8721b43b309aa2db30c71092"
@@ -14,17 +15,17 @@ generator_parameters={
 [deps]
 
 source_file="res://models/trees/cherry-blossom-tree_lod1_cherry_blossom_normal_512.png"
-dest_files=["res://.godot/imported/cherry-blossom-tree_lod1_cherry_blossom_normal_512.png-9f6e9302d1e198929973d51c64d2a07d.ctex"]
+dest_files=["res://.godot/imported/cherry-blossom-tree_lod1_cherry_blossom_normal_512.png-9f6e9302d1e198929973d51c64d2a07d.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
-compress/normal_map=0
+compress/normal_map=1
 compress/channel_pack=0
 mipmaps/generate=true
 mipmaps/limit=-1

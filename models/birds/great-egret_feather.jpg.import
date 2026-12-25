@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dslvkylgte12f"
-path="res://.godot/imported/great-egret_feather.jpg-e32f584814374e56fe848e07b5823db3.ctex"
+path.etc2="res://.godot/imported/great-egret_feather.jpg-e32f584814374e56fe848e07b5823db3.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "c50555df9dc25e7be9b539560355c2cb"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://models/birds/great-egret_feather.jpg"
-dest_files=["res://.godot/imported/great-egret_feather.jpg-e32f584814374e56fe848e07b5823db3.ctex"]
+dest_files=["res://.godot/imported/great-egret_feather.jpg-e32f584814374e56fe848e07b5823db3.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://o8hj3iug3qkp"
-path="res://.godot/imported/chinese_temple_age4_1.jpg-b324013294788133ec4983616e8945fe.ctex"
+path.etc2="res://.godot/imported/chinese_temple_age4_1.jpg-b324013294788133ec4983616e8945fe.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "64b001bdc17fa0955402e45cde187700"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://models/seahill/chinese_temple_age4_1.jpg"
-dest_files=["res://.godot/imported/chinese_temple_age4_1.jpg-b324013294788133ec4983616e8945fe.ctex"]
+dest_files=["res://.godot/imported/chinese_temple_age4_1.jpg-b324013294788133ec4983616e8945fe.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

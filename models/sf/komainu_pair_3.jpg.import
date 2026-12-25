@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://b4qxp4qmy1uw5"
-path="res://.godot/imported/komainu_pair_3.jpg-0b5e99e5e71a0542d18eb160c5c8cbde.ctex"
+path.etc2="res://.godot/imported/komainu_pair_3.jpg-0b5e99e5e71a0542d18eb160c5c8cbde.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "1a31142affc5c8623299f59858a8d8ee"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://models/sf/komainu_pair_3.jpg"
-dest_files=["res://.godot/imported/komainu_pair_3.jpg-0b5e99e5e71a0542d18eb160c5c8cbde.ctex"]
+dest_files=["res://.godot/imported/komainu_pair_3.jpg-0b5e99e5e71a0542d18eb160c5c8cbde.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

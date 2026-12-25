@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://8ex3ksg67tgo"
-path="res://.godot/imported/stone_lantern_1.png-ee4f8fa088e902c601443fb5633050a8.ctex"
+path.etc2="res://.godot/imported/stone_lantern_1.png-ee4f8fa088e902c601443fb5633050a8.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "f028135e517afdb647d6c3f89e34f66f"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://models/glb4/stone_lantern_1.png"
-dest_files=["res://.godot/imported/stone_lantern_1.png-ee4f8fa088e902c601443fb5633050a8.ctex"]
+dest_files=["res://.godot/imported/stone_lantern_1.png-ee4f8fa088e902c601443fb5633050a8.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://ciqi0eaeackwi"
-path="res://.godot/imported/rock_arch_1.png-1771f74af5b3d108c56e51638dec941b.ctex"
+path.etc2="res://.godot/imported/rock_arch_1.png-1771f74af5b3d108c56e51638dec941b.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "c5542c0c0832f4e48f71d65ac15f898f"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://models/glb4/rock_arch_1.png"
-dest_files=["res://.godot/imported/rock_arch_1.png-1771f74af5b3d108c56e51638dec941b.ctex"]
+dest_files=["res://.godot/imported/rock_arch_1.png-1771f74af5b3d108c56e51638dec941b.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

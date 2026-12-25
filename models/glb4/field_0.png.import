@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://ctqol3bdt181l"
-path="res://.godot/imported/field_0.png-af51fddf5f78eab69df343ae0ce9fcab.ctex"
+path.etc2="res://.godot/imported/field_0.png-af51fddf5f78eab69df343ae0ce9fcab.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "9ed6534b0fe81343c7bf01a9db43f3b4"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://models/glb4/field_0.png"
-dest_files=["res://.godot/imported/field_0.png-af51fddf5f78eab69df343ae0ce9fcab.ctex"]
+dest_files=["res://.godot/imported/field_0.png-af51fddf5f78eab69df343ae0ce9fcab.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

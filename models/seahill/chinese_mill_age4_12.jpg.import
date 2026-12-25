@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://c8gq517xme14n"
-path="res://.godot/imported/chinese_mill_age4_12.jpg-e8e19821abf04c544a42d7875dc6d67e.ctex"
+path.etc2="res://.godot/imported/chinese_mill_age4_12.jpg-e8e19821abf04c544a42d7875dc6d67e.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "1878d2fae3b157c7b2cb8899cac8a13c"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://models/seahill/chinese_mill_age4_12.jpg"
-dest_files=["res://.godot/imported/chinese_mill_age4_12.jpg-e8e19821abf04c544a42d7875dc6d67e.ctex"]
+dest_files=["res://.godot/imported/chinese_mill_age4_12.jpg-e8e19821abf04c544a42d7875dc6d67e.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://3mg8mpiex1rr"
-path="res://.godot/imported/archway_5.png-b629545c37f372f178df49fe96a6e5df.ctex"
+path.etc2="res://.godot/imported/archway_5.png-b629545c37f372f178df49fe96a6e5df.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "419e55a6da9a7cd66062c1828a046e12"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://models/glb4/archway_5.png"
-dest_files=["res://.godot/imported/archway_5.png-b629545c37f372f178df49fe96a6e5df.ctex"]
+dest_files=["res://.godot/imported/archway_5.png-b629545c37f372f178df49fe96a6e5df.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

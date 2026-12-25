@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://c44pm0d1xg3xd"
-path="res://.godot/imported/european-beech_lod0_beech_bark_color.png-6182f120e5cddfd1d9c51e9cb18d41f0.ctex"
+path.etc2="res://.godot/imported/european-beech_lod0_beech_bark_color.png-6182f120e5cddfd1d9c51e9cb18d41f0.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "6f0dcffbbf80c4970ff8628693b3168c"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://models/trees/european-beech_lod0_beech_bark_color.png"
-dest_files=["res://.godot/imported/european-beech_lod0_beech_bark_color.png-6182f120e5cddfd1d9c51e9cb18d41f0.ctex"]
+dest_files=["res://.godot/imported/european-beech_lod0_beech_bark_color.png-6182f120e5cddfd1d9c51e9cb18d41f0.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

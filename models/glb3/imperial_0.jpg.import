@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dn3mm26xjk76p"
-path="res://.godot/imported/imperial_0.jpg-d5892645647d4702206f3ea42fd8acb2.ctex"
+path.etc2="res://.godot/imported/imperial_0.jpg-d5892645647d4702206f3ea42fd8acb2.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "cb8e76a8d632c651a28814ad9204ed08"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://models/glb3/imperial_0.jpg"
-dest_files=["res://.godot/imported/imperial_0.jpg-d5892645647d4702206f3ea42fd8acb2.ctex"]
+dest_files=["res://.godot/imported/imperial_0.jpg-d5892645647d4702206f3ea42fd8acb2.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

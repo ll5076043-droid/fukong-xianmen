@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://86lvp1vg3nf7"
-path="res://.godot/imported/scots-pine_lod2_pine_bark_color_128.png-4ba598e709b57ce738d98c46abd5a489.ctex"
+path.etc2="res://.godot/imported/scots-pine_lod2_pine_bark_color_128.png-4ba598e709b57ce738d98c46abd5a489.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "b4c19ce03a9df3e8981629df5cd40d2a"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://models/trees/scots-pine_lod2_pine_bark_color_128.png"
-dest_files=["res://.godot/imported/scots-pine_lod2_pine_bark_color_128.png-4ba598e709b57ce738d98c46abd5a489.ctex"]
+dest_files=["res://.godot/imported/scots-pine_lod2_pine_bark_color_128.png-4ba598e709b57ce738d98c46abd5a489.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

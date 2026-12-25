@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://chr4wjwajum5g"
-path="res://.godot/imported/chinese_wall_gate_age3_3.jpg-d6fbd334936e19c268808a0aab4f0683.ctex"
+path.etc2="res://.godot/imported/chinese_wall_gate_age3_3.jpg-d6fbd334936e19c268808a0aab4f0683.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "990f0b2b01a85dea6abe8820acbec539"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://models/seahill/chinese_wall_gate_age3_3.jpg"
-dest_files=["res://.godot/imported/chinese_wall_gate_age3_3.jpg-d6fbd334936e19c268808a0aab4f0683.ctex"]
+dest_files=["res://.godot/imported/chinese_wall_gate_age3_3.jpg-d6fbd334936e19c268808a0aab4f0683.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

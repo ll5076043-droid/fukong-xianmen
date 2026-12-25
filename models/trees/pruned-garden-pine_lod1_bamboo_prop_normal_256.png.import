@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cllb8sykqn1oj"
-path="res://.godot/imported/pruned-garden-pine_lod1_bamboo_prop_normal_256.png-4edffafa258e37922abdcbf3a5a75e29.ctex"
+path.etc2="res://.godot/imported/pruned-garden-pine_lod1_bamboo_prop_normal_256.png-4edffafa258e37922abdcbf3a5a75e29.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "fd5c37217fb0a5806958b3d58e4deaf3"
@@ -14,17 +15,17 @@ generator_parameters={
 [deps]
 
 source_file="res://models/trees/pruned-garden-pine_lod1_bamboo_prop_normal_256.png"
-dest_files=["res://.godot/imported/pruned-garden-pine_lod1_bamboo_prop_normal_256.png-4edffafa258e37922abdcbf3a5a75e29.ctex"]
+dest_files=["res://.godot/imported/pruned-garden-pine_lod1_bamboo_prop_normal_256.png-4edffafa258e37922abdcbf3a5a75e29.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
-compress/normal_map=0
+compress/normal_map=1
 compress/channel_pack=0
 mipmaps/generate=true
 mipmaps/limit=-1

@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://fsys1w47isda"
-path="res://.godot/imported/chinese_siege_workshop_age5_9.jpg-6e1823223b9b076b8b47923c2bd0bdfc.ctex"
+path.etc2="res://.godot/imported/chinese_siege_workshop_age5_9.jpg-6e1823223b9b076b8b47923c2bd0bdfc.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "bce45eed530cf33e9a4e2109d1f111d2"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://models/seahill/chinese_siege_workshop_age5_9.jpg"
-dest_files=["res://.godot/imported/chinese_siege_workshop_age5_9.jpg-6e1823223b9b076b8b47923c2bd0bdfc.ctex"]
+dest_files=["res://.godot/imported/chinese_siege_workshop_age5_9.jpg-6e1823223b9b076b8b47923c2bd0bdfc.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

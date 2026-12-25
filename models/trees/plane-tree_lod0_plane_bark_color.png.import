@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://b7intux7fqc66"
-path="res://.godot/imported/plane-tree_lod0_plane_bark_color.png-7b25c86b2d8c5960098a9cae9ced1622.ctex"
+path.etc2="res://.godot/imported/plane-tree_lod0_plane_bark_color.png-7b25c86b2d8c5960098a9cae9ced1622.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "8c9efb8fcc9d5ea03110d3c86333cadd"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://models/trees/plane-tree_lod0_plane_bark_color.png"
-dest_files=["res://.godot/imported/plane-tree_lod0_plane_bark_color.png-7b25c86b2d8c5960098a9cae9ced1622.ctex"]
+dest_files=["res://.godot/imported/plane-tree_lod0_plane_bark_color.png-7b25c86b2d8c5960098a9cae9ced1622.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

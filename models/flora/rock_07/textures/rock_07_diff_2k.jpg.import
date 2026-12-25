@@ -3,19 +3,20 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://d146gioiaa5r4"
-path="res://.godot/imported/rock_07_diff_2k.jpg-8ad3573f00674931c3c81019b18142a0.ctex"
+path.etc2="res://.godot/imported/rock_07_diff_2k.jpg-8ad3573f00674931c3c81019b18142a0.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://models/flora/rock_07/textures/rock_07_diff_2k.jpg"
-dest_files=["res://.godot/imported/rock_07_diff_2k.jpg-8ad3573f00674931c3c81019b18142a0.ctex"]
+dest_files=["res://.godot/imported/rock_07_diff_2k.jpg-8ad3573f00674931c3c81019b18142a0.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

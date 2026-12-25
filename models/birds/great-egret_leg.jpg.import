@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://c320ys6juefpq"
-path="res://.godot/imported/great-egret_leg.jpg-8c8495049202dbd350854743986e1f47.ctex"
+path.etc2="res://.godot/imported/great-egret_leg.jpg-8c8495049202dbd350854743986e1f47.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "9fe627d6e9c7e84d4ec06d2c16fa3796"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://models/birds/great-egret_leg.jpg"
-dest_files=["res://.godot/imported/great-egret_leg.jpg-8c8495049202dbd350854743986e1f47.ctex"]
+dest_files=["res://.godot/imported/great-egret_leg.jpg-8c8495049202dbd350854743986e1f47.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://be8pt04pfn2ra"
-path="res://.godot/imported/chinese_farm_age5_8.jpg-aca5bb729ec6a5e872f739eaec593f55.ctex"
+path.etc2="res://.godot/imported/chinese_farm_age5_8.jpg-aca5bb729ec6a5e872f739eaec593f55.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "173ef107b2275f7812af610f50d2ac06"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://models/seahill/chinese_farm_age5_8.jpg"
-dest_files=["res://.godot/imported/chinese_farm_age5_8.jpg-aca5bb729ec6a5e872f739eaec593f55.ctex"]
+dest_files=["res://.godot/imported/chinese_farm_age5_8.jpg-aca5bb729ec6a5e872f739eaec593f55.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

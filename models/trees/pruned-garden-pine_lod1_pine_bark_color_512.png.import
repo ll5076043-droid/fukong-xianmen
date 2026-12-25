@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://q5vr0rg64khk"
-path="res://.godot/imported/pruned-garden-pine_lod1_pine_bark_color_512.png-ac8e7c4af1f28c218cf84130c052ab8a.ctex"
+path.etc2="res://.godot/imported/pruned-garden-pine_lod1_pine_bark_color_512.png-ac8e7c4af1f28c218cf84130c052ab8a.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "864eeb6b20f7207926efa5d2dcc04c03"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://models/trees/pruned-garden-pine_lod1_pine_bark_color_512.png"
-dest_files=["res://.godot/imported/pruned-garden-pine_lod1_pine_bark_color_512.png-ac8e7c4af1f28c218cf84130c052ab8a.ctex"]
+dest_files=["res://.godot/imported/pruned-garden-pine_lod1_pine_bark_color_512.png-ac8e7c4af1f28c218cf84130c052ab8a.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

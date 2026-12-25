@@ -1485,8 +1485,8 @@ func _bad_color() -> Color:
 	return Color("ffb26b") if AppSettings.get_b("colorblind") else Color("edba8c")
 
 
-const WHATS_NEW := """· 大地上的村落、城里小街坊和城外关厢不再用茅草木屋，都换成灰瓦红柱的砖木房、农舍、磨坊和伐木场
-· 上一版：飞升台、护山大阵、灵田换成实景模型，山门多了一款彩绘牌坊，一级建筑起就是砖木瓦房"""
+const WHATS_NEW := """· 模型贴图改用显卡压缩格式（分辨率不变），宗门场景贴图显存从约 1.06 GB 降到约 0.38 GB，应更省电、少发热
+· 上一版：村落、城里小街坊和城外关厢不再用茅草木屋"""
 
 
 func settings_page() -> void:

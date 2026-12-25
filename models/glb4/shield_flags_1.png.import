@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bu3h0e3g7y2a7"
-path="res://.godot/imported/shield_flags_1.png-51aed139e91dce6f974760bf0adac797.ctex"
+path.etc2="res://.godot/imported/shield_flags_1.png-51aed139e91dce6f974760bf0adac797.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "2300d886eac17c1edccdaeb0dda0b5f5"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://models/glb4/shield_flags_1.png"
-dest_files=["res://.godot/imported/shield_flags_1.png-51aed139e91dce6f974760bf0adac797.ctex"]
+dest_files=["res://.godot/imported/shield_flags_1.png-51aed139e91dce6f974760bf0adac797.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dwg3ko34dg16k"
-path="res://.godot/imported/chinese_barracks_age5_8.jpg-6ac182a282e9ed8f81d6bb1341501947.ctex"
+path.etc2="res://.godot/imported/chinese_barracks_age5_8.jpg-6ac182a282e9ed8f81d6bb1341501947.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "fe717fd02fcb16a18c99fb58659bc305"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://models/seahill/chinese_barracks_age5_8.jpg"
-dest_files=["res://.godot/imported/chinese_barracks_age5_8.jpg-6ac182a282e9ed8f81d6bb1341501947.ctex"]
+dest_files=["res://.godot/imported/chinese_barracks_age5_8.jpg-6ac182a282e9ed8f81d6bb1341501947.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

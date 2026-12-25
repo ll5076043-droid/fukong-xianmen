@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://ccyvvmgnv0ktf"
-path="res://.godot/imported/armillary_0.png-5e8b25e73429efb0a6819d366059577f.ctex"
+path.etc2="res://.godot/imported/armillary_0.png-5e8b25e73429efb0a6819d366059577f.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "c2c97eb11f696157a803592f726640be"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://models/glb4/armillary_0.png"
-dest_files=["res://.godot/imported/armillary_0.png-5e8b25e73429efb0a6819d366059577f.ctex"]
+dest_files=["res://.godot/imported/armillary_0.png-5e8b25e73429efb0a6819d366059577f.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

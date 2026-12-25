@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://s14v8etsb6v8"
-path="res://.godot/imported/white-stork_eyeDark.jpg-58ba8e3cf5b79d4bc3d46ec8fbe502e4.ctex"
+path.etc2="res://.godot/imported/white-stork_eyeDark.jpg-58ba8e3cf5b79d4bc3d46ec8fbe502e4.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "f49c28ebc835b7c74a23cf7687c40c64"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://models/birds/white-stork_eyeDark.jpg"
-dest_files=["res://.godot/imported/white-stork_eyeDark.jpg-58ba8e3cf5b79d4bc3d46ec8fbe502e4.ctex"]
+dest_files=["res://.godot/imported/white-stork_eyeDark.jpg-58ba8e3cf5b79d4bc3d46ec8fbe502e4.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

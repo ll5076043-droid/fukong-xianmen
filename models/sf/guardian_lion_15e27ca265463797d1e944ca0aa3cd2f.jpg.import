@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://b73fhatxfshyx"
-path="res://.godot/imported/guardian_lion_15e27ca265463797d1e944ca0aa3cd2f.jpg-5409e401c480ae8a677d16e74a9d225d.ctex"
+path.etc2="res://.godot/imported/guardian_lion_15e27ca265463797d1e944ca0aa3cd2f.jpg-5409e401c480ae8a677d16e74a9d225d.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "ff615c9a82b721b18a27360bc54515c2"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://models/sf/guardian_lion_15e27ca265463797d1e944ca0aa3cd2f.jpg"
-dest_files=["res://.godot/imported/guardian_lion_15e27ca265463797d1e944ca0aa3cd2f.jpg-5409e401c480ae8a677d16e74a9d225d.ctex"]
+dest_files=["res://.godot/imported/guardian_lion_15e27ca265463797d1e944ca0aa3cd2f.jpg-5409e401c480ae8a677d16e74a9d225d.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

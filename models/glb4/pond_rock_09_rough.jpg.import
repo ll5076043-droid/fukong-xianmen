@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dwdaeatcvh1m1"
-path="res://.godot/imported/pond_rock_09_rough.jpg-172d5705d425b58d298544b34d6a72e4.ctex"
+path.etc2="res://.godot/imported/pond_rock_09_rough.jpg-172d5705d425b58d298544b34d6a72e4.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "b6f1f32009b1c88dd3d1b261ca2f5e62"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://models/glb4/pond_rock_09_rough.jpg"
-dest_files=["res://.godot/imported/pond_rock_09_rough.jpg-172d5705d425b58d298544b34d6a72e4.ctex"]
+dest_files=["res://.godot/imported/pond_rock_09_rough.jpg-172d5705d425b58d298544b34d6a72e4.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

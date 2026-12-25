@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://ca7wa7qmxlwdc"
-path="res://.godot/imported/chinese_house_age2_11.jpg-b15c635d5b82fa2aeabfcf00f0a3891c.ctex"
+path.etc2="res://.godot/imported/chinese_house_age2_11.jpg-b15c635d5b82fa2aeabfcf00f0a3891c.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "212fef678dc6d26aa60d1d9ef3dac7c0"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://models/seahill/chinese_house_age2_11.jpg"
-dest_files=["res://.godot/imported/chinese_house_age2_11.jpg-b15c635d5b82fa2aeabfcf00f0a3891c.ctex"]
+dest_files=["res://.godot/imported/chinese_house_age2_11.jpg-b15c635d5b82fa2aeabfcf00f0a3891c.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

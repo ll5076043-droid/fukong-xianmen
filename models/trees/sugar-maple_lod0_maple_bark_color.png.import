@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dgywaeuoug31h"
-path="res://.godot/imported/sugar-maple_lod0_maple_bark_color.png-110d43358d71e93189b8cff7def7c582.ctex"
+path.etc2="res://.godot/imported/sugar-maple_lod0_maple_bark_color.png-110d43358d71e93189b8cff7def7c582.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "3d3ee4f7d86e98775951f3a9ec592cf0"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://models/trees/sugar-maple_lod0_maple_bark_color.png"
-dest_files=["res://.godot/imported/sugar-maple_lod0_maple_bark_color.png-110d43358d71e93189b8cff7def7c582.ctex"]
+dest_files=["res://.godot/imported/sugar-maple_lod0_maple_bark_color.png-110d43358d71e93189b8cff7def7c582.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

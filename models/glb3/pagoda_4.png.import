@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://ct25n8h6coq7q"
-path="res://.godot/imported/pagoda_4.png-9a7982d219a2a2ec936f4b91bead16a3.ctex"
+path.etc2="res://.godot/imported/pagoda_4.png-9a7982d219a2a2ec936f4b91bead16a3.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "30ad2997d8d22791ced57ad8104024f5"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://models/glb3/pagoda_4.png"
-dest_files=["res://.godot/imported/pagoda_4.png-9a7982d219a2a2ec936f4b91bead16a3.ctex"]
+dest_files=["res://.godot/imported/pagoda_4.png-9a7982d219a2a2ec936f4b91bead16a3.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

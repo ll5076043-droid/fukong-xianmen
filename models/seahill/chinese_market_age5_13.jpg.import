@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cue4aruk7wi83"
-path="res://.godot/imported/chinese_market_age5_13.jpg-562d8db4b5a4f193c3d38b8f0f5691db.ctex"
+path.etc2="res://.godot/imported/chinese_market_age5_13.jpg-562d8db4b5a4f193c3d38b8f0f5691db.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "2917f9bc0cb77cc59a56427d5c343daa"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://models/seahill/chinese_market_age5_13.jpg"
-dest_files=["res://.godot/imported/chinese_market_age5_13.jpg-562d8db4b5a4f193c3d38b8f0f5691db.ctex"]
+dest_files=["res://.godot/imported/chinese_market_age5_13.jpg-562d8db4b5a4f193c3d38b8f0f5691db.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

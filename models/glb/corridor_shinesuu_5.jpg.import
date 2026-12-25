@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bf3texvx2umgb"
-path="res://.godot/imported/corridor_shinesuu_5.jpg-6893a06b49bd3907e5cc6e2509000dac.ctex"
+path.etc2="res://.godot/imported/corridor_shinesuu_5.jpg-6893a06b49bd3907e5cc6e2509000dac.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "158324cd0a76483855af422848d1894c"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://models/glb/corridor_shinesuu_5.jpg"
-dest_files=["res://.godot/imported/corridor_shinesuu_5.jpg-6893a06b49bd3907e5cc6e2509000dac.ctex"]
+dest_files=["res://.godot/imported/corridor_shinesuu_5.jpg-6893a06b49bd3907e5cc6e2509000dac.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

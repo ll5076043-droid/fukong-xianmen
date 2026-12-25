@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://b3qyofdge5u42"
-path="res://.godot/imported/white-stork_feather_normal.jpg-ffc838521cd284b0d474f7e06a1a4ec6.ctex"
+path.etc2="res://.godot/imported/white-stork_feather_normal.jpg-ffc838521cd284b0d474f7e06a1a4ec6.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "988a8e21baf7a1957a0e0ee6212376d0"
@@ -14,17 +15,17 @@ generator_parameters={
 [deps]
 
 source_file="res://models/birds/white-stork_feather_normal.jpg"
-dest_files=["res://.godot/imported/white-stork_feather_normal.jpg-ffc838521cd284b0d474f7e06a1a4ec6.ctex"]
+dest_files=["res://.godot/imported/white-stork_feather_normal.jpg-ffc838521cd284b0d474f7e06a1a4ec6.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
-compress/normal_map=0
+compress/normal_map=1
 compress/channel_pack=0
 mipmaps/generate=true
 mipmaps/limit=-1

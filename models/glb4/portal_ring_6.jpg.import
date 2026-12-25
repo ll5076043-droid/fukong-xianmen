@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://2nki3vcr072g"
-path="res://.godot/imported/portal_ring_6.jpg-f2178a811ecf78bd2c7cd740641102cd.ctex"
+path.etc2="res://.godot/imported/portal_ring_6.jpg-f2178a811ecf78bd2c7cd740641102cd.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "286878cd377299851f28f8ead7f905cf"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://models/glb4/portal_ring_6.jpg"
-dest_files=["res://.godot/imported/portal_ring_6.jpg-f2178a811ecf78bd2c7cd740641102cd.ctex"]
+dest_files=["res://.godot/imported/portal_ring_6.jpg-f2178a811ecf78bd2c7cd740641102cd.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

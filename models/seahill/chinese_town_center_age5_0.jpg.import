@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://pfylsyap76rl"
-path="res://.godot/imported/chinese_town_center_age5_0.jpg-bf9baf7bced4e428aec90424fb2995f0.ctex"
+path.etc2="res://.godot/imported/chinese_town_center_age5_0.jpg-bf9baf7bced4e428aec90424fb2995f0.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "90a0f484b9935ea5372d51a31b64ca64"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://models/seahill/chinese_town_center_age5_0.jpg"
-dest_files=["res://.godot/imported/chinese_town_center_age5_0.jpg-bf9baf7bced4e428aec90424fb2995f0.ctex"]
+dest_files=["res://.godot/imported/chinese_town_center_age5_0.jpg-bf9baf7bced4e428aec90424fb2995f0.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

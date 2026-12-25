@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dnys5yt52s6dq"
-path="res://.godot/imported/chinese_watch_tower_age4_4.jpg-d0cbbe9e5fe2e1242196157ac78dd6e8.ctex"
+path.etc2="res://.godot/imported/chinese_watch_tower_age4_4.jpg-d0cbbe9e5fe2e1242196157ac78dd6e8.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "cbd58e31affb4ecd29186f7cc482d299"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://models/seahill/chinese_watch_tower_age4_4.jpg"
-dest_files=["res://.godot/imported/chinese_watch_tower_age4_4.jpg-d0cbbe9e5fe2e1242196157ac78dd6e8.ctex"]
+dest_files=["res://.godot/imported/chinese_watch_tower_age4_4.jpg-d0cbbe9e5fe2e1242196157ac78dd6e8.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

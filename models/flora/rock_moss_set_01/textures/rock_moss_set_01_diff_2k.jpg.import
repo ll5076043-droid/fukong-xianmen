@@ -3,19 +3,20 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dvox6whbjr30r"
-path="res://.godot/imported/rock_moss_set_01_diff_2k.jpg-0da71184b82df59ffcd8a80074f84665.ctex"
+path.etc2="res://.godot/imported/rock_moss_set_01_diff_2k.jpg-0da71184b82df59ffcd8a80074f84665.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://models/flora/rock_moss_set_01/textures/rock_moss_set_01_diff_2k.jpg"
-dest_files=["res://.godot/imported/rock_moss_set_01_diff_2k.jpg-0da71184b82df59ffcd8a80074f84665.ctex"]
+dest_files=["res://.godot/imported/rock_moss_set_01_diff_2k.jpg-0da71184b82df59ffcd8a80074f84665.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

@@ -3,25 +3,26 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://c1axjo176d874"
-path="res://.godot/imported/rock_09_nor_gl_2k.jpg-fd1ada6dc18cf186bd6b06756d7fb384.ctex"
+path.etc2="res://.godot/imported/rock_09_nor_gl_2k.jpg-fd1ada6dc18cf186bd6b06756d7fb384.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://models/flora/rock_09/textures/rock_09_nor_gl_2k.jpg"
-dest_files=["res://.godot/imported/rock_09_nor_gl_2k.jpg-fd1ada6dc18cf186bd6b06756d7fb384.ctex"]
+dest_files=["res://.godot/imported/rock_09_nor_gl_2k.jpg-fd1ada6dc18cf186bd6b06756d7fb384.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
-compress/normal_map=0
+compress/normal_map=1
 compress/channel_pack=0
 mipmaps/generate=false
 mipmaps/limit=-1

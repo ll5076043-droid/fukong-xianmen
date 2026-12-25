@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bf1edff8ok3b3"
-path="res://.godot/imported/cherry-blossom-tree_lod1_cherry_bark_color_256.png-809d2c832d709d81f963ae47324f80e0.ctex"
+path.etc2="res://.godot/imported/cherry-blossom-tree_lod1_cherry_bark_color_256.png-809d2c832d709d81f963ae47324f80e0.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "de48ecbc0ddde9c0c67b960b720feb28"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://models/trees/cherry-blossom-tree_lod1_cherry_bark_color_256.png"
-dest_files=["res://.godot/imported/cherry-blossom-tree_lod1_cherry_bark_color_256.png-809d2c832d709d81f963ae47324f80e0.ctex"]
+dest_files=["res://.godot/imported/cherry-blossom-tree_lod1_cherry_bark_color_256.png-809d2c832d709d81f963ae47324f80e0.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bepqid00noety"
-path="res://.godot/imported/ascend_3.png-0946ede5122c01d5578fa9c550e5549e.ctex"
+path.etc2="res://.godot/imported/ascend_3.png-0946ede5122c01d5578fa9c550e5549e.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "400a0b7b1c0a5c3719e192dc2b11f65f"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://models/glb4/ascend_3.png"
-dest_files=["res://.godot/imported/ascend_3.png-0946ede5122c01d5578fa9c550e5549e.ctex"]
+dest_files=["res://.godot/imported/ascend_3.png-0946ede5122c01d5578fa9c550e5549e.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

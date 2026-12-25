@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://c4gp3km4l4pdi"
-path="res://.godot/imported/pond_11.png-a55b04e1abdfb7f65ca6e8365b946b6b.ctex"
+path.etc2="res://.godot/imported/pond_11.png-a55b04e1abdfb7f65ca6e8365b946b6b.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "04b82e65937367c7236351ce29952d90"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://models/glb4/pond_11.png"
-dest_files=["res://.godot/imported/pond_11.png-a55b04e1abdfb7f65ca6e8365b946b6b.ctex"]
+dest_files=["res://.godot/imported/pond_11.png-a55b04e1abdfb7f65ca6e8365b946b6b.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

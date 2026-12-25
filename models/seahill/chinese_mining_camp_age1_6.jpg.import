@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bik2y3s2txrik"
-path="res://.godot/imported/chinese_mining_camp_age1_6.jpg-dbfd18c20e8de50f87675451f3a5081b.ctex"
+path.etc2="res://.godot/imported/chinese_mining_camp_age1_6.jpg-dbfd18c20e8de50f87675451f3a5081b.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "4922031660e4a2aef08a6418ccc6f720"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://models/seahill/chinese_mining_camp_age1_6.jpg"
-dest_files=["res://.godot/imported/chinese_mining_camp_age1_6.jpg-dbfd18c20e8de50f87675451f3a5081b.ctex"]
+dest_files=["res://.godot/imported/chinese_mining_camp_age1_6.jpg-dbfd18c20e8de50f87675451f3a5081b.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

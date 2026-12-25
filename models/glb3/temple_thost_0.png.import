@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cm24hoio4bnd6"
-path="res://.godot/imported/temple_thost_0.png-76ee76449e3a21f41d1c29b21c7c3239.ctex"
+path.etc2="res://.godot/imported/temple_thost_0.png-76ee76449e3a21f41d1c29b21c7c3239.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "d9690560b6315c41c381b64435f91f09"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://models/glb3/temple_thost_0.png"
-dest_files=["res://.godot/imported/temple_thost_0.png-76ee76449e3a21f41d1c29b21c7c3239.ctex"]
+dest_files=["res://.godot/imported/temple_thost_0.png-76ee76449e3a21f41d1c29b21c7c3239.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

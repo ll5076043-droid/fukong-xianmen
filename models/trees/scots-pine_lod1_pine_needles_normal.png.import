@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://byxwv4kfusfx1"
-path="res://.godot/imported/scots-pine_lod1_pine_needles_normal.png-1ab10ddd61170d530d9196062f6e821e.ctex"
+path.etc2="res://.godot/imported/scots-pine_lod1_pine_needles_normal.png-1ab10ddd61170d530d9196062f6e821e.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "283978c0fa1fd1a7ce61c0e7f7648ace"
@@ -14,17 +15,17 @@ generator_parameters={
 [deps]
 
 source_file="res://models/trees/scots-pine_lod1_pine_needles_normal.png"
-dest_files=["res://.godot/imported/scots-pine_lod1_pine_needles_normal.png-1ab10ddd61170d530d9196062f6e821e.ctex"]
+dest_files=["res://.godot/imported/scots-pine_lod1_pine_needles_normal.png-1ab10ddd61170d530d9196062f6e821e.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
-compress/normal_map=0
+compress/normal_map=1
 compress/channel_pack=0
 mipmaps/generate=true
 mipmaps/limit=-1

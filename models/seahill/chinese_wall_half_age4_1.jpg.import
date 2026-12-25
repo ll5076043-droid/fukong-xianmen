@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://d0m2qsttjcjcq"
-path="res://.godot/imported/chinese_wall_half_age4_1.jpg-ee9846f23eae617d5d4666284f2b84cc.ctex"
+path.etc2="res://.godot/imported/chinese_wall_half_age4_1.jpg-ee9846f23eae617d5d4666284f2b84cc.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "faf1436e107b9414d55cdbe624a5df3b"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://models/seahill/chinese_wall_half_age4_1.jpg"
-dest_files=["res://.godot/imported/chinese_wall_half_age4_1.jpg-ee9846f23eae617d5d4666284f2b84cc.ctex"]
+dest_files=["res://.godot/imported/chinese_wall_half_age4_1.jpg-ee9846f23eae617d5d4666284f2b84cc.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
