@@ -32,7 +32,7 @@ timeout 200 ~/godot/godot --headless --main-pack build/proto.pck --quit-after 20
 # ---- 阶段4 断言：包名/versionCode>=21/证书/权限/体积，不一致直接失败 ----
 BAD=$($BT/aapt2 dump badging build/fukong-godot-proto-signed.apk)
 echo "$BAD" | grep -q "name='com.fukong.xianmen'" || { echo PACKAGE_ASSERT_FAIL; exit 1; }
-echo "$BAD" | grep -qE "versionCode='(2[1-9]|[3-9][0-9]+)'" || { echo VERSIONCODE_ASSERT_FAIL; exit 1; }
+echo "$BAD" | grep -qE "versionCode='(2[1-9]|[3-9][0-9]|[1-9][0-9]{2,})'" || { echo VERSIONCODE_ASSERT_FAIL; exit 1; }
 echo "$BAD" | grep -q "targetSdkVersion:'35'" || { echo TARGETSDK_ASSERT_FAIL; exit 1; }
 PERM_N=$(echo "$BAD" | grep -c "^uses-permission:")
 [ "$PERM_N" = "2" ] || { echo PERMISSION_COUNT_ASSERT_FAIL n=$PERM_N; exit 1; }
