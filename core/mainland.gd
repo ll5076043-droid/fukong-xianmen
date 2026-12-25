@@ -388,7 +388,8 @@ func _build_cities() -> void:
 
 
 ## v86：村落顺着山势河流分布——平原河边成簇的农舍，山里的寺观楼阁；全部 MultiMesh，几次绘制
-const VILLAGE_SET := ["sh_house_age1", "sh_farm_age1", "sh_house_age2", "sh_mill_age1", "sh_farm_age2", "sh_house_age3", "sh_lumber_camp_age1"]
+## v99：不再用茅草木屋（第 1 款），换成砖木瓦房的第 2、3 款
+const VILLAGE_SET := ["sh_house_age2", "sh_farm_age2", "sh_house_age3", "sh_mill_age2", "sh_farm_age3", "sh_house_age2", "sh_lumber_camp_age2"]
 const TEMPLE_SET := ["vn_hexagonal-garden-pavilion", "vn_drum-tower", "vn_chinese-teahouse", "vn_stilt-house"]
 var village_count := 0
 var temple_count := 0
@@ -521,8 +522,8 @@ func _glb(root: Node3D, kind: String, w: float, p: Vector3, yaw: float) -> MeshI
 
 
 ## 城里第二圈、城外关厢用的平民屋舍（Seahill 低面数，几百面一座，可以多放）
-const SMALL_SET := ["sh_house_age1", "sh_house_age3", "sh_market_age2", "sh_house_age2", "sh_mill_age2", "sh_house_age4"]
-const OUTSKIRT_SET := ["sh_farm_age1", "sh_house_age1", "sh_mill_age1", "sh_farm_age2", "sh_lumber_camp_age1", "sh_house_age2"]
+const SMALL_SET := ["sh_market_age3", "sh_house_age3", "sh_market_age2", "sh_house_age2", "sh_mill_age2", "sh_house_age4"]
+const OUTSKIRT_SET := ["sh_farm_age2", "sh_house_age2", "sh_mill_age2", "sh_farm_age3", "sh_lumber_camp_age2", "sh_house_age3"]
 const LANDMARK := ["vn_drum-tower", "vn_hexagonal-garden-pavilion", "vn_courtyard-house", "vn_water-town-house", "vn_chinese-teahouse", "vn_round-earthen-ring-house", "vn_stilt-house", "vn_moon-gate-garden-wall"]
 
 

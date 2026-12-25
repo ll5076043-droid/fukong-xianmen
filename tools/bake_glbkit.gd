@@ -20,7 +20,7 @@ func _init() -> void:
 	for lv in range(1, 11):
 		var g: String = SV.variant_of("hall", lv, 0)
 		if g != "": kinds[g] = true
-	for a in [Mainland.HOUSE_SET, Mainland.SMALL_SET, Mainland.OUTSKIRT_SET, Mainland.LANDMARK, ["vn_city-gate-tower", "vn_painted-memorial-archway", "g_palace", "g_tower", "g_paifang", "g_store"]]:
+	for a in [Mainland.VILLAGE_SET, Mainland.TEMPLE_SET, Mainland.HOUSE_SET, Mainland.SMALL_SET, Mainland.OUTSKIRT_SET, Mainland.LANDMARK, ["vn_city-gate-tower", "vn_painted-memorial-archway", "g_palace", "g_tower", "g_paifang", "g_store"]]:
 		for k in a: kinds[k] = true
 	for camp in WorldIsles.STYLE:
 		for e in WorldIsles.STYLE[camp]: kinds[e[0]] = true
