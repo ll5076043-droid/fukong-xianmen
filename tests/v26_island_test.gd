@@ -95,7 +95,7 @@ func run() -> void:
 	for o in main.runtime.state["owned"]:
 		if o:
 			owned += 1
-	ok("bridges_connect_all", br != null and int(br.get_meta("bridge_count")) == owned - 1, str(owned))
+	ok("no_bridges_v101", br == null, str(owned))   # v101：岛与岛之间不用浮桥
 	ok("waterfall", live.get_node_or_null("Waterfall") != null)
 	var flora: MultiMeshInstance3D = live.get_node_or_null("RimFlora")
 	ok("rim_flora", flora != null and flora.multimesh.instance_count > 40)

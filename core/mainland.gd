@@ -96,8 +96,22 @@ func height(x: float, z: float) -> float:
 	return BASE + h
 
 
+static var _land_mat: ShaderMaterial
+
+
+## v101：近处叠实拍草地 / 岩石平铺贴图（core/land.gdshader），远处仍是整片九州的大图
 func _mat() -> Material:
-	return Geo.land_material(1.0)
+	if _land_mat == null:
+		var m := ShaderMaterial.new()
+		m.shader = load("res://core/land.gdshader")
+		m.set_shader_parameter("macro_a", load("res://models/geo/albedo.png"))
+		m.set_shader_parameter("macro_n", load("res://models/geo/normal.png"))
+		for k in [["grass", "Grass004"], ["ground", "Ground037"], ["rock", "Rock051"]]:
+			m.set_shader_parameter(k[0] + "_a", load("res://art/terrain/%s_diff.jpg" % k[1]))
+			if k[0] != "ground":
+				m.set_shader_parameter(k[0] + "_n", load("res://art/terrain/%s_nor.jpg" % k[1]))
+		_land_mat = m
+	return _land_mat
 
 
 ## 顶点色乘在真实地表贴图上：城池周围的田畴条纹，其余为白
@@ -260,13 +274,18 @@ func _build_forest() -> void:
 const FOREST_CH := 8
 const FOREST_NEAR := 460.0
 var forest_n := 0
+var grove_n := 0                 # v101：村外树林株数
 
 
-func _plant(xs: Array) -> void:
-	forest = Node3D.new()
-	forest.name = "Forest"
-	add_child(forest)
-	forest_n = xs.size()
+func _plant(xs: Array, grove := false) -> void:
+	var holder := Node3D.new()
+	holder.name = "VillageGrove" if grove else "Forest"
+	add_child(holder)
+	if grove:
+		grove_n = xs.size()
+	else:
+		forest = holder
+		forest_n = xs.size()
 	var cells: Dictionary = {}
 	var cw := SIZE / float(FOREST_CH)
 	for t in xs:
@@ -275,7 +294,7 @@ func _plant(xs: Array) -> void:
 		if not cells.has(key):
 			cells[key] = []
 		(cells[key] as Array).append(t)
-	var near_m: Mesh = pine_mesh(0, 2)
+	var near_m: Mesh = pine_mesh(1 if grove else 0, 2)
 	var far_m: Mesh = impostor_mesh(0)
 	for key in cells:
 		var arr: Array = cells[key]
@@ -297,7 +316,7 @@ func _plant(xs: Array) -> void:
 					mi.visibility_range_begin = FOREST_NEAR
 				else:
 					mi.visibility_range_end = FOREST_NEAR
-			forest.add_child(mi)
+			holder.add_child(mi)
 
 
 ## v93：松树（Flora.PINE：0 = Scots Pine 高松，1 = 园林迎客松）；素材缺失时退回旧的程序化松树
@@ -404,6 +423,7 @@ func _flat_at(x: float, z: float, r: float) -> float:
 
 
 func _build_villages() -> void:
+	var grove: Array = []
 	var by_kind: Dictionary = {}
 	var placed: Array = []
 	var tries := 0
@@ -439,6 +459,17 @@ func _build_villages() -> void:
 			if not by_kind.has(kind):
 				by_kind[kind] = []
 			by_kind[kind].append(Transform3D(Basis(Vector3.UP, a + PI).scaled(Vector3.ONE * (3.2 + IslandGen.h2(k, tries, 63.0) * 1.4)), Vector3(hx, height(hx, hz) - 0.2, hz)))
+		# v101：村外一圈树林（园林松，近看实景、远处面片），村口方向留空
+		for k in 9:
+			var a := float(k) / 9.0 * TAU + IslandGen.h2(tries, k, 71.0) * 0.5
+			if absf(angle_difference(a, IslandGen.h2(tries, 72, 71.0) * TAU)) < 0.6:
+				continue
+			var rr := 12.0 + IslandGen.h2(k, tries, 73.0) * 9.0
+			var tx := x + cos(a) * rr
+			var tz := z + sin(a) * rr
+			if Geo.river(tx, tz) > 0.3:
+				continue
+			grove.append(Transform3D(Basis(Vector3.UP, a * 3.1).scaled(Vector3.ONE * (1.1 + IslandGen.h2(tries, k, 74.0) * 0.7)), Vector3(tx, height(tx, tz) - 0.4, tz)))
 	# 山中寺观：中高山的缓处
 	tries = 0
 	while temple_count < 36 and tries < 8000:
@@ -461,6 +492,14 @@ func _build_villages() -> void:
 		if not by_kind.has(kind):
 			by_kind[kind] = []
 		by_kind[kind].append(Transform3D(Basis(Vector3.UP, IslandGen.h2(tries, 43, 67.0) * TAU).scaled(Vector3.ONE * 7.0), Vector3(x, height(x, z) - 0.3, z)))
+		for k in 6:
+			var a := float(k) / 6.0 * TAU + 0.3
+			var rr := 14.0 + IslandGen.h2(k, tries, 75.0) * 6.0
+			var tx := x + cos(a) * rr
+			var tz := z + sin(a) * rr
+			grove.append(Transform3D(Basis(Vector3.UP, a).scaled(Vector3.ONE * (1.2 + IslandGen.h2(tries, k, 76.0) * 0.6)), Vector3(tx, height(tx, tz) - 0.4, tz)))
+	if not grove.is_empty():
+		_plant(grove, true)
 	for kind in by_kind:
 		if not GlbKit.has(kind):
 			continue

@@ -4,6 +4,7 @@ extends Node
 ## v49：不再 preload 场景脚本——那样脚本出错发生在日志装好之前，真机上看不到原因。改成装好日志后再加载并逐个自检。
 var SECT: GDScript = null
 var MAP: GDScript = null
+var VISIT: GDScript = null
 
 var runtime: GameRuntime
 var _cur: Node
@@ -18,6 +19,7 @@ func _ready() -> void:
 	probe_scripts()
 	SECT = load("res://scenes/sect.gd") as GDScript
 	MAP = load("res://scenes/map.gd") as GDScript
+	VISIT = load("res://scenes/visit.gd") as GDScript
 	var args := OS.get_cmdline_user_args()
 	runtime = GameRuntime.new()
 	add_child(runtime)
@@ -39,6 +41,12 @@ func _ready() -> void:
 
 
 func go(which: String) -> void:
+	# v101：「visit:<州>」= 传送观摩他方势力的浮岛
+	if which.begins_with("visit:"):
+		_go_visit(int(which.split(":")[1]))
+		return
+	if ui != null and ui.hud != null:
+		ui.hud.visible = true
 	if _cur:
 		_cur.queue_free()
 	_which = which
@@ -77,6 +85,32 @@ func go(which: String) -> void:
 	ui.is_map = which == "map"
 
 
+func _go_visit(r: int) -> void:
+	if VISIT == null or not VISIT.can_instantiate():
+		ErrorLog.push("scene", "visit 脚本无法实例化，跳过")
+		return
+	if _cur:
+		_cur.queue_free()
+	_which = "visit"
+	AudioKit.scene("map")
+	var t0 := Time.get_ticks_msec()
+	ui.close()
+	if ui.hud != null:
+		ui.hud.visible = false
+	ui.place_hook = Callable()
+	ui.layout_hook = Callable()
+	ui.placing = false
+	_cur = VISIT.new()
+	_cur.runtime = runtime
+	_cur.region = r
+	add_child(_cur)
+	_cur.leave_requested.connect(func() -> void:
+		ui.is_map = true
+		go("map"))
+	print("SCENE visit built_ms=%d" % (Time.get_ticks_msec() - t0))
+	ErrorLog.push("scene", "visit %d 建好 %d ms" % [r, Time.get_ticks_msec() - t0])
+
+
 func _run_stats() -> void:
 	for w in ["sect", "map"]:
 		go(w)
@@ -93,7 +127,8 @@ func _run_stats() -> void:
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_GO_BACK_REQUEST and ui != null:
-		if ui.sheet.visible: ui.close()
+		if _which == "visit": ui.is_map = true; go("map")
+		elif ui.sheet.visible: ui.close()
 		elif runtime.get_meta("defend_active", false):
 			if ui.hud != null: ui.hud.show_toast("守山进行中：点底部「撤阵」可放弃")
 		else: ui.open_page("overview")

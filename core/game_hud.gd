@@ -477,6 +477,7 @@ func _rebuild_cards() -> void:
 		sig += "1" if rt.sim.can_pay(rt.sim.B[k].get("cost", {})) else "0"
 	if tab == "sect":
 		var ni := next_isle()
+		sig += "|p%d" % rt.sim.isle_picks()
 		sig += "|i%d%s" % [ni, "1" if ni >= 0 and float(S["res"]["stone"]) >= SectSim.isle_price(ni)[0] and float(S["rep"]) >= SectSim.isle_price(ni)[1] else "0"]
 	if sig == _cards_sig:
 		return
@@ -810,7 +811,13 @@ func _isle_card() -> void:
 	b.expand_icon = false
 	b.add_theme_constant_override("icon_max_width", 56)
 	UiTheme.press_pop(b)
-	if i < 0:
+	var picks: int = ui.runtime.sim.isle_picks()
+	if picks > 0:
+		# v101：升阶得到的拓岛机会：点开宗门页二选一（解锁新岛 / 扩大选中的岛）
+		b.text = "升阶拓岛 ×%d\n解锁新岛或扩岛" % picks
+		b.add_theme_color_override("font_color", UiTheme.GOLD)
+		b.pressed.connect(func(): AudioKit.sfx("click"); ui.open_page("overview"))
+	elif i < 0:
 		b.text = "召唤浮岛\n群峰已齐"
 		b.disabled = true
 	else:

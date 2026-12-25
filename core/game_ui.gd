@@ -510,6 +510,7 @@ func overview_page() -> void:
 	for orb in runtime.sim.orb_payloads:action("拾取灵光 · 灵气 +%d" % [12+4*int(runtime.state["level"])],"orb",{"uid":orb["uid"]})
 	action("举宗飞升 · 声望5000 / 灵丹300","ascend",{},not runtime.state["ascended"],"确认举宗飞升？消耗300灵丹，产出永久提高50%。")
 	layout_card()
+	isle_pick_card()
 	heading("峰脉拓展")
 	for i in range(1, runtime.state["owned"].size()):
 		var isl: Dictionary = SectSim.load_data()["islands"][i]
@@ -517,6 +518,31 @@ func overview_page() -> void:
 		var pr := SectSim.isle_price(i)
 		if runtime.state["owned"][i]: label(name + " · 已并入")
 		else: action(("开辟石柱峰 " if isl.get("pillar", false) else "购入") + name + " · 灵石 %d / 声望 %d" % [pr[0], pr[1]], "island", {"index": i})
+## v101：升阶拓岛（每升一阶一次）：解锁新岛，或扩大选中的岛一圈
+func isle_pick_card() -> void:
+	var sim: SectSim = runtime.sim
+	var n := sim.isle_picks()
+	if n <= 0:
+		return
+	var data: Dictionary = SectSim.load_data()
+	begin_card("升阶拓岛 · 二选一", UiTheme.GOLD, "IslePickCard", [["%d 次" % n, UiTheme.GOLD]])
+	lab(content, "宗门每升一阶，可以从云海召出一座新岛，或把选中的岛向外扩大一圈。", 17, UiTheme.DIM)
+	var nl := sim.next_locked()
+	if nl >= 0:
+		action("解锁新岛 · " + str(data["islands"][nl]["name"]), "pick_isle", {})
+	var owned_ids: Array = []
+	var names: Array = []
+	for i in runtime.state["owned"].size():
+		if runtime.state["owned"][i]:
+			owned_ids.append(i)
+			names.append(str(data["islands"][i]["name"]) + "（已扩 %d/%d 圈）" % [sim.grow_rings(i), SectSim.GROW_MAX])
+	var at := maxi(0, owned_ids.find(selected_island))
+	choose(content, names, at, func(j): selected_island = int(owned_ids[j]); render(), "grow_island")
+	var gi: int = owned_ids[at]
+	action("扩大选中的岛 · " + str(data["islands"][gi]["name"]), "grow_isle", {"index": gi}, sim.grow_rings(gi) < SectSim.GROW_MAX)
+	end_card()
+
+
 ## R5：宗门布局（中轴清单 + 一键布局）
 func layout_card() -> void:
 	var a: Dictionary = runtime.sim.axis()
@@ -982,6 +1008,9 @@ func world_page() -> void:
 	var wait: float = w.siege_wait(selected_region)
 	var odds: String = " · 胜算 %d%%" % int(round(w.siege_chance(selected_region) * 100.0)) if info["atWar"] else ""
 	action("发动攻城 · 80 灵石" + (" · %d 秒后" % int(ceil(wait * 90.0)) if wait > 0.0 else odds),"siege",{"r":selected_region},info["canSiege"])
+	if selected_region != WorldIsles.HOME:
+		var rv := selected_region
+		button(content, "传送观摩此州（跟随弟子去看建筑布局）", func(): close(); scene_requested.emit("visit:%d" % rv), "visit_region")
 	world_action("建立分舵 · 800 灵石","branch.build",{"r":selected_region},info["canBuild"])
 	if info["branch"]!=null:
 		world_action("升级分舵 · %d 灵石" % info["upCost"],"branch.upgrade",{"r":selected_region},info["upCost"]>0)
@@ -1485,8 +1514,12 @@ func _bad_color() -> Color:
 	return Color("ffb26b") if AppSettings.get_b("colorblind") else Color("edba8c")
 
 
-const WHATS_NEW := """· 模型贴图改用显卡压缩格式（分辨率不变），宗门场景贴图显存从约 1.06 GB 降到约 0.38 GB，应更省电、少发热
-· 上一版：村落、城里小街坊和城外关厢不再用茅草木屋"""
+const WHATS_NEW := """· 浮岛之间不再架浮桥，弟子跨岛御剑；岛底改浅并垂下悬石，各岛地貌不同（山岩、丹霞、霜雪、竹翠、花海、湖泽、金秋）
+· 宗门每升一阶可二选一：解锁一座新岛，或把选中的岛扩大一圈
+· 本宗场景不再摆出他方浮岛；九州页选一州可「传送观摩」，跟着弟子去看该势力的建筑布局
+· 八方势力的建筑与服饰各自成套（屋瓦墙柱配色、袍色、头饰）
+· 大地近处加了实拍草地岩石贴图，村落外有树林
+· 上一版：模型贴图改用显卡压缩格式，宗门场景显存降到约 0.38 GB"""
 
 
 func settings_page() -> void:

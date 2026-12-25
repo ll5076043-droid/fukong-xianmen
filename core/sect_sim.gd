@@ -31,6 +31,14 @@ const ISLE_COST := [0, 600, 1500, 3500, 8000]
 const ISLE_REP := [0, 150, 600, 1600, 3500]
 
 
+## v101：各岛地貌（IslandGen.THEMES）：主峰青草，剑隐山岩，丹霞红土，观星霜雪，云栈竹翠；石柱峰依次花海、湖泽、金秋……
+const ISLE_THEMES := [0, 1, 2, 3, 4, 5, 6, 7, 4, 2, 3, 1, 5]
+
+
+static func isle_theme(i: int) -> int:
+	return ISLE_THEMES[i % ISLE_THEMES.size()]
+
+
 ## 开辟第 i 座峰的 [灵石, 声望]（原五峰按旧价；v89 石柱峰的价写在 islands 里）
 static func isle_price(i: int) -> Array:
 	if i < ISLE_COST.size():
@@ -72,7 +80,7 @@ static func load_data(path := "res://data/sect_data.json") -> Dictionary:
 	return _data_cache[key]
 
 
-const GROW_R := [9, 4, 4, 4, 4]   # v86b：主峰外扩 9 格、其余 4 格（owner 2026-12-22 批准扩大宗门）
+const GROW_R := [9, 7, 7, 7, 7]   # v86b：主峰外扩 9 格、其余 4 格（owner 2026-12-22 批准扩大宗门）；v101 其余四峰 7 格（owner 2026-12-26：每个浮岛要够大）
 const GROW_GAP := 6.0
 static var _orig_cache: Dictionary = {}
 
@@ -219,6 +227,13 @@ func _init(state: Dictionary, seed: int, data: Dictionary) -> void:
 		isl_tiles.append([])
 	for t in data["tiles"]:
 		var k := Vector2i(int(t[0]), int(t[1]))
+		tile_isl[k] = int(t[2])
+		isl_tiles[int(t[2])].append(k)
+	# v101：升阶扩岛新长出的地块（存档里）
+	for t in S.get("xt", []):
+		var k := Vector2i(int(t[0]), int(t[1]))
+		if tile_isl.has(k) or int(t[2]) >= isl_tiles.size():
+			continue
 		tile_isl[k] = int(t[2])
 		isl_tiles[int(t[2])].append(k)
 	for isl in data["islands"]:
@@ -829,6 +844,95 @@ func level_up() -> String:
 		return "资源不足"
 	pay(nx["cost"])
 	S["level"] += 1
+	# v101：每升一阶得一次「拓岛」机会：解锁一座新岛，或把选中的岛扩大一圈（owner 2026-12-26）
+	if not WorldExtended.JS_COMPAT:
+		S["isle_pick"] = int(S.get("isle_pick", 0)) + 1
+	return ""
+
+
+## v101：升阶拓岛
+const GROW_MAX := 4          # 每座岛最多扩几圈
+const GROW_STEP := 2         # 每圈向外长几格
+const GROW_KEEP := 5.0       # 与别的岛（含未开辟的）地块至少隔几格
+
+
+func isle_picks() -> int:
+	return int(S.get("isle_pick", 0))
+
+
+## 下一座未开辟的岛（按序号），没有返回 -1
+func next_locked() -> int:
+	for i in range(1, S["owned"].size()):
+		if not S["owned"][i]:
+			return i
+	return -1
+
+
+func grow_rings(i: int) -> int:
+	return int((S.get("grow", {}) as Dictionary).get(str(i), 0))
+
+
+func pick_unlock() -> String:
+	if isle_picks() <= 0:
+		return "升阶后才能拓岛"
+	var i := next_locked()
+	if i < 0:
+		return "诸峰已全部开辟"
+	S["owned"][i] = true
+	S["isle_pick"] = isle_picks() - 1
+	return ""
+
+
+## 扩大第 i 座岛一圈要新增的地块
+func ring_tiles(i: int) -> Array:
+	var mine: Array = isl_tiles[i]
+	var others: Array = []
+	for k in tile_isl:
+		if int(tile_isl[k]) != i:
+			others.append(k)
+	var cand: Dictionary = {}
+	var R := GROW_STEP
+	for k in mine:
+		for dx in range(-R, R + 1):
+			for dz in range(-R, R + 1):
+				var m := Vector2i(k.x + dx, k.y + dz)
+				if tile_isl.has(m) or cand.has(m) or Vector2(dx, dz).length() > float(R) + 0.3:
+					continue
+				cand[m] = true
+	var out: Array = []
+	var keys := cand.keys()
+	keys.sort_custom(func(a, b): return a.x < b.x or (a.x == b.x and a.y < b.y))
+	for m in keys:
+		var ok := true
+		for o in others:
+			if absi(o.x - m.x) <= int(GROW_KEEP) and absi(o.y - m.y) <= int(GROW_KEEP) and Vector2(o - m).length() < GROW_KEEP:
+				ok = false
+				break
+		if ok:
+			out.append(m)
+	return out
+
+
+func pick_grow(i: int) -> String:
+	if isle_picks() <= 0:
+		return "升阶后才能拓岛"
+	if i < 0 or i >= S["owned"].size() or not S["owned"][i]:
+		return "只能扩大已开辟的岛"
+	if grow_rings(i) >= GROW_MAX:
+		return "此岛已扩到最大"
+	var add := ring_tiles(i)
+	if add.size() < 4:
+		return "此岛四周已无余地"
+	if not S.has("xt"):
+		S["xt"] = []
+	if not S.has("grow"):
+		S["grow"] = {}
+	for m in add:
+		S["xt"].append([m.x, m.y, i])
+		tile_isl[m] = i
+		isl_tiles[i].append(m)
+	S["grow"][str(i)] = grow_rings(i) + 1
+	S["isle_pick"] = isle_picks() - 1
 	return ""
 
 ## Called at the very start of simTick, before worker assignment and production.

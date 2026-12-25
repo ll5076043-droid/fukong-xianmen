@@ -44,21 +44,11 @@ func _ready() -> void:
 	scenery=SectScenery.new()
 	scenery.name="Scenery"
 	add_child(scenery)
-	# v76：八州浮空大岛与岛间往来
-	world_isles=WorldIsles.new()
-	world_isles.name="WorldIsles"
-	world_isles.runtime=runtime
-	add_child(world_isles)
+	# v101：本宗场景里不再摆出其他势力的浮岛与岛间往来（owner 2026-12-26）；去别的势力从九州地图传送（scenes/visit.gd）
 	# v77：云海之下的九州大地
 	mainland=Mainland.new()
 	mainland.runtime=runtime
 	add_child(mainland)
-	traffic=IsleTraffic.new()
-	traffic.name="IsleTraffic"
-	traffic.runtime=runtime
-	traffic.isles=world_isles
-	traffic.sect=self
-	add_child(traffic)
 	fx=SectFx.new()
 	fx.name="Fx"
 	fx.runtime=runtime
@@ -152,7 +142,7 @@ func state_signature() -> String:
 	if runtime==null:return ""
 	return "%d|%d|%d|%d" % [_terrain_sig(), _bld_sig(), _orb_sig(), _dis_sig()]
 func _terrain_sig() -> int:
-	return hash([runtime.state["owned"], rising])
+	return hash([runtime.state["owned"], rising, (runtime.state.get("xt", []) as Array).size()])
 func _bld_sig() -> int:
 	return runtime.state["buildings"].hash()
 func _orb_sig() -> int:
@@ -493,7 +483,7 @@ func ground(x: float, z: float) -> float:
 func _build_islands(data: Dictionary) -> void:
 	_isl_tiles.clear()
 	_bridge_pts = []
-	for t in data["tiles"]:
+	for t in data["tiles"] + (runtime.state.get("xt", []) as Array):
 		var i := int(t[2])
 		if not _isl_tiles.has(i):
 			_isl_tiles[i] = []
@@ -509,7 +499,7 @@ func _build_islands(data: Dictionary) -> void:
 		if i == rising:
 			var rs := SurfaceTool.new()
 			rs.begin(Mesh.PRIMITIVE_TRIANGLES)
-			var rr: Dictionary = IslandGen.build_into(rs, _isl_tiles[i], 11.0 + i * 5.0, 0.75)
+			var rr: Dictionary = IslandGen.build_into(rs, _isl_tiles[i], 11.0 + i * 5.0, 0.75, SectSim.isle_theme(i))
 			var rm := rs.commit()
 			rm.surface_set_material(0, IslandGen.material())
 			var rmi := MeshInstance3D.new()
@@ -520,7 +510,7 @@ func _build_islands(data: Dictionary) -> void:
 			_live.add_child(_beam_at(rr["centroid"]))
 			_tris.append_array(rr["top_tris"])
 			continue
-		var r: Dictionary = IslandGen.build_into(st, _isl_tiles[i], 11.0 + i * 5.0, 1.9 if i == 0 else 0.9)   # v86：主峰岛身更厚重
+		var r: Dictionary = IslandGen.build_into(st, _isl_tiles[i], 11.0 + i * 5.0, 1.25 if i == 0 else 0.9, SectSim.isle_theme(i))   # v86：主峰岛身更厚重；v101 岛底改浅、各岛地貌不同
 		info[i] = r
 		rims.append(r["rim"])
 		cens.append(r["centroid"])
@@ -532,6 +522,16 @@ func _build_islands(data: Dictionary) -> void:
 	mi.mesh = mesh
 	_live.add_child(mi)
 	_live.add_child(SectDeco.tufts(rims, cens))
+	# v101：各岛按地貌沿外沿点缀景物
+	var drims := {}
+	var dcens := {}
+	for i in info:
+		drims[i] = info[i]["rim"]
+		dcens[i] = info[i]["centroid"]
+	var deco := SectIsleDecor.new()
+	deco.name = "IsleDecor"
+	_live.add_child(deco)
+	deco.setup(drims, dcens)
 	_rims = rims
 	_cens = cens
 	# v86：主峰四周的石柱副峰群（只是景）
@@ -540,25 +540,7 @@ func _build_islands(data: Dictionary) -> void:
 		peaks.name = "Peaks"
 		_live.add_child(peaks)
 		peaks.setup(data, info[0]["centroid"], info[0]["rim"], runtime.state["owned"])
-	if info.size() > 1 and info.has(0):
-		var bs := SurfaceTool.new()
-		bs.begin(Mesh.PRIMITIVE_TRIANGLES)
-		var n := 0
-		for i in info:
-			if i == 0 or i == rising:
-				continue
-			var e: Array = SectDeco.bridge_ends(info[0]["rim"], info[i]["rim"], info[0]["centroid"], info[i]["centroid"])
-			SectDeco.bridge(bs, e[0], e[1])
-			_bridge_pts.append(e[0])
-			_bridge_pts.append(e[1])
-			n += 1
-		var bm := bs.commit()
-		bm.surface_set_material(0, ArchGen.material())
-		var bi := MeshInstance3D.new()
-		bi.name = "Bridges"
-		bi.mesh = bm
-		bi.set_meta("bridge_count", n)
-		_live.add_child(bi)
+	# v101：岛与岛之间不再架浮桥，弟子跨岛一律御剑
 	if info.has(0):
 		var rim: PackedVector3Array = info[0]["rim"]
 		var c: Vector3 = info[0]["centroid"]

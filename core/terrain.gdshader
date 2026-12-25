@@ -85,6 +85,9 @@ void fragment() {
 				float patchy = smoothstep(0.55, 0.85, vnoise(gp * 0.07 + 13.0) * 0.7 + vnoise(gp * 0.31) * 0.3);
 				ground_col = mix(mix(g1, g2, 0.35), g3, patchy * 0.7) * grass_tint;
 				ground_col *= mix(vec3(0.86, 0.95, 0.78), vec3(1.12, 1.06, 0.86), mac);
+				// v101：岛面地貌（丹霞、霜雪、花海……）按顶点色相对默认草色的偏移染色；默认青草岛 tint≈1 不变
+				vec3 vt = clamp(vc / vec3(0.36, 0.54, 0.25), vec3(0.35), vec3(2.6));
+				ground_col *= mix(vec3(1.0), vt, 0.8);
 				vec3 gn = unpack_n(textureGrad(grass_n, guv, gx, gy).rgb);
 				ground_wn = normalize(gn.xzy + vec3(0.0, 0.6, 0.0));
 			}

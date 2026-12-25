@@ -100,7 +100,7 @@ func run() -> void:
 	var live2: Node = sect.get_node("LiveSect")
 	ok("merged_after_rise", live2.get_node_or_null("RisingIsland") == null)
 	var b2: Node = live2.get_node_or_null("Bridges")
-	ok("bridge_after_rise", b2 != null and int(b2.get_meta("bridge_count")) == bridges0 + 1)
+	ok("no_bridge_after_rise", b2 == null and bridges0 == 0)   # v101：岛间不架桥
 	ok("import_no_rise", rt.import_game(FileAccess.get_file_as_string("res://tests/scen/s2_full.json")))
 	rt.running = false
 	sect.refresh_state()

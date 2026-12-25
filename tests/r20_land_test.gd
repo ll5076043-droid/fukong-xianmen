@@ -52,12 +52,14 @@ func run() -> void:
 	ok("geo_rivers", Geo.rivers(20000.0).size() >= 2, str(Geo.rivers(20000.0).size()))
 	ok("villages", ml.village_count >= 60, str(ml.village_count))
 	ok("temples", ml.temple_count >= 20, str(ml.temple_count))
-	ok("land_tex", (ml.terrain.mesh.surface_get_material(0) as StandardMaterial3D).normal_texture != null)
+	var lmat := ml.terrain.mesh.surface_get_material(0) as ShaderMaterial
+	ok("land_tex", lmat != null and lmat.get_shader_parameter("macro_n") != null and lmat.get_shader_parameter("grass_a") != null)   # v101：近处叠实拍草地岩石
+	ok("village_grove", ml.grove_n > 200, str(ml.grove_n))
 	var pk := SectPeaks.new()
 	root.add_child(pk)
 	pk.setup(SectSim.load_data(), Vector3(-2, 0, 0), PackedVector3Array([Vector3(22, 0, 0), Vector3(-26, 0, 0), Vector3(0, 0, 24), Vector3(0, 0, -26)]))
 	ok("sect_peaks", pk.peaks.size() >= 9, str(pk.peaks.size()))
-	ok("peak_bridges", pk.bridge_count >= 1, str(pk.bridge_count))
+	ok("peak_no_bridges", pk.bridge_count == 0 and pk.find_child("PeakBridges", true, false) == null, str(pk.bridge_count))   # v101：不再架索桥
 	ok("map_geo_names", (MapS.get_script_constant_map()["GEO_NAMES"] as Array).size() >= 15)
 	ok("pine_assets", Flora.real_tree(Flora.PINE, 0, 2) != null and Flora.real_tree(Flora.PINE, 1, 2) != null and Mainland.impostor_mesh(0) != null)
 	ok("forest", ml.forest != null and ml.forest_n > 500 and ml.forest.get_child_count() > 8, str(ml.forest_n))

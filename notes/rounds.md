@@ -189,3 +189,14 @@ Known open: robe self-shadow speckles, beast.gdshader untested on device, owner 
 
 ## v88 vc88 8.48.0 (2026-12-22, tag v88-8.48.0)
 - Owner asked to drop the small decorative floating isles: SectScenery.ISLE_N 22 -> 0 (WorldIsles 八州 and SectPeaks kept).
+
+## v101 (in progress 2026-12-26) owner f4d794f4
+Ask: no bridges between isles; level-up choice = unlock new isle OR enlarge selected isle; own scene shows no other factions; visit others via map teleport, camera follows a disciple; each faction distinct clothes + buildings; fairy-isle feel, short undersides, varied terrain per isle, isles big enough.
+Plan/done:
+- [x] IslandGen: THEMES palettes (theme arg), shallow lens underside + stalactites.
+- [x] sect.gd: no Bridges; WorldIsles/IsleTraffic not built in sect; SectIsleDecor rim decor per theme; SectSim.isle_theme.
+- [x] SectPeaks: column -> short floating isle (depth 0.8r), no PeakBridges, extra isles r 22-28.
+- [x] GROW_R others 7.
+- [ ] level_up grants S.isle_pick; cmds pick_isle / grow_isle; S.xt extra tiles; UI card.
+- [ ] scenes/visit.gd + FactionLook (8 factions: buildings, roof tint, robe palette, headwear); map entry 传送观摩.
+- [ ] fix tests referencing sect.world_isles / bridges.

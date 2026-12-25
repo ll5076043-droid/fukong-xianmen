@@ -158,6 +158,12 @@ func run(id: String, p: Dictionary = {}) -> Dictionary:
 			if s["owned"][i] or s["res"]["stone"] < cost or s["rep"] < rep: return result(false, "需声望 %d、灵石 %d，且未购入此峰" % [rep, cost])
 			s["res"]["stone"] -= cost
 			s["owned"][i] = true
+		"pick_isle":
+			var t1: String = runtime.sim.pick_unlock()
+			return result(t1.is_empty(), "新岛已从云海升起" if t1.is_empty() else t1)
+		"grow_isle":
+			var t2: String = runtime.sim.pick_grow(int(p.get("index", 0)))
+			return result(t2.is_empty(), "此岛已扩大一圈" if t2.is_empty() else t2)
 		"recipe":
 			if not int(p["index"]) in [0, 1, 2]: return result(false)
 			s["recipe"] = int(p["index"])

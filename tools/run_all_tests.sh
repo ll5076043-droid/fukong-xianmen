@@ -81,6 +81,7 @@ gtest r21_props       tests/r21_props_test.gd       R21_PROPS_ALL_PASS
 gtest r22_dress       tests/r22_dress_test.gd       R22_DRESS_ALL_PASS
 gtest r23_peaks       tests/r23_peaks_test.gd       R23_PEAKS_ALL_PASS
 gtest r24_branch      tests/r24_branch_test.gd      R24_BRANCH_ALL_PASS
+gtest r32_isles       tests/r32_isles_test.gd       R32_ISLES_ALL_PASS
 gtest r25_mount       tests/r25_mount_test.gd       R25_MOUNT_ALL_PASS
 gtest r27_hd          tests/r27_hd_test.gd          R27_HD_ALL_PASS
 gtest r17_scene       tests/r17_scene_test.gd       R17_SCENE_ALL_PASS

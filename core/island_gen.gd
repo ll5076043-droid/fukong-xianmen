@@ -84,7 +84,21 @@ static func material() -> Material:
 
 
 ## 一座岛：tiles 是地块坐标列表。返回 top_tris（岛面三角形，用于求地面高度）、rim（外沿点）、centroid
-static func build_into(st: SurfaceTool, tiles: Array, seed: float, depth_scale := 1.0) -> Dictionary:
+## v101：岛面地貌（顶点色主题）。0 青草 1 山岩 2 丹霞 3 霜雪 4 竹翠 5 花海 6 湖泽 7 金秋
+const THEMES := [
+	{"a": Color(0.30, 0.48, 0.22), "b": Color(0.42, 0.59, 0.27), "earth": Color(0.55, 0.47, 0.32), "acc": Color(0.62, 0.66, 0.36), "rock": Color(0.52, 0.45, 0.38)},
+	{"a": Color(0.36, 0.42, 0.30), "b": Color(0.48, 0.50, 0.40), "earth": Color(0.50, 0.48, 0.44), "acc": Color(0.58, 0.57, 0.54), "rock": Color(0.56, 0.55, 0.53)},
+	{"a": Color(0.52, 0.40, 0.20), "b": Color(0.62, 0.46, 0.22), "earth": Color(0.66, 0.34, 0.22), "acc": Color(0.74, 0.30, 0.18), "rock": Color(0.62, 0.38, 0.28)},
+	{"a": Color(0.40, 0.56, 0.62), "b": Color(0.58, 0.70, 0.76), "earth": Color(0.56, 0.60, 0.64), "acc": Color(0.86, 0.92, 0.98), "rock": Color(0.60, 0.64, 0.70)},
+	{"a": Color(0.20, 0.42, 0.18), "b": Color(0.30, 0.54, 0.22), "earth": Color(0.42, 0.40, 0.26), "acc": Color(0.46, 0.62, 0.24), "rock": Color(0.40, 0.42, 0.34)},
+	{"a": Color(0.32, 0.52, 0.26), "b": Color(0.44, 0.62, 0.30), "earth": Color(0.56, 0.48, 0.34), "acc": Color(0.90, 0.58, 0.70), "rock": Color(0.54, 0.48, 0.42)},
+	{"a": Color(0.24, 0.46, 0.30), "b": Color(0.34, 0.56, 0.40), "earth": Color(0.44, 0.46, 0.36), "acc": Color(0.36, 0.60, 0.58), "rock": Color(0.44, 0.48, 0.46)},
+	{"a": Color(0.56, 0.52, 0.24), "b": Color(0.70, 0.62, 0.28), "earth": Color(0.60, 0.48, 0.30), "acc": Color(0.82, 0.66, 0.26), "rock": Color(0.58, 0.50, 0.40)},
+]
+const THEME_NAMES := ["青草", "山岩", "丹霞", "霜雪", "竹翠", "花海", "湖泽", "金秋"]
+
+
+static func build_into(st: SurfaceTool, tiles: Array, seed: float, depth_scale := 1.0, theme := 0) -> Dictionary:
 	var tset := {}
 	for t in tiles:
 		tset[t] = true
@@ -172,17 +186,22 @@ static func build_into(st: SurfaceTool, tiles: Array, seed: float, depth_scale :
 			ledge[k] = Vector3(lip.x, lerpf(top[k], bot[k], 0.24 + n1 * 0.25), lip.y)
 		else:
 			top[k] = (n1 - 0.5) * 0.18 * minf(1.0, d / 2.0)
+			# v101：岛底改成浅的圆透镜（不再是倒挂的长锥），最深处约为岛宽的三分之一以内
 			var r := d / float(maxd)
-			bot[k] = -(1.2 + 2.0 * pow(d, 0.9) + 6.0 * r * r + vnoise(p.x * 0.4, p.y * 0.4, seed + 9.0) * 2.2) * depth_scale
+			var bowl := 1.0 - (1.0 - r) * (1.0 - r)
+			var deep := clampf(float(maxd) * 0.9, 4.0, 12.0)
+			bot[k] = -(1.3 + deep * bowl + vnoise(p.x * 0.4, p.y * 0.4, seed + 9.0) * 1.6) * depth_scale
 	var top_tris := PackedVector3Array()
-	var grass_a := Color(0.30, 0.48, 0.22)
-	var grass_b := Color(0.42, 0.59, 0.27)
-	var earth := Color(0.55, 0.47, 0.32)
-	var rock_hi := Color(0.52, 0.45, 0.38)
+	var th: Dictionary = THEMES[clampi(theme, 0, THEMES.size() - 1)]
+	var grass_a: Color = th["a"]
+	var grass_b: Color = th["b"]
+	var earth: Color = th["earth"]
+	var accent: Color = th["acc"]
+	var rock_hi: Color = th["rock"]
 	var rock_lo := Color(0.24, 0.23, 0.25)
 	var P := func(k: Vector2i, y: float) -> Vector3: return Vector3((pos[k] as Vector2).x, y, (pos[k] as Vector2).y)
 	var rockc := func(y: float, x: float, z: float) -> Color:
-		var c := rock_hi.lerp(rock_lo, clampf(-y / (12.0 * depth_scale), 0.0, 1.0))
+		var c := rock_hi.lerp(rock_lo, clampf(-y / (9.0 * depth_scale), 0.0, 1.0))
 		return c.darkened((vnoise(x * 0.6, z * 0.6 + y * 0.4, seed + 5.0) - 0.5) * 0.25)
 	var vcache := {}
 	var vcol := func(k: Vector2i) -> Color:
@@ -197,8 +216,8 @@ static func build_into(st: SurfaceTool, tiles: Array, seed: float, depth_scale :
 			col = col.lerp(earth, 0.35)
 		elif d < 2.0:
 			col = col.lerp(earth, 0.12)
-		if n2 > 0.8 and d >= 2.0:
-			col = col.lerp(Color(0.62, 0.66, 0.36), 0.45)
+		if n2 > (0.62 if theme >= 2 else 0.8) and d >= 2.0:
+			col = col.lerp(accent, 0.45 if theme < 2 else 0.6)
 		vcache[k] = col
 		return col
 	for t in tiles:
@@ -241,7 +260,39 @@ static func build_into(st: SurfaceTool, tiles: Array, seed: float, depth_scale :
 			quad(st, a1, b1, b2, a2, out, earth.lerp(rock_hi, 0.4))
 			quad(st, a2, b2, b3, a3, out + Vector3.DOWN * 0.3, rockc.call((a2.y + a3.y) * 0.5, mid.x, mid.z))
 			rim.append(a1)
+	# v101：岛底垂下几根短石笋（仙岛常见的悬石），只在岛底内圈
+	var hang := 0
+	var want := clampi(maxd / 3, 1, 6)
+	for k in verts:
+		if hang >= want:
+			break
+		var d := float(dist.get(k, 0))
+		if d < float(maxd) * 0.45 or h2(float(k.x), float(k.y), seed + 41.0) < 0.985:
+			continue
+		var p0: Vector3 = P.call(k, bot[k] + 0.6)
+		var rr := 1.2 + h2(float(k.y), float(k.x), seed + 42.0) * 1.6
+		var ln := (2.5 + h2(float(k.x), float(k.y), seed + 43.0) * 5.0) * depth_scale
+		_stalactite(st, p0, rr, ln, seed + float(hang) * 3.1, rockc.call(p0.y - ln * 0.5, p0.x, p0.z), rock_lo)
+		hang += 1
 	return {"top_tris": top_tris, "rim": rim, "centroid": Vector3(cen.x, 0, cen.y)}
+
+
+static func _stalactite(st: SurfaceTool, top: Vector3, r: float, length: float, seed: float, c0: Color, c1: Color) -> void:
+	const SEG := 7
+	var tip := top + Vector3((h2(seed, 1.0, 5.0) - 0.5) * r, -length, (h2(seed, 2.0, 5.0) - 0.5) * r)
+	var mid := top.lerp(tip, 0.45)
+	var ring0: Array = []
+	var ring1: Array = []
+	for i in SEG:
+		var a := float(i) / float(SEG) * TAU
+		var j := 0.8 + 0.4 * h2(float(i), seed, 7.0)
+		ring0.append(top + Vector3(cos(a) * r * j, 0, sin(a) * r * j))
+		ring1.append(mid + Vector3(cos(a) * r * 0.55 * j, 0, sin(a) * r * 0.55 * j))
+	for i in SEG:
+		var i2 := (i + 1) % SEG
+		var out := Vector3(cos(float(i) / float(SEG) * TAU), 0, sin(float(i) / float(SEG) * TAU))
+		quad(st, ring0[i], ring0[i2], ring1[i2], ring1[i], out, c0)
+		tri(st, ring1[i], ring1[i2], tip, out, c0.lerp(c1, 0.6))
 
 
 ## 岛面三角形里 (x, z) 处的高度；不在岛面上返回 -INF

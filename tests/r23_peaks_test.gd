@@ -71,8 +71,7 @@ func run() -> void:
 	for p in pk.peaks:
 		if p.has("owned"): owned_pk += 1
 	ok("peak_owned_flag", owned_pk == 1, str(owned_pk))
-	var bi := sect.find_child("Bridges", true, false)
-	ok("pillar_bridge", bi != null and int(bi.get_meta("bridge_count", 0)) >= 1)
+	ok("pillar_no_bridge", sect.find_child("Bridges", true, false) == null)   # v101：岛间不架桥
 	var cam := get_root().get_camera_3d() as Orbit
 	ok("sect_cam_range", cam != null and cam.bound >= 170.0 and cam.tilt)
 	if cam != null:

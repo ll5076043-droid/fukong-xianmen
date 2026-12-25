@@ -51,8 +51,9 @@ static func plan(data: Dictionary) -> Dictionary:
 			picks.append(a)
 	for n in picks.size():
 		var main := n == 0
-		near.append({"a": picks[n], "dist": (135.0 if main else 112.0 + IslandGen.h2(n, 1, 9.0) * 30.0),
-			"r": (30.0 if main else 15.0 + IslandGen.h2(n, 2, 9.0) * 5.0)})
+		# v101：可开辟的峰更大（半径 22~28 米），离主峰也相应远一些
+		near.append({"a": picks[n], "dist": (150.0 if main else 128.0 + IslandGen.h2(n, 1, 9.0) * 30.0),
+			"r": (30.0 if main else 22.0 + IslandGen.h2(n, 2, 9.0) * 6.0)})
 	return {"c0": c0, "near": near}
 
 
@@ -141,28 +142,28 @@ func setup(data: Dictionary, c0: Vector3, rim0: PackedVector3Array, owned: Array
 	mi.mesh = m
 	add_child(mi)
 	_tops()
-	_bridges(c0, rim0)
 
 
-## 一座石柱峰：自下而上一圈圈截面，半径随高度收放并按方位起伏（竖向石棱），底部尖收入云海；顶面微隆，长草
+## v101：一座浮岛（原来是上百米高的石柱峰，owner 2026-12-26 要求岛底不要太长）：顶面圆、岛底是浅的倒圆锥，
+## 深约顶面半径的 0.8 倍（6~26 米），一两道外凸岩檐、竖向石棱；height 参数不再用。
 static func column(st: SurfaceTool, top: Vector3, top_r: float, height: float, seed: float) -> void:
 	const SEG := 28
-	const RINGS := 22
+	const RINGS := 14
+	var depth := clampf(top_r * 0.8, 6.0, 26.0)
 	var rings: Array = []
 	for j in RINGS + 1:
 		var t := float(j) / float(RINGS)       # 0 底 → 1 顶
-		var y := top.y - height * (1.0 - t)
-		var prof := pow(t, 0.45) * (0.9 + 0.1 * sin(t * 9.0 + seed))
-		# 中段一两道外凸的岩檐
-		prof += 0.08 * exp(-pow((t - 0.62) * 9.0, 2.0)) + 0.05 * exp(-pow((t - 0.83) * 12.0, 2.0))
+		var y := top.y - depth * (1.0 - t)
+		var prof := pow(t, 0.55) * (0.92 + 0.08 * sin(t * 7.0 + seed))
+		prof += 0.06 * exp(-pow((t - 0.7) * 8.0, 2.0))
 		var ring := PackedVector3Array()
 		for i in SEG:
 			var a := float(i) / float(SEG) * TAU
-			var rib := 1.0 + 0.16 * (IslandGen.vnoise(a * 3.0, t * 2.0, seed) - 0.5) * 2.0 + 0.07 * sin(a * 7.0 + seed)
-			var r := top_r * maxf(0.04, prof) * rib
+			var rib := 1.0 + 0.14 * (IslandGen.vnoise(a * 3.0, t * 2.0, seed) - 0.5) * 2.0 + 0.06 * sin(a * 7.0 + seed)
+			var r := top_r * maxf(0.05, prof) * rib
 			if j == RINGS:
 				r = top_r * rib * 0.98
-			ring.append(Vector3(top.x + cos(a) * r, y + (IslandGen.vnoise(a * 2.0, seed, 3.0) - 0.5) * 1.2 * t, top.z + sin(a) * r))
+			ring.append(Vector3(top.x + cos(a) * r, y + (IslandGen.vnoise(a * 2.0, seed, 3.0) - 0.5) * 0.9 * t, top.z + sin(a) * r))
 		rings.append(ring)
 	for j in RINGS:
 		var t := float(j) / float(RINGS)
@@ -176,15 +177,21 @@ static func column(st: SurfaceTool, top: Vector3, top_r: float, height: float, s
 			var mid := (r0[i] + r1[i2]) * 0.5
 			var out := Vector3(mid.x - top.x, 0, mid.z - top.z).normalized()
 			IslandGen.quad4(st, r0[i], r0[i2], r1[i2], r1[i], out, ca, ca, cb, cb)
+	# 岛底几根短悬石
+	for k in 3:
+		var a := seed * 1.7 + float(k) * 2.1
+		var rr := top_r * (0.25 + 0.2 * IslandGen.h2(seed, float(k), 8.0))
+		var p0 := Vector3(top.x + cos(a) * rr, top.y - depth * 0.55, top.z + sin(a) * rr)
+		IslandGen._stalactite(st, p0, top_r * 0.08 + 0.6, depth * (0.35 + 0.3 * IslandGen.h2(float(k), seed, 9.0)), seed + float(k), _rock(0.3, seed), Color(0.26, 0.25, 0.27))
 	# 顶面：中心微隆，草色
 	var rt: PackedVector3Array = rings[RINGS]
-	var cc := top + Vector3.UP * top_r * 0.12
+	var cc := top + Vector3.UP * top_r * 0.06
 	var g0 := Color(0.42, 0.58, 0.30)
 	var g1 := Color(0.36, 0.50, 0.28)
 	for i in SEG:
 		var i2 := (i + 1) % SEG
-		var m0 := rt[i].lerp(cc, 0.5) + Vector3.UP * top_r * 0.05
-		var m1 := rt[i2].lerp(cc, 0.5) + Vector3.UP * top_r * 0.05
+		var m0 := rt[i].lerp(cc, 0.5) + Vector3.UP * top_r * 0.03
+		var m1 := rt[i2].lerp(cc, 0.5) + Vector3.UP * top_r * 0.03
 		IslandGen.quad4(st, rt[i], rt[i2], m1, m0, Vector3.UP, g1, g1, g0, g0)
 		IslandGen.tri(st, m0, m1, cc, Vector3.UP, g0)
 
