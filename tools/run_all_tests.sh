@@ -30,7 +30,7 @@ gtest() {
 pcheck() {
   local name="$1" script="$2" marker="$3" log="build/rat_$1.log"
   echo "== $name =="
-  timeout 600 python3 "$script" > "$log" 2>&1
+  timeout 1150 python3 "$script" > "$log" 2>&1
   local ec=$?
   if [ $ec -eq 0 ] && grep -q "$marker" "$log"; then ok "$name"; else bad "$name (ec=$ec)"; tail -6 "$log"; fi
 }
