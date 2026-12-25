@@ -74,10 +74,34 @@ static func load_data(path := "res://data/sect_data.json") -> Dictionary:
 			for e in SectPeaks.extra_islands(d):
 				var id: int = d["islands"].size()
 				d["islands"].append({"id": id, "name": e["name"], "cx": e["cx"], "cz": e["cz"], "pillar": true, "zone": e["zone"], "cost": e["cost"], "rep": e["rep"]})
+				var tl: Array = []
 				for t in e["tiles"]:
-					d["tiles"].append([int(t[0]), int(t[1]), id])
+					tl.append(Vector2i(int(t[0]), int(t[1])))
+				# v101：峰更大后外沿偶有格心落在岛面外的拐角格，按实际岛面筛掉
+				for m in prune_cover(tl, [], 11.0 + id * 5.0):
+					d["tiles"].append([m.x, m.y, id])
 		_data_cache[key] = d
 	return _data_cache[key]
+
+
+## v101：tiles（Vector2i）里格心落在实际岛面（IslandGen 抹圆抖动后）之外的格去掉；keep 里的格不动
+static func prune_cover(tiles: Array, keep: Array, seed: float) -> Array:
+	var cur: Array = tiles.duplicate()
+	var kp := {}
+	for k in keep:
+		kp[k] = true
+	for it in 4:
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var tris: PackedVector3Array = IslandGen.build_into(st, cur, seed)["top_tris"]
+		var out: Array = []
+		for m in cur:
+			if kp.has(m) or IslandGen.ground_at(tris, m.x * 2.0, m.y * 2.0) != -INF:
+				out.append(m)
+		if out.size() == cur.size():
+			return out
+		cur = out
+	return cur
 
 
 const GROW_R := [9, 7, 7, 7, 7]   # v86b：主峰外扩 9 格、其余 4 格（owner 2026-12-22 批准扩大宗门）；v101 其余四峰 7 格（owner 2026-12-26：每个浮岛要够大）
@@ -921,6 +945,13 @@ func pick_grow(i: int) -> String:
 	if grow_rings(i) >= GROW_MAX:
 		return "此岛已扩到最大"
 	var add := ring_tiles(i)
+	var mine: Array = isl_tiles[i]
+	var kept := prune_cover(mine + add, mine, 11.0 + i * 5.0)
+	var real: Array = []
+	for m in kept:
+		if not tile_isl.has(m):
+			real.append(m)
+	add = real
 	if add.size() < 4:
 		return "此岛四周已无余地"
 	if not S.has("xt"):

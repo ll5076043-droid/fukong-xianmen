@@ -106,9 +106,9 @@ func run() -> void:
 	ok("visit_dress", int(npc.get_meta("fac", -1)) == 1 and npc.find_child("Dress_Hat", true, false) != null)
 	ok("visit_hud_hidden", not main.ui.hud.visible)
 	var p0: Vector3 = v.walker.position
-	for i in 90:
-		await process_frame
-	ok("visit_walks", (v.walker.position as Vector3).distance_to(p0) > 0.5 or float(v.arrive_t) > 0.0)
+	for i in 40:
+		v._process(0.1)
+	ok("visit_walks", (v.walker.position as Vector3).distance_to(p0) > 2.0, str((v.walker.position as Vector3).distance_to(p0)))
 	v.leave_requested.emit()
 	for i in 4:
 		await process_frame

@@ -170,26 +170,32 @@ func run() -> void:
 		var br: Dictionary = anim.brains[k]
 		if str(br.mode) == "arrive" and str(br.act) == "idle" and not br.has("social") and int(br.get("rank", 0)) < 3:
 			walkers.append(br)
-		if walkers.size() == 2:
+		if walkers.size() == 6:
 			break
-	if check(walkers.size() == 2, "two idle walkers for the lane check"):
+	if check(walkers.size() >= 2, "two idle walkers for the lane check"):
 		var a: Dictionary = walkers[0]
 		var b: Dictionary = walkers[1]
 		var pa: Vector3 = a.pos
-		# 在 a 的位置附近找一段 5 格的直路：沿 +x 或 +z
-		var dirs := [Vector3(1, 0, 0), Vector3(0, 0, 1), Vector3(-1, 0, 0), Vector3(0, 0, -1)]
+		# 在某位闲人的位置附近找一段 5 格的直路（v101：岛形变了，多试几位闲人与八个方向）
+		var dirs := [Vector3(1, 0, 0), Vector3(0, 0, 1), Vector3(-1, 0, 0), Vector3(0, 0, -1), Vector3(0.7071, 0, 0.7071), Vector3(-0.7071, 0, 0.7071), Vector3(0.7071, 0, -0.7071), Vector3(-0.7071, 0, -0.7071)]
 		var ok := false
 		var goal_a := Vector3.ZERO
-		for dv in dirs:
-			var pb: Vector3 = pa + dv * 5.0
-			pb.y = sect.ground(pb.x, pb.z)
-			if not anim._blocked(pa, pb) and absf(pb.y - pa.y) < 0.3:
-				b.pos = pb
-				b.mode = "arrive"
-				anim._go(a, pb)
-				anim._go(b, pa)
-				goal_a = pb
-				ok = a.mode == "walk" and b.mode == "walk"
+		for wi in walkers.size() - 1:
+			a = walkers[wi]
+			b = walkers[wi + 1]
+			pa = a.pos
+			for dv in dirs:
+				var pb: Vector3 = pa + dv * 5.0
+				pb.y = sect.ground(pb.x, pb.z)
+				if not anim._blocked(pa, pb) and absf(pb.y - pa.y) < 0.3:
+					b.pos = pb
+					b.mode = "arrive"
+					anim._go(a, pb)
+					anim._go(b, pa)
+					goal_a = pb
+					ok = a.mode == "walk" and b.mode == "walk"
+					break
+			if ok:
 				break
 		if check(ok, "head-on walk set up"):
 			var min_d := 99.0
