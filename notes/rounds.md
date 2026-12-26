@@ -206,3 +206,9 @@ Plan/done:
 - Figures: tools/bake_figures.gd → models/mainland/fig_*.res + horse_walk*.res (CPU-skinned poses, ~930 tris, vertex colour a=1 robe → INSTANCE_CUSTOM). core/figure.gdshader. Compat renderer multiplies COLOR by instance colour: MultiMesh use_colors + white instance colour required.
 - core/mainland_view.gd (MainlandView in sect): 九州传闻 rumor bar for chron kinds war/ally/peace/dis/tiandao, 去看看 dives camera (bound → 1300, tilt -16); 回到宗门 button; back key leaves; main.go("dive:<r>") + world region page button 下到云海看此州.
 - Tests tests/r33_life_test.gd (31 checks), shots tests/r33_shots.gd.
+
+## v103 (2026-12-26) — owner d470ed49 + 96f1acd8: 浮岛修仙者 / 大陆凡人武者 两界互通，天道随机派 NPC 事件，每个 NPC 不同性格；云海小字标注
+- core/realms.gd (Realms, runtime.realms, world.realms; only not JS_COMPAT; own RNG; state W.x.rm v1): 9 regions × 4 mortal powers (gov/wu/biao/shang, pow/fav) with heads, 12 wanderers, 16 faction cultivators (首徒/长老); 14 traits (b/g/k/a/p/c values + voice). step() every 0.5 day: travel, one _act (log, 35% to chron "npc"), knock() every ≥2.5 days with persona-weighted chance → rm_seek/challenge/tribute/beast/trade/feud/cult events (event_defs sys, body via WorldVisits.build_body → realms.build_body, choice hook "rm" → realms.apply: fav/pow/recruit as NPC with profile pers/orig). AI narration via ai.call_json when cloud 天道 ready.
+- AiController npc_of/situ for realm NPCs; disciple situ uses profile pers/orig/asp. Talk list adds knocking + HOME + selected region NPCs. World page card RealmPeople (powers, people, 江湖近闻, 交谈).
+- MainlandLife: travelers crowd, gate folk crowd, cloud tags (Label3D font 18, pixel 0.00045, fixed, no depth, max 14, hidden under clouds).
+- Tests tests/r34_realms_test.gd (39), shots tests/r34_shots.gd.

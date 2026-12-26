@@ -58,6 +58,14 @@ var flyer_pos := PackedVector3Array()
 var envoy_count := 0
 var siege_count := 0
 var branch_count := 0
+var traveler_count := 0
+var gate_count := 0
+var tag_count := 0
+var travel: Crowd                 # v103：九州里赶路的人物（游侠、刀客……）
+var gate_folk: Crowd              # v103：找上门的凡人武者，候在山门外
+var tags: Node3D                  # v103：云海上的小字标注
+var _tag_pool: Array = []
+var _trav: Array = []             # [{n, from, to, t, path, len}]
 
 
 ## 一群同样姿势的人：一个 MultiMesh，换 mesh 播步伐
@@ -117,6 +125,11 @@ func setup(mainland: Mainland, rt: GameRuntime) -> void:
 	_build_villagers()
 	_build_caravans()
 	_build_flyers()
+	travel = Crowd.new(self, "Travelers", walk(1), 16, mat_fig, 2)
+	gate_folk = Crowd.new(self, "GateFolk", pose("fig_idle_0"), 8, mat_fig)
+	tags = Node3D.new()
+	tags.name = "Tags"
+	add_child(tags)
 	sync()
 
 
@@ -779,6 +792,8 @@ func sync() -> void:
 	_siege_state()
 	_envoy_state()
 	_branch_state()
+	_realm_state()
+	_tag_state()
 
 
 func _process(dt: float) -> void:
@@ -801,6 +816,8 @@ func _process(dt: float) -> void:
 				(c["men"] as Crowd).step(_step)
 		for key in army_mm:
 			(army_mm[key]["att"] as Crowd).step(_step)
+		if travel != null:
+			travel.step(_step)
 	for i in range(_puffs.size() - 1, -1, -1):
 		_puffs[i]["t"] = float(_puffs[i]["t"]) - dt
 		if float(_puffs[i]["t"]) <= 0.0:
@@ -818,6 +835,134 @@ func _process(dt: float) -> void:
 	_upd_caravans()
 	_upd_armies(step_dt)
 	_upd_flyers()
+	_upd_realm()
+	_upd_tags(cam)
+
+
+# ---------- v103：两界人物（Realms） ----------
+
+func _realm_state() -> void:
+	_trav.clear()
+	var R: Realms = runtime.realms
+	if R == null:
+		return
+	for tv in R.travelers():
+		var a := city_pos(int(tv["from"])) if ml.cities.has(int(tv["from"])) else focus_of_region(int(tv["from"]))
+		var b := city_pos(int(tv["to"])) if ml.cities.has(int(tv["to"])) else focus_of_region(int(tv["to"]))
+		var dir := (b - a).normalized()
+		var pth := path(a + dir * 50.0, b - dir * 50.0)
+		_trav.append({"n": tv["n"], "to": int(tv["to"]), "t": float(tv["t"]), "path": pth, "len": path_len(pth), "t0": _clock})
+
+
+func _upd_realm() -> void:
+	var R: Realms = runtime.realms
+	traveler_count = 0
+	gate_count = 0
+	if R == null:
+		travel.mm.visible_instance_count = 0
+		gate_folk.mm.visible_instance_count = 0
+		return
+	# 赶路的人：沿官道往目的州城走（天道每半日推一程，中间按时间补间）
+	var day_s: float = 90.0 / maxf(0.5, float(runtime.state.get("speed", 1.0)))
+	for tv in _trav:
+		if traveler_count >= travel.mm.instance_count:
+			break
+		var t := clampf(float(tv["t"]) + (_clock - float(tv["t0"])) / (day_s * 1.5), 0.0, 1.0)
+		var pa: Array = along(tv["path"], float(tv["len"]) * t)
+		var n: Dictionary = tv["n"]
+		travel.put(traveler_count, pa[0], pa[1], CIVIL[absi(str(n["id"]).hash()) % CIVIL.size()], FIG_K)
+		tv["pos"] = pa[0]
+		traveler_count += 1
+	travel.mm.visible_instance_count = traveler_count
+	# 找上门的人：在山门外一字排开候着
+	for k in R.knocking():
+		if gate_count >= gate_folk.mm.instance_count:
+			break
+		var n: Dictionary = k["n"]
+		var p := SECT_GATE + Vector3(-9.0 - float(gate_count) * 2.2, 0.0, 4.0 + float(gate_count % 2) * 1.5)
+		var col: Color = CIVIL[absi(str(n["id"]).hash()) % CIVIL.size()]
+		if str(n["cls"]) == "修" and int(n["f"]) >= 0:
+			col = (FactionLook.of(int(n["f"]))["robe"] as Array)[0]
+		gate_folk.put(gate_count, p, 0.6, col, 1.0)
+		gate_count += 1
+	gate_folk.mm.visible_instance_count = gate_count
+
+
+## 云海上的小字：大军、围城、商队、出征弟子、赶路的人物。只在宗门（云上）看时显示
+const TAG_MAX := 14
+
+func _tag(i: int) -> Label3D:
+	while _tag_pool.size() <= i:
+		var l := Label3D.new()
+		l.name = "Tag%d" % _tag_pool.size()
+		l.font_size = 18
+		l.pixel_size = 0.00045
+		l.fixed_size = true
+		l.no_depth_test = true
+		l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		l.outline_size = 6
+		l.outline_modulate = Color(0.08, 0.07, 0.06, 0.85)
+		l.modulate = Color(0.98, 0.9, 0.7, 0.92)
+		l.render_priority = 8
+		l.outline_render_priority = 7
+		tags.add_child(l)
+		_tag_pool.append(l)
+	return _tag_pool[i]
+
+
+var _tag_src: Array = []          # [[文字, 取位置的 Callable]]
+
+func _tag_state() -> void:
+	_tag_src.clear()
+	var w := runtime.world
+	for key in army_mm:
+		var A: Dictionary = army_mm[key]
+		var an := w.fname(A["a"]) if not WorldCore.is_player(A["a"]) else "本宗"
+		var bn := w.fname(A["b"]) if not WorldCore.is_player(A["b"]) else "本宗"
+		_tag_src.append(["%s攻%s" % [an, bn], func() -> Vector3: return A["front"]])
+	for r in w.W["regions"].size():
+		if WorldState.truth(w.W["regions"][r]["war"]) and ml.cities.has(r):
+			var rp := city_pos(r)
+			_tag_src.append(["%s被围" % str(w.defs["REG"][r]["name"]), func() -> Vector3: return rp + Vector3(0, 10, 0)])
+	var nc := 0
+	for c in caravans:
+		if c["on"] and nc < 4:
+			nc += 1
+			var cm: Crowd = c["men"]
+			_tag_src.append(["商队", func() -> Vector3: return cm.first])
+	for i in mini(flyer_count, 4):
+		var fi := i
+		var m: Dictionary = w.W["missions"][i] if i < w.W["missions"].size() else {}
+		if m.is_empty():
+			continue
+		var mk := str(w.defs["MKIND"].get(str(m.get("k", "")), {}).get("n", "出行"))
+		_tag_src.append(["弟子" + mk, func() -> Vector3: return flyer_pos[fi] if fi < flyer_pos.size() else Vector3.INF])
+	for tv in _trav:
+		var n: Dictionary = tv["n"]
+		var tvv: Dictionary = tv
+		_tag_src.append(["%s%s往%s" % [str(n["role"]), str(n["n"]), str(w.defs["REG"][int(tv["to"])]["name"])], func() -> Vector3: return tvv.get("pos", Vector3.INF)])
+	if _tag_src.size() > TAG_MAX:
+		_tag_src.resize(TAG_MAX)
+	for i in _tag_pool.size():
+		(_tag_pool[i] as Label3D).visible = false
+	tag_count = _tag_src.size()
+	for i in tag_count:
+		_tag(i).text = GameUI.plain(str(_tag_src[i][0]))
+
+
+func _upd_tags(cam: Camera3D) -> void:
+	var above := cam == null or cam.global_position.y > Mainland.BASE + 140.0
+	for i in _tag_pool.size():
+		var l: Label3D = _tag_pool[i]
+		if i >= tag_count or not above:
+			l.visible = false
+			continue
+		var p: Vector3 = (_tag_src[i][1] as Callable).call()
+		if not p.is_finite():
+			l.visible = false
+			continue
+		l.position = p + Vector3(0, 26.0, 0)
+		l.visible = true
 
 
 # ---------- 给镜头用：事发处 ----------

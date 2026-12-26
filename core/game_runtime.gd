@@ -11,6 +11,7 @@ var seconds := 0.0
 var autosave := 0.0
 var running := true
 var ai: AiController
+var realms: Realms
 var ai_transport: AiTransport
 var ai_gen := 0
 var offline_summary := {}
@@ -50,6 +51,14 @@ func start(seed := 2024, supplied: Dictionary = {}) -> void:
 	world.W = restored if restored != null else world.model.new_world()
 	world.restore_departures()
 	state["_world"] = world.W
+	# v103：两界人事（凡人武者与修士 NPC、天道派事）；对拍旧版规则时不挂
+	realms = null
+	world.realms = null
+	if Realms.enabled():
+		realms = Realms.new(self)
+		world.realms = realms
+		realms.st()
+		realms.ensure_defs()
 	ensure_ai()
 	ai_gen += 1
 	seconds = 0
@@ -86,7 +95,10 @@ func _process_body(delta: float) -> void:
 				state["_orbs"] = maxi(0, int(state["_orbs"]) - 1)
 		dirty = true
 	var _w0 := Prof.t0()
+	var d_before: float = float(world.W["d"])
 	world.frame(delta, speed)
+	if realms != null:
+		realms.frame(float(world.W["d"]) - d_before)
 	Prof.add("九州世界", _w0)
 	if ai != null: ai.tick()
 	autosave += delta

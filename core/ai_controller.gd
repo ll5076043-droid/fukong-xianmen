@@ -733,6 +733,10 @@ func npc_of(id: String) -> Variant:
 		return {"id": id, "kind": "elder", "name": "传功长老·玄微子", "short": "玄微子", "org": "浮空仙门", "ic": "🧙"}
 	if id == "merchant":
 		return {"id": id, "kind": "merchant", "name": "云游行商·胡三娘", "short": "胡三娘", "org": "散商", "ic": "🧳"}
+	# v103：两界人物（凡人、武者、各派修士）
+	if runtime.realms != null and (runtime.realms.st()["npcs"] as Dictionary).has(id):
+		var rn: Dictionary = runtime.realms.npc(id)
+		return {"id": id, "kind": "realm", "rn": rn, "name": runtime.realms.full_name(rn), "short": str(rn["n"]), "org": str(rn["org"]), "ic": ""}
 	if id.begins_with("d"):
 		for d0 in S.get("disciples", []):
 			if disciple_key(d0) == id:
@@ -935,12 +939,21 @@ func situ(n: Dictionary) -> String:
 		var prices: Array = []
 		for g in gk: prices.append(str(w.defs["GOODS"][g]["n"]) + str(w.price(4, str(g))))
 		return "你是走南闯北的行商胡三娘，精明泼辣、爱财但守信。豫州坊市今日行情：" + "、".join(prices) + "。"
+	if n["kind"] == "realm":
+		var rn: Dictionary = n["rn"]
+		var cls := {"凡": "凡人", "武": "江湖武者", "修": "修仙之人"}.get(str(rn["cls"]), "凡人") as String
+		return "你是%s的%s%s，%s，性格%s（言行必须体现这两种性格）。你身在%s，%s，对浮空仙门的好感 %d（-100~100）。凡人敬畏仙门，但也有自己的骨气和算盘。" % [
+			str(rn["org"]), str(rn["role"]), str(rn["n"]), cls, Realms.traits_text(rn), str(w.defs["REG"][int(rn["r"])]["name"]),
+			("武功修为 %d 重" % int(rn["lvl"])) if str(rn["cls"]) != "修" else ("修为 %d 层" % int(rn["lvl"])), int(rn["fav"])]
 	var d: Dictionary = n["d"]
 	var job := "闲着"
 	if bool(d.get("away", false)): job = "外出中"
 	elif str(d.get("job", "idle")) == "work": job = "正在劳作"
 	elif str(d.get("job", "idle")) == "cult": job = "正在修炼"
-	return "你是浮空仙门弟子%s，%d境，%s。性情由你自定但要前后一致。" % [str(d.get("name", "")), int(d.get("realm", 0)), job]
+	if WorldExtended.JS_COMPAT:
+		return "你是浮空仙门弟子%s，%d境，%s。性情由你自定但要前后一致。" % [str(d.get("name", "")), int(d.get("realm", 0)), job]
+	var pv: Dictionary = w.profile_view(d)
+	return "你是浮空仙门弟子%s，%d境，%s，出身%s，志向：%s，性格%s（言行必须体现这性格，前后一致）。" % [str(d.get("name", "")), int(d.get("realm", 0)), job, str(pv["orig"]), str(pv["asp"]), str(pv["pers"])]
 
 func npc_prompt(n: Dictionary, m: Dictionary, q: String) -> String:
 	var v := visit_on(m, n)

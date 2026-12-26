@@ -43,6 +43,7 @@ func visit_daily(force := false, kind := "", faction := -1) -> void:
 	queue_event("x_visit", data)
 func build_body(id: String, data: Dictionary) -> Dictionary:
 	if id in ["d_rift", "d_quarrel"]: return grudge_body(id, data)
+	if id.begins_with("rm_") and realms != null: return realms.call("build_body", id, data)
 	if id != "x_visit": return super.build_body(id, data)
 	var f := int(data["f"])
 	var definition: Dictionary = defs["FAC"][f]

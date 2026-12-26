@@ -82,6 +82,7 @@ gtest r22_dress       tests/r22_dress_test.gd       R22_DRESS_ALL_PASS
 gtest r23_peaks       tests/r23_peaks_test.gd       R23_PEAKS_ALL_PASS
 gtest r24_branch      tests/r24_branch_test.gd      R24_BRANCH_ALL_PASS
 gtest r33_life        tests/r33_life_test.gd        R33_LIFE_ALL_PASS
+gtest r34_realms      tests/r34_realms_test.gd      R34_REALMS_ALL_PASS
 gtest r32_isles       tests/r32_isles_test.gd       R32_ISLES_ALL_PASS
 gtest r25_mount       tests/r25_mount_test.gd       R25_MOUNT_ALL_PASS
 gtest r27_hd          tests/r27_hd_test.gd          R27_HD_ALL_PASS

@@ -1016,6 +1016,7 @@ func world_page() -> void:
 	if info["branch"]!=null:
 		world_action("升级分舵 · %d 灵石" % info["upCost"],"branch.upgrade",{"r":selected_region},info["upCost"]>0)
 	end_card()
+	realm_people_card(selected_region)
 	var why: String = w.occupy_block(selected_region)
 	if why != "" and why != "已是我方领地":
 		lab(content, "占领条件：" + why, 17, UiTheme.DIM)
@@ -1515,10 +1516,45 @@ func _bad_color() -> Color:
 	return Color("ffb26b") if AppSettings.get_b("colorblind") else Color("edba8c")
 
 
-const WHATS_NEW := """· 云下九州活了：交战双方的大军在州城间行军、扎营围城，被围的城冒烟起火；太平时商队走商路，村口有村民走动
-· 派出的弟子从浮岛御剑飞到目的州城再飞回；他方来访时使者从自家州城飞到山门外候着；分舵建在大陆州城外
-· 九州大事弹出「九州传闻」，点「去看看」镜头穿过云海落到事发处；九州页选州也能「下到云海看此州」
-· 上一版：浮岛之间不再架浮桥，弟子跨岛御剑；岛底改浅并垂下悬石，各岛地貌不同（山岩、丹霞、霜雪、竹翠、花海、湖泽、金秋），升阶可解锁新岛或扩岛，可传送观摩他方势力"""
+const WHATS_NEW := """· 两界互通：大陆九州每州有州府、武馆、镖局、商帮四方凡人势力，另有行走江湖的武者和八方仙门的首徒、长老，共 64 位有名有姓的人物，各有两种性格
+· 天道按人物性格和天道人格派事：州中人自己押镖、收徒、赈灾、囤货、赶路、斗殴，写进江湖近闻；也会找上门来——求仙拜师、闯山门、送供奉、妖兽袭村求援、商帮来货、请调停恩怨、他派修士来访
+· 收下的求仙者带着自己的性格和出身入门；开着云端天道时，找上门的事由模型按人物性格润色
+· 九州页选州可看州中人物、性格、好感与江湖近闻，并可当面交谈
+· 云海上用小字标出行军、围城、商队、出征弟子和赶路的人物；找上门的人候在山门外
+· 上一版：云下九州的大军、围城、商队、村民、御剑出征与来访使者"""
+
+
+## v103：州中人物（凡人四方势力的掌事、路过的武者、驻在此州的修士），各有性格与对本宗的好感；可当面交谈
+func realm_people_card(r: int) -> void:
+	if runtime.realms == null:
+		return
+	var R: Realms = runtime.realms
+	var people: Array = R.npcs_in(r)
+	if people.is_empty():
+		return
+	begin_card("州中人物 · " + str(runtime.world.defs["REG"][r]["name"]), UiTheme.JADE, "RealmPeople", [["凡人武者与修士", UiTheme.GOLD_DIM]], "ally")
+	var pw: Dictionary = R.st()["pw"].get(str(r), {})
+	var orgs: Array = []
+	for k in ["gov", "wu", "biao", "shang"]:
+		if pw.has(k):
+			orgs.append("%s 势%d" % [str(pw[k]["org"]), int(pw[k]["pow"])])
+	lab(content, "　".join(PackedStringArray(orgs)), 16, UiTheme.DIM)
+	for n in people:
+		var h := HBoxContainer.new()
+		h.add_theme_constant_override("separation", 8)
+		content.add_child(h)
+		var cls := {"凡": "凡人", "武": "武者", "修": "修士"}.get(str(n["cls"]), "凡人") as String
+		var l := lab(h, "%s · %s\n性格%s · 好感 %d" % [cls, plain(R.full_name(n)), Realms.traits_text(n), int(n["fav"])], 17)
+		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var id := str(n["id"])
+		var b := button(h, "交谈", func(): talk_target = id; open_page("talk"), "talk_" + id)
+		b.custom_minimum_size = Vector2(88, 0)
+	var news: Array = (R.st()["log"] as Array).filter(func(e): return int(e.get("r", -1)) == r)
+	if not news.is_empty():
+		lab(content, "江湖近闻", 17, UiTheme.GOLD_DIM)
+		for e in news.slice(-4):
+			lab(content, "· " + plain(str(e["t"])), 16, UiTheme.DIM)
+	end_card()
 
 
 func settings_page() -> void:
@@ -2117,6 +2153,18 @@ func talk_page() -> void:
 	for d in runtime.state.get("disciples", []):
 		ids.append(AiController.disciple_key(d))
 		names.append("弟子 · " + str(d.get("name", "")))
+	# v103：找上门的人物、豫州（宗门脚下）的凡人掌事、正在九州页看的那州的人物
+	if runtime.realms != null:
+		var seen := {}
+		var people: Array = []
+		for k in runtime.realms.knocking(): people.append(k["n"])
+		people += runtime.realms.npcs_in(WorldIsles.HOME)
+		if selected_region >= 0: people += runtime.realms.npcs_in(selected_region)
+		for rn in people:
+			if seen.has(rn["id"]): continue
+			seen[rn["id"]] = true
+			ids.append(str(rn["id"]))
+			names.append("%s · %s（%s）" % [{"凡": "凡人", "武": "武者", "修": "修士"}.get(str(rn["cls"]), "凡人"), plain(runtime.realms.full_name(rn)), Realms.traits_text(rn)])
 	if talk_target == "" or not talk_target in ids: talk_target = str(ids[0])
 	var n: Variant = ai.npc_of(talk_target)
 	var m := ai.mem(talk_target)

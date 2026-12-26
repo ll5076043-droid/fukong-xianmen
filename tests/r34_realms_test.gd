@@ -1,0 +1,158 @@
+extends SceneTree
+## v103：两界互通——凡人四方势力、武者、修士人物各有性格；天道按性格派事（州中自生事、找上门）；
+## 找上门的事件可处理并改好感、收徒；存档往返；对拍旧版规则时不挂；云海小字、赶路人物、山门外候着的人。
+var fails := 0
+var n := 0
+
+
+func ok(name: String, c: bool, info := "") -> void:
+	n += 1
+	if c:
+		print("PASS ", name, " ", info)
+	else:
+		fails += 1
+		print("FAIL ", name, " ", info)
+
+
+func _init() -> void:
+	run.call_deferred()
+
+
+func wait(k: int) -> void:
+	for i in k:
+		await process_frame
+
+
+func run() -> void:
+	SaveData.dir = "/tmp/r34-test/"
+	DirAccess.make_dir_recursive_absolute(SaveData.dir)
+	var main: Node = load("res://main.gd").new()
+	root.add_child(main)
+	await process_frame
+	var rt: GameRuntime = main.runtime
+	rt.import_game(FileAccess.get_file_as_string("res://tests/scen/s2_full.json"))
+	rt.running = false
+	var R: Realms = rt.realms
+	ok("realms_on", R != null and rt.world.realms == R)
+	var S: Dictionary = R.st()
+	var npcs: Dictionary = S["npcs"]
+	var kinds := {}
+	var names := {}
+	var trs := {}
+	for id in npcs:
+		var p: Dictionary = npcs[id]
+		kinds[str(p["kind"])] = int(kinds.get(str(p["kind"]), 0)) + 1
+		names[str(p["n"])] = true
+		trs[Realms.traits_text(p)] = true
+		if (p["tr"] as Array).size() != 2 or str(p["tr"][0]) == str(p["tr"][1]):
+			ok("two_traits_" + str(id), false)
+	ok("npc_counts", int(kinds.get("gov", 0)) == 9 and int(kinds.get("wu", 0)) == 9 and int(kinds.get("biao", 0)) == 9 and int(kinds.get("shang", 0)) == 9 and int(kinds.get("wander", 0)) == 12 and int(kinds.get("cult", 0)) == 16, str(kinds))
+	ok("unique_names", names.size() == npcs.size(), "%d/%d" % [names.size(), npcs.size()])
+	ok("varied_traits", trs.size() >= 40, str(trs.size()))
+	ok("powers", (S["pw"] as Dictionary).size() == 9 and (S["pw"]["4"] as Dictionary).size() == 4)
+	# 性格影响行为：好斗者闯山门的权重高于淡泊者
+	var hot := {"tr": ["haodou", "aoman"]}
+	var cool := {"tr": ["danbo", "jinshen"]}
+	ok("trait_values", Realms.val(hot, "b") * Realms.val(hot, "p") > 3.0 * Realms.val(cool, "b") * Realms.val(cool, "p"))
+	# 天道拨动：州中自生事写进编年
+	var c0: int = rt.world.W["chron"].size()
+	var rn0: int = rt.sim.rng_n
+	for i in 30:
+		R.step()
+	var npc_chron := 0
+	for c in rt.world.W["chron"]:
+		if str(c.get("k", "")) == "npc":
+			npc_chron += 1
+	ok("npc_acts_log", (S["log"] as Array).size() >= 25, str((S["log"] as Array).size()))
+	ok("npc_acts_chron_some", npc_chron >= 4 and npc_chron <= 22, str(npc_chron))
+	ok("world_rng_untouched", rt.sim.rng_n == rn0, "%d %d" % [rt.sim.rng_n, rn0])
+	# 找上门：每种都能排上并处理
+	rt.world.W["evq"].clear()
+	for id in Realms.KNOCK:
+		rt.world.W["evq"].clear()
+		var who: Dictionary = {}
+		for pid in npcs:
+			var p: Dictionary = npcs[pid]
+			var want := {"rm_seek": "wander", "rm_challenge": "wu", "rm_tribute": "gov", "rm_beast": "gov", "rm_trade": "shang", "rm_feud": "gov", "rm_cult": "cult"}[id] as String
+			if str(p["kind"]) == want and int(p.get("go", -1)) < 0:
+				who = p
+				break
+		var okq := R.queue(id, who)
+		var ev: Dictionary = rt.world.W["evq"][0] if not rt.world.W["evq"].is_empty() else {}
+		var body: Dictionary = rt.world.build_body(id, ev.get("data", {})) if not ev.is_empty() else {}
+		ok("knock_" + id, okq and not ev.is_empty() and str(body.get("txt", "")).contains(str(who["n"])) and (body.get("ch", []) as Array).size() >= 2, str(body.get("txt", "")))
+		if ev.is_empty():
+			continue
+		var fav0 := int(who["fav"])
+		rt.state["res"]["stone"] = 99999
+		rt.state["res"]["pill"] = 99
+		var d0: int = rt.state["disciples"].size()
+		var res: Dictionary = rt.world.resolve_event(int(ev["uid"]), 0)
+		ok("resolve_" + id, bool(res.get("ok", false)) and rt.world.W["evq"].is_empty(), str(res))
+		if id == "rm_seek":
+			var dl: Array = rt.state["disciples"]
+			var cap: int = rt.actions.capacity()
+			if d0 < cap:
+				var nd: Dictionary = dl[dl.size() - 1]
+				var pv: Dictionary = rt.world.profile_view(nd)
+				ok("seek_joined", dl.size() == d0 + 1 and str(nd["name"]) == str(who["n"]) and str(pv["pers"]) == Realms.traits_text(who), "%s %s" % [str(nd["name"]), str(pv["pers"])])
+				ok("seek_replaced", str(R.npc(str(who["id"]))["n"]) != str(who["n"]))
+		elif id != "rm_trade":
+			ok("fav_changed_" + id, int(who["fav"]) != fav0 or id in ["rm_tribute"], "%d->%d" % [fav0, int(who["fav"])])
+	# 天道随机找上门（多拨几次一定会来）
+	rt.world.W["evq"].clear()
+	S["lk"] = -99.0
+	var got := false
+	for i in 80:
+		R.step()
+		if not rt.world.W["evq"].is_empty():
+			got = true
+			break
+		S["lk"] = -99.0
+	ok("tiandao_knocks", got, R.last_knock)
+	# 存档往返
+	var raw: String = rt.export_game()
+	var nm0: String = str(R.npc("m4gov")["n"])
+	rt.import_game(raw)
+	ok("save_roundtrip", rt.realms != null and str(rt.realms.npc("m4gov")["n"]) == nm0 and not (rt.realms.st()["log"] as Array).is_empty(), nm0)
+	R = rt.realms
+	# 交谈对象：凡人人物
+	var nn: Variant = rt.ai.npc_of("m4gov")
+	ok("talk_npc", nn is Dictionary and str(nn["kind"]) == "realm" and rt.ai.situ(nn).contains("性格"), str(rt.ai.situ(nn)) if nn is Dictionary else "null")
+	# 画面：赶路的人、山门外的人、云海小字
+	main.go("sect")
+	await wait(10)
+	var L: MainlandLife = main._cur.mainland.life
+	R.st()["npcs"]["w0"]["go"] = 1 if int(R.st()["npcs"]["w0"]["r"]) != 1 else 2
+	R.st()["npcs"]["w0"]["gt"] = 0.5
+	rt.world.W["evq"].clear()
+	R.queue("rm_seek", R.npc("w1"))
+	L.sync()
+	L._upd_realm()
+	ok("traveler_shown", L.traveler_count >= 1, str(L.traveler_count))
+	ok("gate_folk", L.gate_count == 1, str(L.gate_count))
+	L._upd_tags(null)
+	var vis := 0
+	var has_trav_tag := false
+	for t in L._tag_pool:
+		if (t as Label3D).visible:
+			vis += 1
+			if (t as Label3D).text.contains("往"):
+				has_trav_tag = true
+	ok("cloud_tags", vis >= 1 and has_trav_tag and L.tag_count <= MainlandLife.TAG_MAX, "%d %d" % [vis, L.tag_count])
+	ok("tag_small", (L._tag_pool[0] as Label3D).font_size <= 20 and (L._tag_pool[0] as Label3D).fixed_size)
+	# 九州页州中人物卡
+	main.ui.selected_region = 4
+	main.ui.open_page("world")
+	await wait(3)
+	ok("people_card", main.ui.find_child("RealmPeople", true, false) != null)
+	main.ui.close()
+	# 对拍旧版规则时不挂
+	WorldExtended.JS_COMPAT = true
+	rt.import_game(raw)
+	ok("compat_off", rt.realms == null and rt.world.realms == null)
+	WorldExtended.JS_COMPAT = false
+	print("R34_REALMS_SUMMARY %d / %d" % [n - fails, n])
+	if fails == 0:
+		print("R34_REALMS_ALL_PASS")
+	quit(1 if fails else 0)

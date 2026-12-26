@@ -1,5 +1,6 @@
 class_name WorldEvents
 extends WorldRuntime
+var realms: RefCounted = null   # v103：两界人事（core/realms.gd），游戏里由 GameRuntime 挂上；对拍旧版时为空
 var event_defs: Dictionary
 var bodies: Dictionary = {}
 func _init(state: Dictionary, world: Dictionary, seed: int) -> void:
@@ -165,6 +166,8 @@ func resolve_event(uid: int, choice: int) -> Dictionary:
 	for action in actions:
 		var r := act(action[0], action[1], "event")
 		if r["ok"] and not r["txt"].is_empty(): out.append(r["txt"])
+	# v103：两界人事（Realms）的好感、收徒等后续
+	if hook == "rm" and realms != null: realms.call("apply", c, data)
 	var result: String = c.get("result", "")
 	if not event_defs[ev["id"]]["sys"] or ev["k"] != "lu":
 		var regex := RegEx.new()
