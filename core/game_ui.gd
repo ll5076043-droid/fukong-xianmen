@@ -1516,12 +1516,10 @@ func _bad_color() -> Color:
 	return Color("ffb26b") if AppSettings.get_b("colorblind") else Color("edba8c")
 
 
-const WHATS_NEW := """· 两界互通：大陆九州每州有州府、武馆、车马行、商帮四方凡人势力，另有行走江湖的武者和八方仙门的首徒、长老，共 64 位有名有姓的人物，各有两种性格
-· 天道按人物性格和天道人格派事：州中人自己押运、收徒、赈灾、囤货、赶路、斗殴，写进江湖近闻；也会找上门来——求仙拜师、闯山门、送供奉、妖兽袭村求援、商帮来货、请调停恩怨、他派修士来访
-· 收下的求仙者带着自己的性格和出身入门；开着云端天道时，找上门的事由模型按人物性格润色
-· 九州页选州可看州中人物、性格、好感与江湖近闻，并可当面交谈
-· 云海上用小字标出行军、围城、商队、出征弟子和赶路的人物；找上门的人候在山门外
-· 上一版：云下九州的大军、围城、商队、村民、御剑出征与来访使者"""
+const WHATS_NEW := """· 凡间供奉：本宗领地里州府、武馆、车马行、商帮每日按自身势力和对本宗的好感交灵石，越强越亲近交得越多；战乱时减半
+· 四方平均好感太低会离心：拒交供奉，州中繁荣逐日下降；帮他们除妖、调停恩怨、免供奉都能挽回
+· 掌事人对本宗的好恶会带动他那一方势力；九州页州中人物卡显示该州每日供奉和昨日九州合计
+· 上一版：两界互通，64 位各有性格的凡人、武者与修士，天道按性格派事，云海小字标注"""
 
 
 ## v103：州中人物（凡人四方势力的掌事、路过的武者、驻在此州的修士），各有性格与对本宗的好感；可当面交谈
@@ -1539,6 +1537,14 @@ func realm_people_card(r: int) -> void:
 		if pw.has(k):
 			orgs.append("%s 势%d" % [str(pw[k]["org"]), int(pw[k]["pow"])])
 	lab(content, "　".join(PackedStringArray(orgs)), 16, UiTheme.DIM)
+	if WorldCore.is_player(runtime.world.W["regions"][r]["own"]):
+		var t: Dictionary = R.tribute_of(r)
+		if bool(t["unrest"]):
+			lab(content, "凡间供奉：四方离心，拒交供奉，州中繁荣日减（多帮他们除妖、调停可挽回）", 17, UiTheme.SEAL)
+		else:
+			lab(content, "凡间供奉：每日 %d 灵石（势越强、对本宗越亲近越多）· 昨日九州合计 %d" % [int(t["stone"]), int(R.st().get("trib", 0))], 17, UiTheme.GOLD)
+	else:
+		lab(content, "凡间供奉：此州归入本宗后，四方按势力与好感每日供奉灵石", 16, UiTheme.DIM)
 	for n in people:
 		var h := HBoxContainer.new()
 		h.add_theme_constant_override("separation", 8)

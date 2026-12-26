@@ -212,6 +212,10 @@ func step() -> void:
 				n["r"] = int(n["go"])
 				n["go"] = -1
 				n["gt"] = 0.0
+	# v104：每日凡间供奉（本宗领地）
+	if int(floor(d)) > int(s.get("pd", -1)):
+		s["pd"] = int(floor(d))
+		pay_tribute()
 	# 州中自己生事（不找上门）
 	var who := _pick(func(n: Dictionary) -> float: return 1.0 if int(n.get("go", -1)) < 0 else 0.0)
 	if not who.is_empty():
@@ -319,6 +323,60 @@ func _travel(n: Dictionary, to: int) -> void:
 
 func _fav(n: Dictionary, delta: int) -> void:
 	n["fav"] = clampi(int(n["fav"]) + delta, -100, 100)
+	# 掌事人的好恶带动他那一方势力（一半）
+	var k := str(n.get("kind", ""))
+	if k in ["gov", "wu", "biao", "shang"]:
+		var p: Dictionary = st()["pw"][str(int(n["r"]))][k]
+		p["fav"] = clampi(int(p["fav"]) + int(round(float(delta) * 0.5)), -100, 100)
+
+
+# ---------------- v104：凡间供奉 ----------------
+
+const TRIB_K := 0.2               # 每方势力每日供奉 = 势 × 好感% × TRIB_K
+const UNREST := -30               # 四方平均好感低于此：不交供奉，州中不宁（繁荣 -1/日）
+
+## 某州今日应交的供奉（本宗领地才有）；返回 {stone, unrest, parts:[[org, amt]]}
+func tribute_of(r: int) -> Dictionary:
+	var out := {"stone": 0, "unrest": false, "parts": []}
+	if not WorldCore.is_player(w().W["regions"][r]["own"]):
+		return out
+	var pw: Dictionary = st()["pw"].get(str(r), {})
+	var tot := 0.0
+	var fav_sum := 0
+	for k in ["gov", "wu", "biao", "shang"]:
+		if not pw.has(k):
+			continue
+		var p: Dictionary = pw[k]
+		fav_sum += int(p["fav"])
+		var amt := float(p["pow"]) * float(maxi(0, int(p["fav"]))) / 100.0 * TRIB_K
+		if WorldState.truth(w().W["regions"][r]["war"]):
+			amt *= 0.5
+		(out["parts"] as Array).append([str(p["org"]), int(round(amt))])
+		tot += amt
+	if float(fav_sum) / 4.0 < float(UNREST):
+		out["unrest"] = true
+		return out
+	out["stone"] = int(round(tot))
+	return out
+
+
+func pay_tribute() -> void:
+	var S: Dictionary = rt.state
+	var total := 0
+	for r in w().W["regions"].size():
+		var t := tribute_of(r)
+		if bool(t["unrest"]):
+			w().act("region.prosperity", {"r": r, "delta": -1}, "rules")
+			if rng.randf() < 0.25:
+				note("%s凡间四方怨声载道，拒交仙门供奉。" % reg_name(r), r)
+			continue
+		total += int(t["stone"])
+	var cap := 2000 + 2500 * int(S["level"]) - int(S["res"]["stone"])
+	total = clampi(total, 0, maxi(0, cap))
+	st()["trib"] = total
+	st()["trib_sum"] = int(st().get("trib_sum", 0)) + total
+	if total > 0:
+		w().act("player.res", {"res": "stone", "amt": total}, "rules")
 
 
 # ---------------- 找上门的事件 ----------------

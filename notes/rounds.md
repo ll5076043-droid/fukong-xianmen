@@ -212,3 +212,6 @@ Plan/done:
 - AiController npc_of/situ for realm NPCs; disciple situ uses profile pers/orig/asp. Talk list adds knocking + HOME + selected region NPCs. World page card RealmPeople (powers, people, 江湖近闻, 交谈).
 - MainlandLife: travelers crowd, gate folk crowd, cloud tags (Label3D font 18, pixel 0.00045, fixed, no depth, max 14, hidden under clouds).
 - Tests tests/r34_realms_test.gd (39), shots tests/r34_shots.gd.
+
+## v104 (2026-12-26) — owner 99d12d1a "可以": 凡人势力强弱影响宗门供奉收入
+- Realms.tribute_of(r)/pay_tribute(): player-owned regions pay daily stone = Σ pow × max(0,fav)% × 0.2 (war halves), capped like branch income; avg fav < -30 → unrest: no tribute, prosperity -1/day, occasional note. Paid once per day in step() (S.rm.pd, trib, trib_sum). _fav on a power head moves that power's fav by half. UI line in RealmPeople card. r34 test now 47.

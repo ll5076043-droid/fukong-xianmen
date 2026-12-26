@@ -110,6 +110,43 @@ func run() -> void:
 			break
 		S["lk"] = -99.0
 	ok("tiandao_knocks", got, R.last_knock)
+	# v104：凡间供奉——本宗领地按势与好感每日交灵石；离心不交、繁荣下降
+	var home := -1
+	for r in rt.world.W["regions"].size():
+		if WorldCore.is_player(rt.world.W["regions"][r]["own"]):
+			home = r
+			break
+	ok("has_home_region", home >= 0)
+	if home >= 0:
+		for k in ["gov", "wu", "biao", "shang"]:
+			S["pw"][str(home)][k]["fav"] = 50
+			S["pw"][str(home)][k]["pow"] = 60
+		var t: Dictionary = R.tribute_of(home)
+		ok("tribute_amount", int(t["stone"]) >= 20 and not bool(t["unrest"]), str(t))
+		rt.state["res"]["stone"] = 1000
+		var s0: float = rt.state["res"]["stone"]
+		S["pd"] = int(floor(float(rt.world.W["d"]))) - 1
+		R.step()
+		ok("tribute_paid", float(rt.state["res"]["stone"]) >= s0 + float(t["stone"]) - 1.0 and int(S["trib"]) >= int(t["stone"]), "%s -> %s" % [str(s0), str(rt.state["res"]["stone"])])
+		var hi := int(t["stone"])
+		for k in ["gov", "wu", "biao", "shang"]:
+			S["pw"][str(home)][k]["fav"] = 90
+		ok("more_fav_more_tribute", int(R.tribute_of(home)["stone"]) > hi)
+		for k in ["gov", "wu", "biao", "shang"]:
+			S["pw"][str(home)][k]["fav"] = -60
+		var pros0: float = rt.world.W["regions"][home]["pros"]
+		ok("unrest_no_tribute", bool(R.tribute_of(home)["unrest"]) and int(R.tribute_of(home)["stone"]) == 0)
+		S["pd"] = int(floor(float(rt.world.W["d"]))) - 1
+		R.step()
+		ok("unrest_pros_drop", float(rt.world.W["regions"][home]["pros"]) < pros0, "%s %s" % [str(pros0), str(rt.world.W["regions"][home]["pros"])])
+		# 掌事人好感带动势力
+		var head: Dictionary = R.npc("m%dgov" % home)
+		var pf: int = S["pw"][str(home)]["gov"]["fav"]
+		R._fav(head, 20)
+		ok("head_moves_power", int(S["pw"][str(home)]["gov"]["fav"]) == pf + 10)
+		var other := (home + 1) % 9
+		if not WorldCore.is_player(rt.world.W["regions"][other]["own"]):
+			ok("no_tribute_foreign", int(R.tribute_of(other)["stone"]) == 0)
 	# 存档往返
 	var raw: String = rt.export_game()
 	var nm0: String = str(R.npc("m4gov")["n"])
