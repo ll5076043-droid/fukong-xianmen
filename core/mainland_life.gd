@@ -285,10 +285,12 @@ func _build_villagers() -> void:
 			var z := c.z + sin(a) * rr
 			ring.append(Vector3(x, gy(x, z), z))
 		ring.append(ring[0])
-		_vill_groups.append({"c": c, "ring": ring, "len": path_len(ring), "n": 2 + i % 3, "dir": 1.0 if i % 2 == 0 else -1.0, "off": float(i) * 13.7})
+		var rr0: int = int(ml.village_reg[i]) if i < ml.village_reg.size() else 0
+		_vill_groups.append({"c": c, "r": rr0, "ring": ring, "len": path_len(ring), "n0": 2 + i % 3, "n": 2 + i % 3, "dir": 1.0 if i % 2 == 0 else -1.0, "off": float(i) * 13.7})
+	# v106：村民多少随本州人口（最多两倍）、焚毁后减少
 	var total := 0
 	for g in _vill_groups:
-		total += int(g["n"])
+		total += int(g["n0"]) * 2
 	villagers = [Crowd.new(self, "Villagers_A", walk(0), total, mat_fig, 0), Crowd.new(self, "Villagers_B", walk(1), total, mat_fig, 2)]
 	villager_count = total
 
@@ -738,6 +740,56 @@ func _puff(at: Vector3) -> void:
 	_puffs.append({"node": n, "t": 6.0})
 
 
+# ---------- v106：村镇兴衰 ----------
+
+var town_smoke: Node3D
+var _town_sig := ""
+var town_smoke_count := 0
+
+
+func _town_state() -> void:
+	var R: Realms = runtime.realms
+	if R == null:
+		return
+	var st: Dictionary = R.settlements()
+	ml.apply_villages(st)
+	villager_count = 0
+	for g in _vill_groups:
+		var r := int(g["r"])
+		var ru := float((st.get(str(r), {}) as Dictionary).get("ru", 0.0))
+		var n := int(round(float(g["n0"]) * R.pop_k(r) * (1.0 - ru * 0.8)))
+		g["n"] = clampi(n, 0, int(g["n0"]) * 2)
+		villager_count += int(g["n"])
+	# 焚毁较重的州：几处村子冒黑烟（全图最多 12 处）
+	var sig := ""
+	var hot: Array = []
+	for r in 9:
+		var ru := float((st.get(str(r), {}) as Dictionary).get("ru", 0.0))
+		if ru >= 0.15:
+			hot.append(r)
+			sig += "%d:%d," % [r, int(ru * 10.0)]
+	if sig == _town_sig:
+		return
+	_town_sig = sig
+	if town_smoke == null:
+		town_smoke = Node3D.new()
+		town_smoke.name = "TownSmoke"
+		add_child(town_smoke)
+	for c in town_smoke.get_children():
+		c.queue_free()
+	town_smoke_count = 0
+	for r in hot:
+		var ru := float(st[str(r)]["ru"])
+		var vs: Array = ml.villages_of(r)
+		var k := mini(vs.size(), 1 + int(ru * 5.0))
+		for i in k:
+			if town_smoke_count >= 12:
+				break
+			var vp: Vector3 = vs[(i * 7) % vs.size()]
+			town_smoke.add_child(_smoke_col(vp, 26.0, 0.4 if ru > 0.4 else 0.0))
+			town_smoke_count += 1
+
+
 # ---------- 分舵 ----------
 
 func _branch_state() -> void:
@@ -793,6 +845,7 @@ func sync() -> void:
 	_envoy_state()
 	_branch_state()
 	_realm_state()
+	_town_state()
 	_tag_state()
 
 

@@ -184,6 +184,25 @@ func run() -> void:
 	var bp0: float = R.pop(peace)
 	rt.world.resolve_event(int(bev["uid"]), 2)
 	ok("beast_ignored_pop_loss", R.pop(peace) < bp0, "%s -> %s" % [str(bp0), str(R.pop(peace))])
+	# v106：村镇兴衰
+	var sb: Dictionary = R.settlement(peace)
+	sb["h"] = 0.3
+	sb["up"] = 0.0
+	sb["ru"] = 0.0
+	rt.world.W["regions"][peace]["war"] = 0
+	rt.world.W["regions"][peace]["pros"] = 90
+	S["pop"][str(peace)] = 160.0
+	R.grow_towns()
+	ok("town_builds", float(sb["h"]) > 0.3 and float(sb["up"]) > 0.0, str(sb))
+	rt.world.W["regions"][peace]["war"] = 1
+	var h1 := float(sb["h"])
+	R.grow_towns()
+	ok("town_war_burns", float(sb["ru"]) > 0.05 and float(sb["h"]) <= h1, str(sb))
+	ok("town_word_ruin", R.town_word(peace).find("焚毁") >= 0, R.town_word(peace))
+	rt.world.W["regions"][peace]["war"] = 0
+	var ru1 := float(sb["ru"])
+	R.grow_towns()
+	ok("town_rebuilds", float(sb["ru"]) < ru1, str(sb))
 	# 存档往返
 	var raw: String = rt.export_game()
 	var nm0: String = str(R.npc("m4gov")["n"])

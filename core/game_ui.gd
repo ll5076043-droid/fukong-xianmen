@@ -1516,11 +1516,12 @@ func _bad_color() -> Color:
 	return Color("ffb26b") if AppSettings.get_b("colorblind") else Color("edba8c")
 
 
-const WHATS_NEW := """· 九州人口：每州有了人口（万人），开局按城池、坊市、凶险和繁荣定下，九州合计约六七百万
-· 每日增减：繁荣高慢慢涨，人多了涨得慢；战火每日掉约 1.5%，灾害掉约 0.8%；妖兽袭村不去救，人口折损
-· 人口影响供奉与收徒：人口越多的本宗领地交的供奉越多（100 万为常数，最少 0.4 倍、最多 2 倍），求仙者也更常从人多的州来
-· 九州页州中人物卡显示该州人口、昨日增减和九州合计
-· 上一版：凡间供奉按势力与好感每日交灵石"""
+const WHATS_NEW := """· 大陆村镇会自己长：每个村子留了外圈屋位，本州人口多了乡民就往外盖新房（人口 150 万时盖满）
+· 繁荣又人多的州，老房翻成更好的样式，村口大屋变集市，小村长成市镇
+· 战火每天烧掉一些村舍，灾害也会烧，妖兽袭村不救烧得更多：焚毁的屋舍塌成焦黑废墟，重的州有几处村子冒黑烟
+· 太平且繁荣时乡民慢慢重建，废墟变回房子
+· 村民多少跟本州人口走（最多两倍），焚毁后变少；九州页州中人物卡多一行“乡野”说明村镇近况
+· 上一版：九州人口"""
 
 
 ## v103：州中人物（凡人四方势力的掌事、路过的武者、驻在此州的修士），各有性格与对本宗的好感；可当面交谈
@@ -1540,6 +1541,7 @@ func realm_people_card(r: int) -> void:
 	lab(content, "　".join(PackedStringArray(orgs)), 16, UiTheme.DIM)
 	var pdl := float((R.st().get("popd", {}) as Dictionary).get(str(r), 0.0))
 	lab(content, "人口 %.1f 万（昨日 %s%.1f 万）· 九州合计 %.0f 万" % [R.pop(r), "+" if pdl >= 0.0 else "-", absf(pdl), R.total_pop()], 17, UiTheme.TEXT)
+	lab(content, "乡野：" + R.town_word(r), 16, UiTheme.DIM)
 	if WorldCore.is_player(runtime.world.W["regions"][r]["own"]):
 		var t: Dictionary = R.tribute_of(r)
 		if bool(t["unrest"]):

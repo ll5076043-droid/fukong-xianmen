@@ -431,6 +431,7 @@ func _flat_at(x: float, z: float, r: float) -> float:
 func _build_villages() -> void:
 	var grove: Array = []
 	var by_kind: Dictionary = {}
+	var by_slot: Dictionary = {}
 	var placed: Array = []
 	var tries := 0
 	while village_count < 90 and tries < 6000:
@@ -454,18 +455,34 @@ func _build_villages() -> void:
 		if bad or _flat_at(x, z, 5.0) > 4.0:
 			continue
 		placed.append(p)
+		var vi := village_count
 		village_count += 1
 		village_pts.append(Vector3(x, height(x, z), z))
+		village_reg.append(_nearest_zhou(p))
+		# v106：每村 14 个屋位——内圈 5~9 座、外圈留作扩建；屋位按 rank 先后建起
 		var n := 5 + int(IslandGen.h2(tries, 34, 59.0) * 5.0)
-		for k in n:
-			var a := float(k) / float(n) * TAU + IslandGen.h2(tries, k, 61.0)
-			var rr := 2.5 + IslandGen.h2(k, tries, 62.0) * 6.0
+		for k in VIL_SLOTS:
+			var inner := k < n
+			var a := (float(k) / float(n) * TAU if inner else float(k - n) / float(VIL_SLOTS - n) * TAU + 0.4) + IslandGen.h2(tries, k, 61.0)
+			var rr := (2.5 + IslandGen.h2(k, tries, 62.0) * 6.0) if inner else (9.0 + IslandGen.h2(k, tries, 62.0) * 4.5)
 			var hx := x + cos(a) * rr
 			var hz := z + sin(a) * rr
+			if not inner and (Geo.river(hx, hz) > 0.3 or _flat_at(hx, hz, 2.0) > 5.0):
+				continue
 			var kind: String = VILLAGE_SET[(tries + k) % VILLAGE_SET.size()]
-			if not by_kind.has(kind):
-				by_kind[kind] = []
-			by_kind[kind].append(Transform3D(Basis(Vector3.UP, a + PI).scaled(Vector3.ONE * (3.2 + IslandGen.h2(k, tries, 63.0) * 1.4)), Vector3(hx, height(hx, hz) - 0.2, hz)))
+			var xf := Transform3D(Basis(Vector3.UP, a + PI).scaled(Vector3.ONE * (3.2 + IslandGen.h2(k, tries, 63.0) * 1.4)), Vector3(hx, height(hx, hz) - 0.2, hz))
+			var rank := (float(k) / float(n)) * 0.45 if inner else 0.5 + IslandGen.h2(tries, k, 64.0) * 0.5
+			var slot := {"v": vi, "xf": xf, "rank": rank, "hr": IslandGen.h2(k, tries, 65.0), "hu": IslandGen.h2(tries, k, 66.0), "town": k == 0}
+			for st in ["base", "up", "ruin"]:
+				var kk: String = kind if st != "up" else str(VIL_UP.get(kind, kind))
+				if st == "up" and k == 0:
+					kk = "sh_market_age4"
+				var key: String = kk + "|" + st
+				if not by_slot.has(key):
+					by_slot[key] = 0
+				slot[st] = [key, int(by_slot[key])]
+				by_slot[key] = int(by_slot[key]) + 1
+			vil_slots.append(slot)
 		# v101：村外一圈树林（园林松，近看实景、远处面片），村口方向留空
 		for k in 9:
 			var a := float(k) / 9.0 * TAU + IslandGen.h2(tries, k, 71.0) * 0.5
@@ -522,6 +539,93 @@ func _build_villages() -> void:
 		mi.multimesh = mm
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(mi)
+	# v106：村舍按屋位建 MultiMesh（常态 / 翻新 / 焚毁 各一套），由 apply_villages 显隐
+	var ruin_mat := StandardMaterial3D.new()
+	ruin_mat.albedo_color = Color(0.30, 0.25, 0.21)
+	ruin_mat.roughness = 1.0
+	for key in by_slot:
+		var kind: String = str(key).split("|")[0]
+		if not GlbKit.has(kind):
+			continue
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = GlbKit.mesh(kind)
+		mm.instance_count = int(by_slot[key])
+		for i in mm.instance_count:
+			mm.set_instance_transform(i, HIDE_XF)
+		var mi := MultiMeshInstance3D.new()
+		mi.name = "Vil_" + str(key).replace("|", "_")
+		mi.multimesh = mm
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if str(key).ends_with("|ruin"):
+			mi.material_override = ruin_mat
+		add_child(mi)
+		vil_mm[key] = mm
+	apply_villages({})
+
+
+## v106：屋位常数与翻新对照
+const VIL_SLOTS := 14
+const VIL_UP := {"sh_house_age2": "sh_house_age3", "sh_house_age3": "sh_house_age4", "sh_farm_age2": "sh_farm_age3", "sh_farm_age3": "sh_house_age4", "sh_mill_age2": "sh_market_age3", "sh_lumber_camp_age2": "sh_house_age3"}
+var HIDE_XF := Transform3D(Basis().scaled(Vector3.ONE * 0.0001), Vector3(0, -9999.0, 0))
+var village_reg: Array = []      # 每村所属州
+var vil_slots: Array = []        # 屋位
+var vil_mm: Dictionary = {}      # "kind|state" -> MultiMesh
+var vil_shown := {"base": 0, "up": 0, "ruin": 0}
+var _vil_sig := ""
+
+
+func _nearest_zhou(p: Vector2) -> int:
+	var best := 0
+	var bd := INF
+	for r in Geo.ZHOU.size():
+		var d := p.distance_to(Geo.zhou_km(r))
+		if d < bd:
+			bd = d
+			best = r
+	return best
+
+
+## st: {str(r): {"h": 建成比例, "up": 翻新比例, "ru": 焚毁比例}}；缺的州按常态六成
+func apply_villages(st: Dictionary) -> void:
+	var sig := str(st)
+	if sig == _vil_sig:
+		return
+	_vil_sig = sig
+	vil_shown = {"base": 0, "up": 0, "ruin": 0}
+	for slot in vil_slots:
+		var r := int(village_reg[int(slot["v"])])
+		var d: Dictionary = st.get(str(r), {"h": 0.6, "up": 0.0, "ru": 0.0})
+		var state := ""
+		if float(slot["rank"]) < float(d.get("h", 0.6)):
+			if float(slot["hr"]) < float(d.get("ru", 0.0)):
+				state = "ruin"
+			elif float(slot["hu"]) < float(d.get("up", 0.0)) and (not bool(slot["town"]) or float(d.get("up", 0.0)) > 0.7):
+				state = "up"
+			else:
+				state = "base"
+		for k in ["base", "up", "ruin"]:
+			var ref: Array = slot[k]
+			if not vil_mm.has(ref[0]):
+				continue
+			var mm: MultiMesh = vil_mm[ref[0]]
+			if k == state:
+				var xf: Transform3D = slot["xf"]
+				if k == "ruin":
+					xf = Transform3D(xf.basis * Basis(Vector3(1, 0, 0), 0.25).scaled(Vector3(1.0, 0.32, 1.0)), xf.origin - Vector3(0, 0.3, 0))
+				mm.set_instance_transform(int(ref[1]), xf)
+				vil_shown[k] = int(vil_shown[k]) + 1
+			else:
+				mm.set_instance_transform(int(ref[1]), HIDE_XF)
+
+
+## 某州的村子中心（冒烟用）
+func villages_of(r: int) -> Array:
+	var out: Array = []
+	for i in village_pts.size():
+		if int(village_reg[i]) == r:
+			out.append(village_pts[i])
+	return out
 
 
 const WALL_C := Color(0.62, 0.58, 0.52)

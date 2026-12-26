@@ -43,7 +43,38 @@ func run() -> void:
 	ok("village_pts", ml.village_pts.size() >= 40, str(ml.village_pts.size()))
 	L._upd_villagers()
 	ok("villagers", L.villager_count >= 100 and L.villagers[0].mm.visible_instance_count > 0, str(L.villager_count))
+	# v106：村镇兴衰——建成 / 翻新 / 焚毁 随州情显隐，村民随人口
+	var R: Realms = rt.realms
+	ok("vil_slots", ml.vil_slots.size() >= ml.village_count * 10 and ml.village_reg.size() == ml.village_count, "%d slots" % ml.vil_slots.size())
+	var stb: Dictionary = R.settlements()
+	for k in stb:
+		stb[k] = {"h": 0.3, "up": 0.0, "ru": 0.0}
 	L.sync()
+	var small: int = int(ml.vil_shown["base"])
+	for k in stb:
+		stb[k] = {"h": 1.0, "up": 0.0, "ru": 0.0}
+	L.sync()
+	var big: int = int(ml.vil_shown["base"])
+	ok("vil_grow", big > small + ml.village_count * 3 and int(ml.vil_shown["up"]) == 0, "%d -> %d" % [small, big])
+	for k in stb:
+		stb[k] = {"h": 1.0, "up": 1.0, "ru": 0.0}
+	L.sync()
+	ok("vil_upgrade", int(ml.vil_shown["up"]) > big * 0.8, str(ml.vil_shown))
+	var rr: int = int(ml.village_reg[0])
+	var nv0 := 0
+	for g in L._vill_groups:
+		if int(g["r"]) == rr:
+			nv0 += int(g["n"])
+	stb[str(rr)] = {"h": 1.0, "up": 1.0, "ru": 0.6}
+	L.sync()
+	var nv1 := 0
+	for g in L._vill_groups:
+		if int(g["r"]) == rr:
+			nv1 += int(g["n"])
+	ok("vil_ruin", int(ml.vil_shown["ruin"]) > 10 and L.town_smoke_count >= 1 and nv1 < nv0, "%s smoke %d folk %d->%d" % [str(ml.vil_shown), L.town_smoke_count, nv0, nv1])
+	R.st().erase("bld")
+	L.sync()
+	ok("vil_restore", int(ml.vil_shown["ruin"]) == 0 and L.town_smoke_count == 0, str(ml.vil_shown))
 	L._upd_caravans()
 	ok("caravans", L.caravans.size() >= 10 and L.caravan_on >= 5, "%d on %d" % [L.caravans.size(), L.caravan_on])
 	var w := rt.world

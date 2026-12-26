@@ -218,3 +218,7 @@ Plan/done:
 
 ## v105 (2026-12-26) — owner 2ad14b7c "可以": 九州人口
 - Realms.pops() (S.rm.pop {r: 万人}, lazily init from sites/danger/pros), grow_pop() daily before tribute: +0.1% + (pros-50)/50×0.4% (×(1-pop/400) when positive), war -1.5%, disaster -0.8%; popd = yesterday delta. pop_k = clamp(pop/100, 0.4, 2) multiplies tribute and rm_seek weights. rm_beast ignore −3% pop, talisman −1%. UI line in RealmPeople; AI situ mentions region pop. r34 test 52.
+
+## v106 (2026-12-27) — owner 182bcc6d "可以": 村镇兴衰
+- Realms.settlements() S.rm.bld {r: h built, up upgraded, ru ruined}; grow_towns() daily: targets h=clamp(pop/150,0.3,1), up=clamp((pros-50)/40)*clamp(pop/120); +0.02/+0.015 per day when no war; war ru+0.06, disaster +0.02, peace -0.025 (pros>=35). Beast pop loss adds ruin. town_word() → UI "乡野" line.
+- Mainland villages: 14 slots each (inner 5-9 + outer ring), per-slot MultiMesh in base/up/ruin sets (VIL_UP map, slot 0 → sh_market_age4 when up>0.7), ruin = squashed tilted charcoal override; apply_villages(st) via MainlandLife._town_state (also villager n scaled by pop_k and ruin, smoke columns ≤12). Tests r33 (+5) r34 (+4), shots tests/r35_shots.gd.

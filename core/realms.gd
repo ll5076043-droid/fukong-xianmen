@@ -205,6 +205,77 @@ func grow_pop() -> void:
 		add_pop(r, p * rate)
 
 
+# ---------------- v106：村镇兴衰（大陆村舍建成 / 翻新 / 焚毁比例） ----------------
+
+func _bld_target(r: int) -> Dictionary:
+	var reg: Dictionary = w().W["regions"][r]
+	var p := pop(r)
+	return {"h": clampf(p / 150.0, 0.3, 1.0), "up": clampf((float(reg["pros"]) - 50.0) / 40.0, 0.0, 1.0) * clampf(p / 120.0, 0.0, 1.0)}
+
+
+func settlements() -> Dictionary:
+	var s := st()
+	if not s.get("bld") is Dictionary or (s["bld"] as Dictionary).size() != 9:
+		var b := {}
+		for r in 9:
+			var t := _bld_target(r)
+			b[str(r)] = {"h": snappedf(float(t["h"]), 0.001), "up": snappedf(float(t["up"]), 0.001), "ru": 0.0}
+		s["bld"] = b
+	return s["bld"]
+
+
+func settlement(r: int) -> Dictionary:
+	return settlements()[str(r)]
+
+
+func add_ruin(r: int, amt: float) -> void:
+	var b := settlement(r)
+	b["ru"] = snappedf(clampf(float(b["ru"]) + amt, 0.0, 0.8), 0.001)
+
+
+## 每日：太平时盖新房、翻新；战火、灾害烧屋；太平又繁荣时重建
+func grow_towns() -> void:
+	for r in 9:
+		var reg: Dictionary = w().W["regions"][r]
+		var b := settlement(r)
+		var t := _bld_target(r)
+		var war := WorldState.truth(reg["war"])
+		var dis := str(reg.get("dis", "")) != ""
+		var h := float(b["h"])
+		if h < float(t["h"]) and not war:
+			h = minf(h + 0.02, float(t["h"]))
+		elif h > float(t["h"]):
+			h = maxf(h - 0.01, float(t["h"]))
+		var up := float(b["up"])
+		if up < float(t["up"]) and not war:
+			up = minf(up + 0.015, float(t["up"]))
+		elif up > float(t["up"]):
+			up = maxf(up - 0.01, float(t["up"]))
+		var ru := float(b["ru"])
+		if war:
+			ru += 0.06
+		if dis:
+			ru += 0.02
+		if not war and not dis:
+			ru -= 0.025 if float(reg["pros"]) >= 35.0 else 0.005
+		b["h"] = snappedf(h, 0.001)
+		b["up"] = snappedf(up, 0.001)
+		b["ru"] = snappedf(clampf(ru, 0.0, 0.8), 0.001)
+
+
+func town_word(r: int) -> String:
+	var b := settlement(r)
+	if float(b["ru"]) >= 0.3:
+		return "村舍多遭焚毁，正待重建"
+	if float(b["ru"]) >= 0.05:
+		return "有村舍焚毁，乡民在重建"
+	if float(b["up"]) > 0.7 and float(b["h"]) > 0.85:
+		return "村落兴旺，已成市镇"
+	if float(b["h"]) > float(_bld_target(r)["h"]) - 0.01 and float(b["up"]) >= float(_bld_target(r)["up"]) - 0.01:
+		return "村落安稳"
+	return "乡民在盖新房"
+
+
 func npc(id: String) -> Dictionary:
 	return (st()["npcs"] as Dictionary).get(id, {})
 
@@ -278,6 +349,7 @@ func step() -> void:
 	if int(floor(d)) > int(s.get("pd", -1)):
 		s["pd"] = int(floor(d))
 		grow_pop()
+		grow_towns()
 		pay_tribute()
 	# 州中自己生事（不找上门）
 	var who := _pick(func(n: Dictionary) -> float: return 1.0 if int(n.get("go", -1)) < 0 else 0.0)
@@ -651,6 +723,9 @@ func apply(c: Dictionary, data: Dictionary) -> void:
 	if h.has("pop"):
 		var pp: Array = h["pop"]
 		add_pop(int(pp[0]), float(pp[1]))
+		# 妖兽毁村：人口折损越重，烧的屋越多
+		if float(pp[1]) < 0.0:
+			add_ruin(int(pp[0]), clampf(-float(pp[1]) / maxf(pop(int(pp[0])), 1.0) * 5.0, 0.03, 0.2))
 	if bool(h.get("join", false)):
 		# 新弟子就是这位求仙者：改名、记下出身与性格；江湖上换一个人顶他的位置
 		var ds: Array = rt.state["disciples"]
