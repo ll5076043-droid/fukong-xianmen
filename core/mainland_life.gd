@@ -703,7 +703,7 @@ func _siege_state() -> void:
 func _smoke_col(p: Vector3, h: float, fire: float) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
 	var q := QuadMesh.new()
-	q.size = Vector2(h * 0.42, h)
+	q.size = Vector2(h * 0.6, h)
 	q.center_offset = Vector3(0, h * 0.5, 0)
 	mi.mesh = q
 	var m := mat_smoke.duplicate() as ShaderMaterial

@@ -13,18 +13,16 @@ float noise(vec2 p) {
 }
 
 void vertex() {
-	// 绕竖轴朝向镜头
-	vec3 cam = (inverse(MODEL_MATRIX) * vec4(CAMERA_POSITION_WORLD, 1.0)).xyz;
-	vec2 d = normalize(cam.xz + vec2(1e-4));
-	vec3 right = vec3(d.y, 0.0, -d.x);
-	VERTEX = right * VERTEX.x + vec3(0.0, VERTEX.y, 0.0);
+	// 正对镜头的广告牌（从高处俯看时也是一团烟，不会变成一条线）
+	MODELVIEW_MATRIX = VIEW_MATRIX * mat4(INV_VIEW_MATRIX[0], INV_VIEW_MATRIX[1], INV_VIEW_MATRIX[2], MODEL_MATRIX[3]);
+	MODELVIEW_NORMAL_MATRIX = mat3(MODELVIEW_MATRIX);
 }
 
 void fragment() {
 	vec2 uv = UV;
 	float t = TIME * speed;
 	float wob = (noise(vec2(uv.y * 3.0 - t * 2.0, 1.7)) - 0.5) * 0.35 * uv.y;
-	float x = (uv.x - 0.5 + wob) / mix(0.18, 0.5, 1.0 - uv.y);
+	float x = (uv.x - 0.5 + wob) / mix(0.28, 0.75, 1.0 - uv.y);
 	float n = noise(vec2(uv.x * 4.0, uv.y * 5.0 + t * 6.0)) * 0.6 + noise(vec2(uv.x * 9.0, uv.y * 11.0 + t * 9.0)) * 0.4;
 	float body = (1.0 - smoothstep(0.2, 1.0, abs(x))) * smoothstep(0.0, 0.08, 1.0 - uv.y) * smoothstep(0.0, 0.25, uv.y);
 	float a = body * (0.6 + 0.4 * n) * tint.a;

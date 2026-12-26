@@ -200,3 +200,9 @@ Plan/done:
 - [ ] level_up grants S.isle_pick; cmds pick_isle / grow_isle; S.xt extra tiles; UI card.
 - [ ] scenes/visit.gd + FactionLook (8 factions: buildings, roof tint, robe palette, headwear); map entry 传送观摩.
 - [ ] fix tests referencing sect.world_isles / bridges.
+
+## v102 (in progress 2026-12-26) — owner 69b29780「大陆事件发展和浮岛接轨，形成完整运行的世界」
+- core/mainland_life.gd (MainlandLife, child of Mainland): reads world only. Armies per W.wars (att column 40 marching src→camp 95 m before tgt city, def 24 guards at gate, 6 banners), puff on score change, war on player → march to HOME under sect; siege smoke (core/smoke.gdshader) at cities with region war; caravans between nearest city pairs (1 or 2 by pros, stop at war); villagers circling village_pts; mission flyers (sect ↔ target city / mountain, hover on stay); envoys for evq x_visit (3 flyers home city → SECT_GATE); branch halls (br) outside city gates.
+- Figures: tools/bake_figures.gd → models/mainland/fig_*.res + horse_walk*.res (CPU-skinned poses, ~930 tris, vertex colour a=1 robe → INSTANCE_CUSTOM). core/figure.gdshader. Compat renderer multiplies COLOR by instance colour: MultiMesh use_colors + white instance colour required.
+- core/mainland_view.gd (MainlandView in sect): 九州传闻 rumor bar for chron kinds war/ally/peace/dis/tiandao, 去看看 dives camera (bound → 1300, tilt -16); 回到宗门 button; back key leaves; main.go("dive:<r>") + world region page button 下到云海看此州.
+- Tests tests/r33_life_test.gd (31 checks), shots tests/r33_shots.gd.
