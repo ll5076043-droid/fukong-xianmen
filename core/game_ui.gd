@@ -1011,6 +1011,7 @@ func world_page() -> void:
 	if selected_region != WorldIsles.HOME:
 		var rv := selected_region
 		button(content, "传送观摩此州（跟随弟子去看建筑布局）", func(): close(); scene_requested.emit("visit:%d" % rv), "visit_region")
+		button(content, "下到云海看此州（行军、商队、城中动静）", func(): close(); scene_requested.emit("dive:%d" % rv), "dive_region")
 	world_action("建立分舵 · 800 灵石","branch.build",{"r":selected_region},info["canBuild"])
 	if info["branch"]!=null:
 		world_action("升级分舵 · %d 灵石" % info["upCost"],"branch.upgrade",{"r":selected_region},info["upCost"]>0)
@@ -1514,12 +1515,10 @@ func _bad_color() -> Color:
 	return Color("ffb26b") if AppSettings.get_b("colorblind") else Color("edba8c")
 
 
-const WHATS_NEW := """· 浮岛之间不再架浮桥，弟子跨岛御剑；岛底改浅并垂下悬石，各岛地貌不同（山岩、丹霞、霜雪、竹翠、花海、湖泽、金秋）
-· 宗门每升一阶可二选一：解锁一座新岛，或把选中的岛扩大一圈
-· 本宗场景不再摆出他方浮岛；九州页选一州可「传送观摩」，跟着弟子去看该势力的建筑布局
-· 八方势力的建筑与服饰各自成套（屋瓦墙柱配色、袍色、头饰）
-· 大地近处加了实拍草地岩石贴图，村落外有树林
-· 上一版：模型贴图改用显卡压缩格式，宗门场景显存降到约 0.38 GB"""
+const WHATS_NEW := """· 云下九州活了：交战双方的大军在州城间行军、扎营围城，被围的城冒烟起火；太平时商队走商路，村口有村民走动
+· 派出的弟子从浮岛御剑飞到目的州城再飞回；他方来访时使者从自家州城飞到山门外候着；分舵建在大陆州城外
+· 九州大事弹出「九州传闻」，点「去看看」镜头穿过云海落到事发处；九州页选州也能「下到云海看此州」
+· 上一版：浮岛之间不再架浮桥，弟子跨岛御剑；岛底改浅并垂下悬石，各岛地貌不同（山岩、丹霞、霜雪、竹翠、花海、湖泽、金秋），升阶可解锁新岛或扩岛，可传送观摩他方势力"""
 
 
 func settings_page() -> void:

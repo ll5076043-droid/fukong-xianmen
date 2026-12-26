@@ -45,6 +45,16 @@ func go(which: String) -> void:
 	if which.begins_with("visit:"):
 		_go_visit(int(which.split(":")[1]))
 		return
+	# v102：「dive:<州>」= 回宗门，镜头穿过云海落到该州（有大军就看大军）
+	if which.begins_with("dive:"):
+		var r := int(which.split(":")[1])
+		if ui != null:
+			ui.is_map = false
+		if _which != "sect" or not is_instance_valid(_cur):
+			go("sect")
+		if is_instance_valid(_cur) and _cur.get("mview") is MainlandView:
+			(_cur.get("mview") as MainlandView).call_deferred("look_region", r)
+		return
 	if ui != null and ui.hud != null:
 		ui.hud.visible = true
 	if _cur:
@@ -129,6 +139,7 @@ func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_GO_BACK_REQUEST and ui != null:
 		if _which == "visit": ui.is_map = true; go("map")
 		elif ui.sheet.visible: ui.close()
+		elif is_instance_valid(_cur) and _cur.get("mview") is MainlandView and (_cur.get("mview") as MainlandView).viewing: (_cur.get("mview") as MainlandView).leave()
 		elif runtime.get_meta("defend_active", false):
 			if ui.hud != null: ui.hud.show_toast("守山进行中：点底部「撤阵」可放弃")
 		else: ui.open_page("overview")

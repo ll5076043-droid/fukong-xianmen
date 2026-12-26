@@ -44,6 +44,10 @@ func _ready() -> void:
 	_build_cities()
 	_build_villages()
 	sync()
+	if runtime != null and runtime.world != null:
+		life = MainlandLife.new()
+		add_child(life)
+		life.setup(self, runtime)
 
 
 ## 城池方位：九州真实位置（不含豫州，宗门在其上空）
@@ -411,6 +415,8 @@ func _build_cities() -> void:
 const VILLAGE_SET := ["sh_house_age2", "sh_farm_age2", "sh_house_age3", "sh_mill_age2", "sh_farm_age3", "sh_house_age2", "sh_lumber_camp_age2"]
 const TEMPLE_SET := ["vn_hexagonal-garden-pavilion", "vn_drum-tower", "vn_chinese-teahouse", "vn_stilt-house"]
 var village_count := 0
+var village_pts: Array = []      # v102：村口中心（村民在此走动）
+var life: MainlandLife           # v102：九州人事（行军、商队、村民、御剑往来）
 var temple_count := 0
 
 
@@ -449,6 +455,7 @@ func _build_villages() -> void:
 			continue
 		placed.append(p)
 		village_count += 1
+		village_pts.append(Vector3(x, height(x, z), z))
 		var n := 5 + int(IslandGen.h2(tries, 34, 59.0) * 5.0)
 		for k in n:
 			var a := float(k) / float(n) * TAU + IslandGen.h2(tries, k, 61.0)

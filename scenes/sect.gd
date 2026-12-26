@@ -18,6 +18,7 @@ var scenery: SectScenery
 var world_isles: WorldIsles
 var traffic: IsleTraffic
 var mainland: Mainland
+var mview: MainlandView
 var _isl_tiles: Dictionary = {}
 var peaks: SectPeaks
 const SEA_Y := -42.0
@@ -109,6 +110,10 @@ func _finish_setup() -> void:
 	if cd!="":cam.dist=float(cd)
 	cam.auto_pitch=true
 	add_child(cam)
+	# v102：九州传闻 + 下到云下看大陆
+	mview=MainlandView.new()
+	add_child(mview)
+	mview.setup(self,runtime,cam)
 	interact=SectInteract.new()
 	interact.name="Interact"
 	interact.sect=self
