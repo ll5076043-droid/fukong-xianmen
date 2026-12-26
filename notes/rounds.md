@@ -215,3 +215,6 @@ Plan/done:
 
 ## v104 (2026-12-26) — owner 99d12d1a "可以": 凡人势力强弱影响宗门供奉收入
 - Realms.tribute_of(r)/pay_tribute(): player-owned regions pay daily stone = Σ pow × max(0,fav)% × 0.2 (war halves), capped like branch income; avg fav < -30 → unrest: no tribute, prosperity -1/day, occasional note. Paid once per day in step() (S.rm.pd, trib, trib_sum). _fav on a power head moves that power's fav by half. UI line in RealmPeople card. r34 test now 47.
+
+## v105 (2026-12-26) — owner 2ad14b7c "可以": 九州人口
+- Realms.pops() (S.rm.pop {r: 万人}, lazily init from sites/danger/pros), grow_pop() daily before tribute: +0.1% + (pros-50)/50×0.4% (×(1-pop/400) when positive), war -1.5%, disaster -0.8%; popd = yesterday delta. pop_k = clamp(pop/100, 0.4, 2) multiplies tribute and rm_seek weights. rm_beast ignore −3% pop, talisman −1%. UI line in RealmPeople; AI situ mentions region pop. r34 test 52.

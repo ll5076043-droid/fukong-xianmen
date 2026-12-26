@@ -942,9 +942,9 @@ func situ(n: Dictionary) -> String:
 	if n["kind"] == "realm":
 		var rn: Dictionary = n["rn"]
 		var cls := {"凡": "凡人", "武": "江湖武者", "修": "修仙之人"}.get(str(rn["cls"]), "凡人") as String
-		return "你是%s的%s%s，%s，性格%s（言行必须体现这两种性格）。你身在%s，%s，对浮空仙门的好感 %d（-100~100）。凡人敬畏仙门，但也有自己的骨气和算盘。" % [
+		return "你是%s的%s%s，%s，性格%s（言行必须体现这两种性格）。你身在%s，%s，对浮空仙门的好感 %d（-100~100），此州人口约 %d 万。凡人敬畏仙门，但也有自己的骨气和算盘。" % [
 			str(rn["org"]), str(rn["role"]), str(rn["n"]), cls, Realms.traits_text(rn), str(w.defs["REG"][int(rn["r"])]["name"]),
-			("武功修为 %d 重" % int(rn["lvl"])) if str(rn["cls"]) != "修" else ("修为 %d 层" % int(rn["lvl"])), int(rn["fav"])]
+			("武功修为 %d 重" % int(rn["lvl"])) if str(rn["cls"]) != "修" else ("修为 %d 层" % int(rn["lvl"])), int(rn["fav"]), int(round(runtime.realms.pop(int(rn["r"]))))]
 	var d: Dictionary = n["d"]
 	var job := "闲着"
 	if bool(d.get("away", false)): job = "外出中"

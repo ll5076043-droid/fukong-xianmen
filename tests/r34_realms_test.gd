@@ -147,6 +147,43 @@ func run() -> void:
 		var other := (home + 1) % 9
 		if not WorldCore.is_player(rt.world.W["regions"][other]["own"]):
 			ok("no_tribute_foreign", int(R.tribute_of(other)["stone"]) == 0)
+	# v105：九州人口
+	var tp: float = R.total_pop()
+	ok("pop_init", R.pops().size() == 9 and tp > 300.0 and tp < 1500.0, str(R.pops()))
+	var peace := -1
+	var warr := -1
+	for r in 9:
+		var rg: Dictionary = rt.world.W["regions"][r]
+		rg["dis"] = ""
+		if peace < 0 and r != home:
+			peace = r
+		elif warr < 0 and r != home:
+			warr = r
+	rt.world.W["regions"][peace]["pros"] = 90
+	rt.world.W["regions"][peace]["war"] = 0
+	rt.world.W["regions"][warr]["war"] = 1
+	var p0: float = R.pop(peace)
+	var w0: float = R.pop(warr)
+	R.grow_pop()
+	ok("pop_grows_prosperous", R.pop(peace) > p0, "%s -> %s" % [str(p0), str(R.pop(peace))])
+	ok("pop_falls_war", R.pop(warr) < w0, "%s -> %s" % [str(w0), str(R.pop(warr))])
+	rt.world.W["regions"][warr]["war"] = 0
+	if home >= 0:
+		for k in ["gov", "wu", "biao", "shang"]:
+			S["pw"][str(home)][k]["fav"] = 50
+		S["pop"][str(home)] = 50.0
+		var lo := int(R.tribute_of(home)["stone"])
+		S["pop"][str(home)] = 180.0
+		var hi2 := int(R.tribute_of(home)["stone"])
+		ok("pop_scales_tribute", hi2 > lo * 2, "%d %d" % [lo, hi2])
+	# 妖兽袭村不管：人口折损
+	rt.world.W["evq"].clear()
+	var gv: Dictionary = R.npc("m%dgov" % peace)
+	R.queue("rm_beast", gv)
+	var bev: Dictionary = rt.world.W["evq"][0]
+	var bp0: float = R.pop(peace)
+	rt.world.resolve_event(int(bev["uid"]), 2)
+	ok("beast_ignored_pop_loss", R.pop(peace) < bp0, "%s -> %s" % [str(bp0), str(R.pop(peace))])
 	# 存档往返
 	var raw: String = rt.export_game()
 	var nm0: String = str(R.npc("m4gov")["n"])

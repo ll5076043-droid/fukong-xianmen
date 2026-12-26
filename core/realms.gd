@@ -143,6 +143,68 @@ static func traits_text(n: Dictionary) -> String:
 	return "、".join(PackedStringArray(a))
 
 
+# ---------------- v105：九州人口（单位：万人） ----------------
+
+const POP_MIN := 5.0
+const POP_MAX := 400.0
+
+## 各州人口：旧档没有时按州情补上（城池 +40、坊市 +15、繁荣，妖兽之地少）
+func pops() -> Dictionary:
+	var s := st()
+	if not s.get("pop") is Dictionary or (s["pop"] as Dictionary).size() != 9:
+		var p := {}
+		for reg in w().defs["REG"]:
+			var ri := int(reg["id"])
+			var sites: Array = reg.get("sites", [])
+			var base := 55.0 + (40.0 if "city" in sites else 0.0) + (15.0 if "market" in sites else 0.0) - (12.0 if "beast" in sites else 0.0) - float(reg.get("danger", 1)) * 4.0
+			base += (float(w().W["regions"][ri]["pros"]) - 50.0) * 0.6
+			p[str(ri)] = snappedf(clampf(base, POP_MIN, POP_MAX), 0.1)
+		s["pop"] = p
+		s["popd"] = {}
+	return s["pop"]
+
+
+func pop(r: int) -> float:
+	return float(pops().get(str(r), 60.0))
+
+
+func total_pop() -> float:
+	var t := 0.0
+	for k in pops():
+		t += float(pops()[k])
+	return t
+
+
+## 人口系数：100 万为常数 1（供奉、求仙者都按它放大缩小）
+func pop_k(r: int) -> float:
+	return clampf(pop(r) / 100.0, 0.4, 2.0)
+
+
+func add_pop(r: int, delta: float) -> void:
+	var p := pops()
+	p[str(r)] = snappedf(clampf(float(p[str(r)]) + delta, POP_MIN, POP_MAX), 0.1)
+	var pd: Dictionary = st().get("popd", {})
+	pd[str(r)] = snappedf(float(pd.get(str(r), 0.0)) + delta, 0.1)
+	st()["popd"] = pd
+
+
+## 每日人口：繁荣涨、战火与灾害掉
+func grow_pop() -> void:
+	st()["popd"] = {}
+	for r in w().W["regions"].size():
+		var reg: Dictionary = w().W["regions"][r]
+		var rate := 0.001 + (float(reg["pros"]) - 50.0) / 50.0 * 0.004
+		if WorldState.truth(reg["war"]):
+			rate -= 0.015
+		if str(reg.get("dis", "")) != "":
+			rate -= 0.008
+		var p := pop(r)
+		# 人口太多时增长变慢
+		if rate > 0.0:
+			rate *= clampf(1.0 - p / POP_MAX, 0.0, 1.0)
+		add_pop(r, p * rate)
+
+
 func npc(id: String) -> Dictionary:
 	return (st()["npcs"] as Dictionary).get(id, {})
 
@@ -215,6 +277,7 @@ func step() -> void:
 	# v104：每日凡间供奉（本宗领地）
 	if int(floor(d)) > int(s.get("pd", -1)):
 		s["pd"] = int(floor(d))
+		grow_pop()
 		pay_tribute()
 	# 州中自己生事（不找上门）
 	var who := _pick(func(n: Dictionary) -> float: return 1.0 if int(n.get("go", -1)) < 0 else 0.0)
@@ -356,7 +419,7 @@ func tribute_of(r: int) -> Dictionary:
 	if float(fav_sum) / 4.0 < float(UNREST):
 		out["unrest"] = true
 		return out
-	out["stone"] = int(round(tot))
+	out["stone"] = int(round(tot * pop_k(r)))
 	return out
 
 
@@ -400,11 +463,11 @@ func knock() -> bool:
 		var mine := WorldCore.is_player(own)
 		match str(n["kind"]):
 			"wander":
-				cand.append([a * (1.2 if per == "cibei" else 0.8), "rm_seek", n])
+				cand.append([a * (1.2 if per == "cibei" else 0.8) * pop_k(r), "rm_seek", n])
 				cand.append([b * p * (1.4 if per == "jieshu" else 0.8), "rm_challenge", n])
 			"wu", "biao":
 				cand.append([b * p * (1.3 if per == "jieshu" else 0.7), "rm_challenge", n])
-				cand.append([a * 0.4, "rm_seek", n])
+				cand.append([a * 0.4 * pop_k(r), "rm_seek", n])
 				cand.append([(0.5 + float(W["regions"][r].get("danger", 1)) * 0.0) * (1.4 if per == "jieshu" else 0.8) * 0.5, "rm_beast", n])
 			"gov":
 				cand.append([(0.9 if mine else 0.25) * (0.5 + k) * (1.3 if per == "cibei" else 0.9), "rm_tribute", n])
@@ -519,10 +582,10 @@ func build_body(id: String, data: Dictionary) -> Dictionary:
 			ch = [opt("收下供奉（+%d 灵石）" % amt, [["player.res", {"res": "stone", "amt": amt}]], {"npc": nid, "fav": 3}),
 				opt("免了今年供奉，回赠符箓（声望 +15）", [["player.res", {"res": "rep", "amt": 15}]], {"npc": nid, "fav": 18, "pw": [r, str(n["kind"]), 3]})]
 		"rm_beast":
-			txt = "%s山中妖兽下山，连毁三村。%s（%s）冒死赶来求援，%s道：「凡人刀剑伤不得妖物，求仙长救命！」" % [rn, at, tt, "咬牙" if val(n, "p") > 0.6 else "颤声"]
+			txt = "%s山中妖兽下山，连毁三村（州中人口 %.1f 万）。%s（%s）冒死赶来求援，%s道：「凡人刀剑伤不得妖物，求仙长救命！」" % [rn, pop(r), at, tt, "咬牙" if val(n, "p") > 0.6 else "颤声"]
 			ch = [opt("派弟子下山除妖（弟子受历练，可能负伤；声望 +40）", [["disciple.xp", {"n": 2, "pct": 0.15}], ["disciple.injure", {"n": 1, "days": 2}], ["player.res", {"res": "rep", "amt": 40}], ["region.prosperity", {"r": r, "delta": 3}]], {"npc": nid, "fav": 22, "regfav": 6}),
-				opt("赠驱妖符箓（-100 灵石）", [["player.res", {"res": "stone", "amt": -100}], ["region.prosperity", {"r": r, "delta": 1}]], {"npc": nid, "fav": 8}, {"stone": 100}),
-				opt("凡间之事，与仙门无涉", [["region.prosperity", {"r": r, "delta": -4}]], {"npc": nid, "fav": -14, "regfav": -4})]
+				opt("赠驱妖符箓（-100 灵石）", [["player.res", {"res": "stone", "amt": -100}], ["region.prosperity", {"r": r, "delta": 1}]], {"npc": nid, "fav": 8, "pop": [r, -pop(r) * 0.01]}, {"stone": 100}),
+				opt("凡间之事，与仙门无涉（州中人口折损）", [["region.prosperity", {"r": r, "delta": -4}]], {"npc": nid, "fav": -14, "regfav": -4, "pop": [r, -pop(r) * 0.03]})]
 		"rm_trade":
 			var g := str(data.get("g", "herb"))
 			var q := int(data.get("q", 6))
@@ -585,6 +648,9 @@ func apply(c: Dictionary, data: Dictionary) -> void:
 			p["fav"] = clampi(int(p["fav"]) + int(h["regfav"]), -100, 100)
 	if h.has("say"):
 		note(str(h["say"]))
+	if h.has("pop"):
+		var pp: Array = h["pop"]
+		add_pop(int(pp[0]), float(pp[1]))
 	if bool(h.get("join", false)):
 		# 新弟子就是这位求仙者：改名、记下出身与性格；江湖上换一个人顶他的位置
 		var ds: Array = rt.state["disciples"]

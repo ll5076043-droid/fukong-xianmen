@@ -1516,10 +1516,11 @@ func _bad_color() -> Color:
 	return Color("ffb26b") if AppSettings.get_b("colorblind") else Color("edba8c")
 
 
-const WHATS_NEW := """· 凡间供奉：本宗领地里州府、武馆、车马行、商帮每日按自身势力和对本宗的好感交灵石，越强越亲近交得越多；战乱时减半
-· 四方平均好感太低会离心：拒交供奉，州中繁荣逐日下降；帮他们除妖、调停恩怨、免供奉都能挽回
-· 掌事人对本宗的好恶会带动他那一方势力；九州页州中人物卡显示该州每日供奉和昨日九州合计
-· 上一版：两界互通，64 位各有性格的凡人、武者与修士，天道按性格派事，云海小字标注"""
+const WHATS_NEW := """· 九州人口：每州有了人口（万人），开局按城池、坊市、凶险和繁荣定下，九州合计约六七百万
+· 每日增减：繁荣高慢慢涨，人多了涨得慢；战火每日掉约 1.5%，灾害掉约 0.8%；妖兽袭村不去救，人口折损
+· 人口影响供奉与收徒：人口越多的本宗领地交的供奉越多（100 万为常数，最少 0.4 倍、最多 2 倍），求仙者也更常从人多的州来
+· 九州页州中人物卡显示该州人口、昨日增减和九州合计
+· 上一版：凡间供奉按势力与好感每日交灵石"""
 
 
 ## v103：州中人物（凡人四方势力的掌事、路过的武者、驻在此州的修士），各有性格与对本宗的好感；可当面交谈
@@ -1537,12 +1538,14 @@ func realm_people_card(r: int) -> void:
 		if pw.has(k):
 			orgs.append("%s 势%d" % [str(pw[k]["org"]), int(pw[k]["pow"])])
 	lab(content, "　".join(PackedStringArray(orgs)), 16, UiTheme.DIM)
+	var pdl := float((R.st().get("popd", {}) as Dictionary).get(str(r), 0.0))
+	lab(content, "人口 %.1f 万（昨日 %s%.1f 万）· 九州合计 %.0f 万" % [R.pop(r), "+" if pdl >= 0.0 else "-", absf(pdl), R.total_pop()], 17, UiTheme.TEXT)
 	if WorldCore.is_player(runtime.world.W["regions"][r]["own"]):
 		var t: Dictionary = R.tribute_of(r)
 		if bool(t["unrest"]):
 			lab(content, "凡间供奉：四方离心，拒交供奉，州中繁荣日减（多帮他们除妖、调停可挽回）", 17, UiTheme.SEAL)
 		else:
-			lab(content, "凡间供奉：每日 %d 灵石（势越强、对本宗越亲近越多）· 昨日九州合计 %d" % [int(t["stone"]), int(R.st().get("trib", 0))], 17, UiTheme.GOLD)
+			lab(content, "凡间供奉：每日 %d 灵石（人口越多、势越强、对本宗越亲近越多）· 昨日九州合计 %d" % [int(t["stone"]), int(R.st().get("trib", 0))], 17, UiTheme.GOLD)
 	else:
 		lab(content, "凡间供奉：此州归入本宗后，四方按势力与好感每日供奉灵石", 16, UiTheme.DIM)
 	for n in people:
