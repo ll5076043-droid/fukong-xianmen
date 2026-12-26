@@ -35,7 +35,7 @@ static func source_text(s: String) -> String:
 	for i in s.length():
 		var c := s[i]
 		if comment:
-			if c == "\\n":
+			if c == "\n":
 				comment = false
 				out += c
 			continue
@@ -43,7 +43,7 @@ static func source_text(s: String) -> String:
 			out += c
 			if escaped:
 				escaped = false
-			elif c == "\\\\":
+			elif c == "\\":
 				escaped = true
 			elif c == '"':
 				quoted = false
