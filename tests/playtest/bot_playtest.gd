@@ -51,7 +51,10 @@ func run() -> void:
 	var max_realm_t := {}
 	for sec in total:
 		rt.sim.step()
+		var d_b := float(rt.world.W["d"])
 		rt.world.frame(1.0, 1)
+		if rt.realms != null:
+			rt.realms.frame(float(rt.world.W["d"]) - d_b)
 		var acted := false
 		if sec % 2 == 0:
 			if rt.actions.upgrade_sect() == "":
@@ -120,12 +123,22 @@ func run() -> void:
 				L("t=%5dm 首位弟子达境界 %d" % [sec/60, r])
 		if sec % 1800 == 0 and sec > 0:
 			var s := rt.state
+			if rt.realms != null:
+				var R: Realms = rt.realms
+				var rus := []
+				for r in 9:
+					rus.append(snappedf(float(R.settlement(r)["ru"]), 0.01))
+				L("        两界: 人口%.0f万 昨日供奉%d 石 ruin=%s 累计供奉%d" % [R.total_pop(), int(R.st().get("trib", 0)), str(rus), int(R.st().get("trib_sum", 0))])
 			L("t=%5dm 日%d 阶%d rep=%d 弟子%d 建筑%d 石%d 木%d 药%d 丹%d 灵气%d" % [sec/60, int(s["day"]), int(s["level"]), int(s["rep"]), s["disciples"].size(), s["buildings"].size(), int(s["res"]["stone"]), int(s["res"]["wood"]), int(s["res"].get("herb",0)), int(s["res"].get("pill",0)), int(s["res"].get("qi",0))])
 	L("SUMMARY level_times(min)=%s" % str(lv_t.keys().map(func(k): return "%d:%d" % [k, int(lv_t[k])/60])))
 	L("SUMMARY idle_checks=%d/%d events_resolved=%d upgrades=%d" % [idle, total/2, evs, upg])
 	L("SUMMARY capped_secs=%s" % str(capped))
 	L("SUMMARY realm_first(min)=%s" % str(max_realm_t.keys().map(func(k): return "%d:%d" % [k, int(max_realm_t[k])/60])))
 	L("SUMMARY unify owned=%d sieges=%d unified=%s ach=%s" % [rt.world.owned_count(), sieges, str(rt.state.get("unified", "no")), str(rt.state["ach"].keys())])
+	for r in 9:
+		var rg: Dictionary = rt.world.W["regions"][r]
+		L("SUMMARY reg %d %s own=%s war=%s dis=%s pros=%s" % [r, rt.world.defs["REG"][r]["name"], str(rg["own"]), str(rg["war"]), str(rg["dis"]), str(rg["pros"])])
+	L("SUMMARY wars=%s" % str(rt.world.W["wars"]))
 	L("SUMMARY world: wars=%d missions=%d day=%d" % [rt.world.W["wars"].size(), rt.world.W["missions"].size(), int(rt.state["day"])])
 	var f := FileAccess.open("/tmp/bot_play.txt", FileAccess.WRITE); f.store_string("\n".join(log_lines)); f.close()
 	print("BOT_DONE")
