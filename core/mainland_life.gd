@@ -1368,7 +1368,7 @@ func _mojie_state() -> void:
 		sm.name = "MoSmoke%d" % k
 		var m2 := sm.material_override as ShaderMaterial
 		m2.set_shader_parameter("tint", Color(0.10, 0.06, 0.12, 0.85))
-		m2.set_shader_parameter("fire_col", Color(0.75, 0.2, 1.0))
+		m2.set_shader_parameter("fire_col", {"xin": Color(0.85, 0.75, 1.0), "yao": Color(1.0, 0.38, 0.12)}.get(_mo_k, Color(0.75, 0.2, 1.0)))
 		mojie.add_child(sm)
 
 
