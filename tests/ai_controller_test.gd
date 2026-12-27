@@ -207,6 +207,12 @@ func run() -> void:
 	ai.tick()
 	await wait_busy("td", 15.0)
 	check(not ai.busy.has("td") and int(rt.world.W["ai"]["td"].get("n", 0)) >= 1, "tick triggers scheduled TD when due")
+	# v110：离线行商按点名的货报价；“今日”预算按真实日期
+	var ofr: Dictionary = ai.offline_reply(ai.npc_of("merchant"), "我要买二十份灵草")
+	check(str((ofr.get("outcome", [{}]) as Array)[0].get("good", "")) == "herb", "offline merchant offers the named good (v110)")
+	ai._roll_stats()
+	check(str(ai.stats.get("day", "")) == Time.get_date_string_from_system(), "budget day is the real date (v110)")
+	check(ai._inflight == 0, "no request left in flight (v110)")
 	# ---------------------------------------------------------- J. hygiene ----
 	var final_raw := FileAccess.get_file_as_string(ai.config_path())
 	check(not final_raw.contains(KEY), "persisted config still keyless after tests")

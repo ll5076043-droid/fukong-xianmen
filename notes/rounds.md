@@ -243,3 +243,8 @@ Plan/done:
 - Live test tests/ai_live2_test.gd (env FUKONG_AI_KEY/BASE/MODEL/EXTRA; via /workspace/work/relay.py 8791 → api.megaseek.dev, egress injects key; relay now HTTP/1.1 chunked — Godot HTTPRequest read 0 bytes from the HTTP/1.0 close-delimited relay).
 - Fixes: offline_reply realm branch (was crash n["d"]); npc_apply realm relation → Realms._fav with daily caps; OUT["realm"]; AiSse/normalize_provider fall back to tool_calls arguments (MegaSeek sometimes answers that way); _schema_line cap match by key (delta: swallowed a: → faction.relation lacked a); norm_actions reads action name from text/title.
 - Live results: 11/11 pass; latency 6–54 s per call (provider), occasional 429 "free path unavailable".
+
+## v111 (2026-12-27) — owner d43c673b "继续" (AI live test round 2)
+- tests/ai_live3_test.gd: leader peace/ally, merchant bargain + deal_exec, disciple, leader visit (m.visit), lowCost+non-stream, auto 40 days.
+- Fixes: _chat serialized via _inflight (provider 429 concurrent limit; single _chat_id); retry 429 ×2 (2 s, 5 s), 502/503/504 ×1; budget day = real date (was game day → no limit at speed); offline merchant honours named good.
+- MegaSeek free tier very unstable at 22:00 CST: many 504 "upstream request deadline exceeded" at 15 s and 429.

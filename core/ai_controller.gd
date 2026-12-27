@@ -63,6 +63,7 @@ var cfg: Dictionary = {}
 var stats: Dictionary = {}
 var busy: Dictionary = {}
 var _chat_id := -1
+var _inflight := 0
 
 static func clip(t: Variant, n: int) -> String:
 	var s := str(t if t != null else "")
@@ -171,13 +172,14 @@ func offline_why() -> String:
 
 # ----------------------------------------------------------------- stats ----
 func _roll_stats() -> void:
-	var d := DayClock.vday_f(float(runtime.world.W["d"])) if runtime and runtime.world else 0
-	if int(stats.get("day", -1)) != d:
+	# v110：“今日”按手机上的真实日期算（原来按游戏日，加速时每几十秒就清零，等于没有上限）
+	var d := Time.get_date_string_from_system()
+	if str(stats.get("day", "")) != d:
 		stats["day"] = d
 		stats["calls"] = 0; stats["tin"] = 0; stats["tout"] = 0; stats["fail"] = 0
 
 func load_stats() -> void:
-	stats = {"day": -1, "calls": 0, "tin": 0, "tout": 0, "fail": 0, "allCalls": 0, "allTok": 0, "lastErr": "", "lastOk": ""}
+	stats = {"day": "", "calls": 0, "tin": 0, "tout": 0, "fail": 0, "allCalls": 0, "allTok": 0, "lastErr": "", "lastOk": ""}
 	var raw := FileAccess.get_file_as_string(config_path())
 	if raw.is_empty(): return
 	var parsed: Variant = JSON.parse_string(raw)
@@ -338,9 +340,27 @@ func _chat(messages: Array, opts: Dictionary = {}) -> Dictionary:
 	var stream: bool = bool(cfg.get("stream", true)) and opts.get("stream", true) != false
 	var rq := build_req(messages, opts, stream)
 	var t0 := Time.get_ticks_msec()
-	var id := transport.request(str(rq.url), rq.body, int(cfg.timeout) * 1000, rq.headers)
-	_chat_id = id
-	var r: Array = await transport.wait(id)
+	# v110：同一时刻只发一个请求（实测天道、史官、来访润色同时发出，服务商回 429 并发上限；_chat_id 也只记得一个）
+	var wq := 0
+	while _inflight > 0 and wq < 240 and transport.is_inside_tree():
+		await transport.get_tree().create_timer(0.25).timeout
+		wq += 1
+	_inflight += 1
+	var r: Array = []
+	var tries := 0
+	while true:
+		var id := transport.request(str(rq.url), rq.body, int(cfg.timeout) * 1000, rq.headers)
+		_chat_id = id
+		r = await transport.wait(id)
+		var st0 := int(r[0])
+		# v110：429 限流、502/503/504 网关超时（实测 MegaSeek 15 秒 deadline exceeded）退避重试两次
+		# 网关超时本身就等了十几秒，只再试一次；429 回得快，可试两次
+		if st0 in [429, 502, 503, 504] and tries < (2 if st0 == 429 else 1) and transport.is_inside_tree():
+			tries += 1
+			await transport.get_tree().create_timer(2.0 if tries == 1 else 5.0).timeout
+			continue
+		break
+	_inflight -= 1
 	var status := int(r[0]); var body := str(r[1]); var error := str(r[2])
 	if status == -3: return {"ok": false, "err": "已取消", "code": "cancel"}
 	if status == 400 and stream:
@@ -1034,6 +1054,10 @@ func offline_reply(n: Dictionary, text: String) -> Dictionary:
 	elif n["kind"] == "merchant":
 		var gk: Array = w.defs["GK"]
 		var g: String = gk[runtime.world.model.ri(0, gk.size() - 1)]
+		# v110：宗主点名要的货优先（实测问灵草，离线却报灵木）
+		for pr in [["core", "妖丹"], ["herb", "灵药|灵草|药草|草药"], ["wood", "灵木|木"], ["pill", "灵丹|丹"], ["iron", "玄铁|铁"], ["silk", "云锦|锦|绸"], ["tea", "灵茶|茶"], ["talis", "符"]]:
+			if gk.has(pr[0]) and _re(str(pr[1])).search(t) != null:
+				g = str(pr[0]); break
 		var big := num(w.defs["GOODS"][g].get("base", 0), 0) >= 30
 		var q := 4 if big else 20
 		r["reply"] = "今日" + str(w.defs["GOODS"][g]["n"]) + "有货，看你面善，九折给你。"
