@@ -144,7 +144,7 @@ func run() -> void:
 			relic = str(out.get("relic", ""))
 			break
 	var cult0 := float(w.W["buffs"]["cult"])
-	ok("deep_relic", cleared and relic == "青冥玉简" and w.deep_relics().has(1), relic)
+	ok("deep_relic", cleared and relic == "青霄玉简" and w.deep_relics().has(1), relic)
 	# 再通一次不再给
 	# ---- 存档往返
 	R.mj()["k"] = "yao"

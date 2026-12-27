@@ -2,10 +2,10 @@ class_name WorldExpedition
 extends WorldTourney
 const ENCOUNTERS := {"beast": {"n": "妖兽巢穴", "ic": "🐺", "fight": 1.0, "wit": -0.05, "loot": {"herb": 14, "stone": 40}}, "array": {"n": "上古阵法", "ic": "🔯", "fight": 0.9, "wit": 0.15, "loot": {"qi": 60, "stone": 30}}, "vault": {"n": "前人宝库", "ic": "💰", "fight": 1.0, "wit": 0.15, "loot": {"stone": 90, "pill": 1}}, "rival": {"n": "他派探子", "ic": "🥷", "fight": 1.0, "wit": 0.0, "loot": {"stone": 60, "rep": 6}}, "spring": {"n": "灵泉洞天", "ic": "⛲", "fight": 1.2, "wit": 0.1, "loot": {"qi": 80, "herb": 10}}, "boss": {"n": "秘境守护者", "ic": "🐉", "fight": 1.0, "wit": 0.0, "loot": {"stone": 260, "pill": 4, "qi": 150, "rep": 30}}}
 ## v111：仙阶秘境深层。登第 k 重仙阶即开第 k 层深渊，守护者与遗宝各不相同；首通得遗宝（永久）
-const DEEP := [{}, {"boss": "青冥古魂", "relic": "青冥玉简", "d": "修炼 +5%", "acts": [["player.buff", {"k": "cult", "amt": 5, "days": 0}]]},
+const DEEP := [{}, {"boss": "青霄古魂", "relic": "青霄玉简", "d": "修炼 +5%", "acts": [["player.buff", {"k": "cult", "amt": 5, "days": 0}]]},
 	{"boss": "镇岳石灵", "relic": "镇岳鼎", "d": "守御 +30", "acts": [["player.buff", {"k": "def", "amt": 30, "days": 0}]]},
 	{"boss": "太虚泉妖", "relic": "太虚灵泉", "d": "声望 +3000、灵丹 +60", "acts": [["player.res", {"res": "rep", "amt": 3000}], ["player.res", {"res": "pill", "amt": 60}]]},
-	{"boss": "九幽冥凰", "relic": "冥凰羽", "d": "修炼 +5%", "acts": [["player.buff", {"k": "cult", "amt": 5, "days": 0}]]},
+	{"boss": "九幽火凰", "relic": "火凰羽", "d": "修炼 +5%", "acts": [["player.buff", {"k": "cult", "amt": 5, "days": 0}]]},
 	{"boss": "玄武古甲", "relic": "玄武甲", "d": "守御 +40", "acts": [["player.buff", {"k": "def", "amt": 40, "days": 0}]]},
 	{"boss": "斩魔剑魄", "relic": "斩魔剑", "d": "镇压魔劫胜算 +10%", "acts": []},
 	{"boss": "星河蛟王", "relic": "星河图", "d": "修炼 +8%", "acts": [["player.buff", {"k": "cult", "amt": 8, "days": 0}]]},
