@@ -222,3 +222,9 @@ Plan/done:
 ## v106 (2026-12-27) — owner 182bcc6d "可以": 村镇兴衰
 - Realms.settlements() S.rm.bld {r: h built, up upgraded, ru ruined}; grow_towns() daily: targets h=clamp(pop/150,0.3,1), up=clamp((pros-50)/40)*clamp(pop/120); +0.02/+0.015 per day when no war; war ru+0.06, disaster +0.02, peace -0.025 (pros>=35). Beast pop loss adds ruin. town_word() → UI "乡野" line.
 - Mainland villages: 14 slots each (inner 5-9 + outer ring), per-slot MultiMesh in base/up/ruin sets (VIL_UP map, slot 0 → sh_market_age4 when up>0.7), ruin = squashed tilted charcoal override; apply_villages(st) via MainlandLife._town_state (also villager n scaled by pop_k and ruin, smoke columns ≤12). Tests r33 (+5) r34 (+4), shots tests/r35_shots.gd.
+
+## v107 (2026-12-27) — owner 15b81b82 "全都修" (loop audit fixes)
+- WorldExtended.end_landless_wars() called from WorldVisits.world_tick (not JS_COMPAT): any war with a landless non-player side ends (relation floor -30, chron). Fixes 豫州 war=1 forever.
+- Realms: relief(r) (cost 300+100L stone,150 wood; ru-0.3, pros+8, pop+1.5%, fav+6, karma+1; 3-day gap), build_palace(r) (L>=4, owned, no war; costs 4000/1500/50, 7000/2500/100, 12000/4000/180; +10 rep/day/level, tribute ×(1+0.5lv), settlement targets +, pop growth +0.1%/lv); tribute overflow → rep (5:1). Commands relief/palace; UI buttons on RealmPeople card. MainlandLife._palace_state temple model outside city (sh_temple_age3..5).
+- SectSim: market buys wood with spare stone (1.5:1, ≤0.5×tr_m/s) when wood < max(30% cap, next level wood cost).
+- Bot playtest (10h): wars end 0, all pros ~100, palaces all lv3 by ~265 min, tribute total 5315 (was 695); after ~4.5h resources cap again (content end). 3→4 still ~70 min in bot (bot greedy upgrades eat wood).

@@ -1516,12 +1516,12 @@ func _bad_color() -> Color:
 	return Color("ffb26b") if AppSettings.get_b("colorblind") else Color("edba8c")
 
 
-const WHATS_NEW := """· 大陆村镇会自己长：每个村子留了外圈屋位，本州人口多了乡民就往外盖新房（人口 150 万时盖满）
-· 繁荣又人多的州，老房翻成更好的样式，村口大屋变集市，小村长成市镇
-· 战火每天烧掉一些村舍，灾害也会烧，妖兽袭村不救烧得更多：焚毁的屋舍塌成焦黑废墟，重的州有几处村子冒黑烟
-· 太平且繁荣时乡民慢慢重建，废墟变回房子
-· 村民多少跟本州人口走（最多两倍），焚毁后变少；九州页州中人物卡多一行“乡野”说明村镇近况
-· 上一版：九州人口"""
+const WHATS_NEW := """· 势力失尽疆土后自动罢兵：不再让豫州永远挂着战火、山下村子一直烧
+· 赈济重建：九州页每州可开仓赈济（灵石+木材），焚毁屋舍重建、繁荣 +8、当地凡间好感 +6、人口小涨，同州隔 3 日一次
+· 州仙宫：宗门 4 阶起，可在本宗领地修三级州仙宫（灵石、木材、灵丹消耗逐级加大），州城外立起殿宇；每级每日声望 +10、本州供奉 +50%、村镇更兴旺、人口长得快
+· 凡间供奉装不下时折成声望（5 灵石 1 点），不再浪费
+· 坊市会在木材不够升阶时，用富余灵石买木（1.5 灵石换 1 木）
+· 上一版：村镇兴衰"""
 
 
 ## v103：州中人物（凡人四方势力的掌事、路过的武者、驻在此州的修士），各有性格与对本宗的好感；可当面交谈
@@ -1542,6 +1542,17 @@ func realm_people_card(r: int) -> void:
 	var pdl := float((R.st().get("popd", {}) as Dictionary).get(str(r), 0.0))
 	lab(content, "人口 %.1f 万（昨日 %s%.1f 万）· 九州合计 %.0f 万" % [R.pop(r), "+" if pdl >= 0.0 else "-", absf(pdl), R.total_pop()], 17, UiTheme.TEXT)
 	lab(content, "乡野：" + R.town_word(r), 16, UiTheme.DIM)
+	var rc: Dictionary = R.relief_cost()
+	var rwhy: String = R.relief_block(r)
+	action("赈济重建 · 灵石%d 木%d%s" % [int(rc["stone"]), int(rc["wood"]), "" if rwhy == "" else "（" + rwhy + "）"], "relief", {"r": r}, rwhy == "")
+	var plv: int = R.palace_lvl(r)
+	if WorldCore.is_player(runtime.world.W["regions"][r]["own"]) or plv > 0:
+		if plv >= Realms.PALACE_MAX:
+			lab(content, "州仙宫三级：每日声望 +30，本州供奉 +150%", 16, UiTheme.TEXT)
+		else:
+			var pc: Dictionary = Realms.PALACE_COST[plv + 1]
+			var pwhy: String = R.palace_block(r)
+			action("修州仙宫 %d 级 · 灵石%d 木%d 丹%d%s" % [plv + 1, int(pc["stone"]), int(pc["wood"]), int(pc["pill"]), "" if pwhy == "" else "（" + pwhy + "）"], "palace", {"r": r}, pwhy == "", "确认修建？每级每日声望 +10、本州供奉 +50%、村镇更兴旺。")
 	if WorldCore.is_player(runtime.world.W["regions"][r]["own"]):
 		var t: Dictionary = R.tribute_of(r)
 		if bool(t["unrest"]):

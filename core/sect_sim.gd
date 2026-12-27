@@ -596,6 +596,18 @@ func sim_tick() -> void:
 		res["wood"] -= sell_w
 		rate["stone"] += sell_h * 2.0 + sell_w * 1.2
 		S["stats"]["sold"] = S["stats"].get("sold", 0.0) + sell_h + sell_w
+		# v107：木材不够升阶（或不到三成仓储）时，坊市用富余灵石买木（1.5 灵石换 1 木）
+		if not WorldExtended.JS_COMPAT:
+			var nx2: Variant = _nx()
+			var want := 0.3 * res_cap("wood")
+			if nx2 != null and nx2.has("cost"):
+				want = maxf(want, float(nx2["cost"].get("wood", 0.0)))
+			var spare: float = float(res["stone"]) - mkt_keep() - 200.0
+			if res["wood"] < want and spare > 0.0:
+				var buy: float = minf(minf(0.5 * tr_m, want - float(res["wood"])), spare / 1.5)
+				res["stone"] -= buy * 1.5
+				rate["wood"] += buy
+				S["stats"]["bought"] = S["stats"].get("bought", 0.0) + buy
 	var prev := {"stone": res["stone"], "wood": res["wood"], "herb": res["herb"], "pill": res["pill"]}
 	res["wood"] = maxf(0.0, res["wood"] + (rate["wood"] - use["wood"] * ratio + tr["wood"] * trr))
 	res["stone"] = maxf(0.0, res["stone"] + rate["stone"] - tr_use * trr)

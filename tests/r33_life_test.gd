@@ -72,6 +72,17 @@ func run() -> void:
 		if int(g["r"]) == rr:
 			nv1 += int(g["n"])
 	ok("vil_ruin", int(ml.vil_shown["ruin"]) > 10 and L.town_smoke_count >= 1 and nv1 < nv0, "%s smoke %d folk %d->%d" % [str(ml.vil_shown), L.town_smoke_count, nv0, nv1])
+	# v107：州仙宫立在州城外
+	var pr := -1
+	for k in ml.cities:
+		pr = int(k)
+		break
+	R.palaces()[str(pr)] = 2
+	L.sync()
+	ok("palace_model", L.palace_count == 1 and L.palace_node.get_child_count() == 1, str(L.palace_count))
+	R.palaces().clear()
+	L.sync()
+	ok("palace_cleared", L.palace_count == 0, str(L.palace_count))
 	R.st().erase("bld")
 	L.sync()
 	ok("vil_restore", int(ml.vil_shown["ruin"]) == 0 and L.town_smoke_count == 0, str(ml.vil_shown))

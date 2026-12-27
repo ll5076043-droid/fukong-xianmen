@@ -120,6 +120,14 @@ func run(id: String, p: Dictionary = {}) -> Dictionary:
 		"competition": return result(a.competition())
 		"commission": return result(a.complete_commission(int(p["index"])))
 		"world_act": return w.act(p["name"], p.get("params", {}), "player")
+		"relief":
+			if runtime.realms == null: return result(false, "旧版规则下不可用")
+			var rr: Dictionary = runtime.realms.relief(int(p["r"]))
+			return result(bool(rr["ok"]), str(rr["text"]))
+		"palace":
+			if runtime.realms == null: return result(false, "旧版规则下不可用")
+			var rp: Dictionary = runtime.realms.build_palace(int(p["r"]))
+			return result(bool(rp["ok"]), str(rp["text"]))
 		"dispatch": out = w.dispatch(p["kind"], int(p["r"]), p.get("options", {}))
 		"recall": return result(w.recall(int(p["id"])))
 		"event": return w.resolve_event(int(p["uid"]), int(p["choice"]))

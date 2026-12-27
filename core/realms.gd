@@ -193,7 +193,7 @@ func grow_pop() -> void:
 	st()["popd"] = {}
 	for r in w().W["regions"].size():
 		var reg: Dictionary = w().W["regions"][r]
-		var rate := 0.001 + (float(reg["pros"]) - 50.0) / 50.0 * 0.004
+		var rate := 0.001 + (float(reg["pros"]) - 50.0) / 50.0 * 0.004 + 0.001 * float(palace_lvl(r))
 		if WorldState.truth(reg["war"]):
 			rate -= 0.015
 		if str(reg.get("dis", "")) != "":
@@ -210,7 +210,8 @@ func grow_pop() -> void:
 func _bld_target(r: int) -> Dictionary:
 	var reg: Dictionary = w().W["regions"][r]
 	var p := pop(r)
-	return {"h": clampf(p / 150.0, 0.3, 1.0), "up": clampf((float(reg["pros"]) - 50.0) / 40.0, 0.0, 1.0) * clampf(p / 120.0, 0.0, 1.0)}
+	var pl := float(palace_lvl(r))
+	return {"h": clampf(p / 150.0 + 0.1 * pl, 0.3, 1.0), "up": clampf(clampf((float(reg["pros"]) - 50.0) / 40.0, 0.0, 1.0) * clampf(p / 120.0, 0.0, 1.0) + 0.15 * pl, 0.0, 1.0)}
 
 
 func settlements() -> Dictionary:
@@ -274,6 +275,91 @@ func town_word(r: int) -> String:
 	if float(b["h"]) > float(_bld_target(r)["h"]) - 0.01 and float(b["up"]) >= float(_bld_target(r)["up"]) - 0.01:
 		return "村落安稳"
 	return "乡民在盖新房"
+
+
+# ---------------- v107：赈济重建、州仙宫（后期的灵石木材去处） ----------------
+
+const RELIEF_GAP := 3.0           # 同一州两次赈济至少隔几日
+const PALACE_MAX := 3
+const PALACE_COST := [{}, {"stone": 4000.0, "wood": 1500.0, "pill": 50.0}, {"stone": 7000.0, "wood": 2500.0, "pill": 100.0}, {"stone": 12000.0, "wood": 4000.0, "pill": 180.0}]
+const PALACE_LV := 4              # 宗门几阶起可修
+
+
+func relief_cost() -> Dictionary:
+	return {"stone": 300.0 + 100.0 * float(rt.state["level"]), "wood": 150.0}
+
+
+func relief_block(r: int) -> String:
+	if not enabled():
+		return "旧版规则下不可用"
+	var t := float((st().get("relT", {}) as Dictionary).get(str(r), -INF))
+	if float(w().W["d"]) < t:
+		return "刚赈济过，%d 日后可再赈" % int(ceil(t - float(w().W["d"])))
+	if not rt.sim.can_pay(relief_cost()):
+		return "灵石或木材不足"
+	return ""
+
+
+## 赈济重建：焚毁 -0.3、繁荣 +8、人口 +1.5%、当地四势好感 +6、善业 +1
+func relief(r: int) -> Dictionary:
+	var why := relief_block(r)
+	if why != "":
+		return {"ok": false, "text": why}
+	rt.sim.pay(relief_cost())
+	var rl: Dictionary = st().get("relT", {})
+	rl[str(r)] = float(w().W["d"]) + RELIEF_GAP
+	st()["relT"] = rl
+	var b := settlement(r)
+	b["ru"] = snappedf(maxf(0.0, float(b["ru"]) - 0.3), 0.001)
+	add_pop(r, pop(r) * 0.015)
+	w().act("region.prosperity", {"r": r, "delta": 8}, "rules")
+	w().act("player.karma", {"delta": 1}, "rules")
+	for k in ["gov", "wu", "biao", "shang"]:
+		if (st()["pw"][str(r)] as Dictionary).has(k):
+			var pp: Dictionary = st()["pw"][str(r)][k]
+			pp["fav"] = clampi(int(pp["fav"]) + 6, -100, 100)
+	note("浮空仙门开仓赈济%s，乡民重修屋舍，四方感念。" % reg_name(r), r)
+	return {"ok": true, "text": "已赈济%s：焚毁屋舍重建、繁荣 +8、当地凡间好感 +6" % reg_name(r)}
+
+
+func palaces() -> Dictionary:
+	if not st().get("pal") is Dictionary:
+		st()["pal"] = {}
+	return st()["pal"]
+
+
+func palace_lvl(r: int) -> int:
+	if not enabled():
+		return 0
+	return int(palaces().get(str(r), 0))
+
+
+func palace_block(r: int) -> String:
+	if not enabled():
+		return "旧版规则下不可用"
+	if int(rt.state["level"]) < PALACE_LV:
+		return "宗门 %d 阶起可修州仙宫" % PALACE_LV
+	if not WorldCore.is_player(w().W["regions"][r]["own"]):
+		return "只能在本宗领地修建"
+	if palace_lvl(r) >= PALACE_MAX:
+		return "已是最高级"
+	if WorldState.truth(w().W["regions"][r]["war"]):
+		return "战火之中无法动工"
+	if not rt.sim.can_pay(PALACE_COST[palace_lvl(r) + 1]):
+		return "资源不足"
+	return ""
+
+
+## 州仙宫（三级）：每级 每日声望 +10、本州供奉 +50%、村镇更兴旺、人口增长 +0.1%/日
+func build_palace(r: int) -> Dictionary:
+	var why := palace_block(r)
+	if why != "":
+		return {"ok": false, "text": why}
+	var lv := palace_lvl(r) + 1
+	rt.sim.pay(PALACE_COST[lv])
+	palaces()[str(r)] = lv
+	note("浮空仙门在%s修起%s级州仙宫，香火鼎盛。" % [reg_name(r), ["", "一", "二", "三"][lv]], r)
+	return {"ok": true, "text": "%s州仙宫升至 %d 级" % [reg_name(r), lv]}
 
 
 func npc(id: String) -> Dictionary:
@@ -491,7 +577,7 @@ func tribute_of(r: int) -> Dictionary:
 	if float(fav_sum) / 4.0 < float(UNREST):
 		out["unrest"] = true
 		return out
-	out["stone"] = int(round(tot * pop_k(r)))
+	out["stone"] = int(round(tot * pop_k(r) * (1.0 + 0.5 * float(palace_lvl(r)))))
 	return out
 
 
@@ -507,7 +593,19 @@ func pay_tribute() -> void:
 			continue
 		total += int(t["stone"])
 	var cap := 2000 + 2500 * int(S["level"]) - int(S["res"]["stone"])
+	var raw := total
 	total = clampi(total, 0, maxi(0, cap))
+	# v107：库满装不下的供奉折成声望（5 灵石 1 点），不再白白浪费
+	var over := raw - total
+	st()["trib_over"] = over
+	if over >= 5:
+		w().act("player.res", {"res": "rep", "amt": over / 5}, "rules")
+	# 州仙宫：每座每级每日声望 +10
+	var prep := 0
+	for k in palaces():
+		prep += 10 * int(palaces()[k])
+	if prep > 0:
+		w().act("player.res", {"res": "rep", "amt": prep}, "rules")
 	st()["trib"] = total
 	st()["trib_sum"] = int(st().get("trib_sum", 0)) + total
 	if total > 0:

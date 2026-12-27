@@ -203,6 +203,43 @@ func run() -> void:
 	var ru1 := float(sb["ru"])
 	R.grow_towns()
 	ok("town_rebuilds", float(sb["ru"]) < ru1, str(sb))
+	# v107：赈济、州仙宫、供奉溢出、失地罢兵
+	var Sx: Dictionary = rt.state
+	Sx["res"]["stone"] = 9000.0
+	Sx["res"]["wood"] = 5000.0
+	Sx["res"]["pill"] = 500.0
+	sb["ru"] = 0.5
+	var pros0 := float(rt.world.W["regions"][peace]["pros"])
+	var rl: Dictionary = rt.realms.relief(peace)
+	ok("relief_ok", bool(rl["ok"]) and float(sb["ru"]) < 0.25, str(rl) + str(sb))
+	ok("relief_gap", R.relief_block(peace) != "", R.relief_block(peace))
+	if home >= 0:
+		Sx["level"] = 3
+		ok("palace_need_lv4", R.palace_block(home).find("4") >= 0, R.palace_block(home))
+		Sx["level"] = 4
+		rt.world.W["regions"][home]["war"] = 0
+		var t0 := int(R.tribute_of(home)["stone"])
+		var bp: Dictionary = R.build_palace(home)
+		ok("palace_build", bool(bp["ok"]) and R.palace_lvl(home) == 1 and float(Sx["res"]["stone"]) <= 9000.0 - 4000.0 + 1.0, str(bp))
+		ok("palace_tribute", int(R.tribute_of(home)["stone"]) > t0, "%d -> %d" % [t0, int(R.tribute_of(home)["stone"])])
+		var rep0 := float(Sx["rep"])
+		Sx["res"]["stone"] = float(2000 + 2500 * 4)
+		R.pay_tribute()
+		ok("tribute_overflow_rep", float(Sx["rep"]) >= rep0 + 10.0 and int(R.st().get("trib_over", 0)) > 0, "rep %s -> %s over %s" % [str(rep0), str(Sx["rep"]), str(R.st().get("trib_over"))])
+	var enemy := -1
+	for f in rt.world.W["fac"].size():
+		if bool(rt.world.W["fac"][f]["alive"]) and rt.world.regions_of(f).is_empty():
+			enemy = f
+	if enemy < 0:
+		for f in rt.world.W["fac"].size():
+			if bool(rt.world.W["fac"][f]["alive"]):
+				enemy = f
+				for rg in rt.world.regions_of(f):
+					rg["own"] = "P"
+				break
+	rt.world.W["wars"].append({"a": "P", "b": enemy, "since": rt.world.W["d"], "score": 0})
+	var ended: int = rt.world.end_landless_wars()
+	ok("landless_peace", ended >= 1 and rt.world.war_of("P", enemy).is_empty(), str(ended))
 	# 存档往返
 	var raw: String = rt.export_game()
 	var nm0: String = str(R.npc("m4gov")["n"])

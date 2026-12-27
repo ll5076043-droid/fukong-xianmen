@@ -109,6 +109,15 @@ func run() -> void:
 				if rt.state.has("unified") and not unified_logged:
 					unified_logged = true
 					L("t=%5dm 一统九州！" % [sec/60])
+			if rt.realms != null and not acted:
+				for r in 9:
+					if bool(cmds.run("palace", {"r": r}).get("ok", false)):
+						acted = true
+						L("t=%5dm %s州仙宫 %d 级" % [sec/60, rt.world.defs["REG"][r]["name"], rt.realms.palace_lvl(r)])
+						break
+					if float(rt.realms.settlement(r)["ru"]) > 0.2 and bool(cmds.run("relief", {"r": r}).get("ok", false)):
+						acted = true
+						break
 			for ev in rt.world.W["evq"].duplicate():
 				var r: Dictionary = rt.world.resolve_event(int(ev["uid"]), 0)
 				if bool(r.get("ok", false)): evs += 1
@@ -138,7 +147,7 @@ func run() -> void:
 	for r in 9:
 		var rg: Dictionary = rt.world.W["regions"][r]
 		L("SUMMARY reg %d %s own=%s war=%s dis=%s pros=%s" % [r, rt.world.defs["REG"][r]["name"], str(rg["own"]), str(rg["war"]), str(rg["dis"]), str(rg["pros"])])
-	L("SUMMARY wars=%s" % str(rt.world.W["wars"]))
+	L("SUMMARY wars=%d palaces=%s wood_bought=%d" % [rt.world.W["wars"].size(), str(rt.realms.palaces() if rt.realms else {}), int(rt.state["stats"].get("bought", 0))])
 	L("SUMMARY world: wars=%d missions=%d day=%d" % [rt.world.W["wars"].size(), rt.world.W["missions"].size(), int(rt.state["day"])])
 	var f := FileAccess.open("/tmp/bot_play.txt", FileAccess.WRITE); f.store_string("\n".join(log_lines)); f.close()
 	print("BOT_DONE")

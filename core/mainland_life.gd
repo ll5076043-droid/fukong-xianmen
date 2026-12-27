@@ -760,6 +760,7 @@ func _town_state() -> void:
 		var n := int(round(float(g["n0"]) * R.pop_k(r) * (1.0 - ru * 0.8)))
 		g["n"] = clampi(n, 0, int(g["n0"]) * 2)
 		villager_count += int(g["n"])
+	_palace_state(R)
 	# 焚毁较重的州：几处村子冒黑烟（全图最多 12 处）
 	var sig := ""
 	var hot: Array = []
@@ -788,6 +789,44 @@ func _town_state() -> void:
 			var vp: Vector3 = vs[(i * 7) % vs.size()]
 			town_smoke.add_child(_smoke_col(vp, 26.0, 0.4 if ru > 0.4 else 0.0))
 			town_smoke_count += 1
+
+
+## v107：州仙宫——在州城外立一座殿宇，级越高越大
+var palace_node: Node3D
+var palace_count := 0
+var _pal_sig := ""
+
+
+func _palace_state(R: Realms) -> void:
+	var sig := str(R.palaces())
+	if sig == _pal_sig:
+		return
+	_pal_sig = sig
+	if palace_node == null:
+		palace_node = Node3D.new()
+		palace_node.name = "Palaces"
+		add_child(palace_node)
+	for c in palace_node.get_children():
+		c.queue_free()
+	palace_count = 0
+	if not GlbKit.has("sh_temple_age4"):
+		return
+	for k in R.palaces():
+		var r := int(str(k))
+		var lv := int(R.palaces()[k])
+		if lv <= 0 or not ml.cities.has(r):
+			continue
+		var c := city_pos(r)
+		var a := float(r) * 1.7
+		var pp := c + Vector3(cos(a) * 62.0, 0, sin(a) * 62.0)
+		var mi := MeshInstance3D.new()
+		mi.name = "Palace_%d" % r
+		mi.mesh = GlbKit.mesh("sh_temple_age%d" % (2 + lv) if GlbKit.has("sh_temple_age%d" % (2 + lv)) else "sh_temple_age4")
+		var sc := 5.0 + 1.5 * float(lv)
+		mi.transform = Transform3D(Basis(Vector3.UP, a + PI).scaled(Vector3.ONE * sc), Vector3(pp.x, gy(pp.x, pp.z) - 0.3, pp.z))
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		palace_node.add_child(mi)
+		palace_count += 1
 
 
 # ---------- 分舵 ----------

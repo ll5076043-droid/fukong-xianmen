@@ -116,6 +116,7 @@ func event_weight(id: String) -> float:
 func world_tick() -> void:
 	var before: float = ensure()["lastDay"]
 	core_tick()
+	end_landless_wars()
 	var x := ensure()
 	exp_keep()
 	if day() != x["lastDay"]:

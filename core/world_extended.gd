@@ -404,3 +404,23 @@ func support(f: int, enemy: int, d: Dictionary) -> String:
 			if not mission.is_empty(): mission["took"] = defs["REG"][int(front["id"])]["name"]
 			text += "，" + fname(f) + "乘势夺下" + defs["REG"][int(front["id"])]["name"]
 	return text
+
+
+## v107：失尽疆土的势力（还没覆灭）与谁交战都自动罢兵——不再让豫州永远挂着战火
+func end_landless_wars() -> int:
+	if JS_COMPAT:
+		return 0
+	var n := 0
+	for w in W["wars"].duplicate():
+		for f in [w["a"], w["b"]]:
+			if is_player(f):
+				continue
+			if regions_of(f).is_empty():
+				var other: Variant = w["b"] if same(f, w["a"]) else w["a"]
+				W["wars"].erase(w)
+				set_relation(f, other, maxf(relation(f, other), -30.0))
+				chron("🕊 " + fname(f) + "失尽疆土，残部遁入深山，与" + fname(other) + "罢兵。", "war")
+				n += 1
+				break
+	return n
+

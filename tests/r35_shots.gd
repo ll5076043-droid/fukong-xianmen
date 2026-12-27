@@ -42,4 +42,15 @@ func run() -> void:
 		mv.cam.set_goal(null, 60.0)
 		await wait(40)
 		await snap(out + str(cfg[0]) + ".png")
+	# v107：州仙宫三级
+	var pr := -1
+	for k in L.ml.cities:
+		pr = int(k)
+		break
+	rt.realms.palaces()[str(pr)] = 3
+	L.sync()
+	mv.look_at_point((L.palace_node.get_child(0) as Node3D).global_position)
+	mv.cam.set_goal(null, 90.0)
+	await wait(40)
+	await snap(out + "e_palace.png")
 	quit()
