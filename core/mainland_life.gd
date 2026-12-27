@@ -503,6 +503,24 @@ func _upd_flyers() -> void:
 			_put_flyer(i, pos, dir, col)
 			i += 1
 			envoy_count += 1
+	# v109：镇压魔劫，十名弟子从浮岛直扑天裂
+	strike_count = 0
+	if not _strike.is_empty():
+		var st := (_clock - float(_strike["t0"])) / STRIKE_T
+		var to: Vector3 = _strike["to"]
+		for k in 10:
+			if i >= cap:
+				break
+			var a := float(k) / 10.0 * TAU
+			var dst := to + Vector3(cos(a) * 26.0, -40.0 + float(k % 3) * 8.0, sin(a) * 26.0)
+			var tt := clampf(st * 1.6 - float(k) * 0.03, 0.0, 1.0)
+			var pos := fly_arc(SECT_DEPART, dst, tt)
+			var dir := (fly_arc(SECT_DEPART, dst, minf(tt + 0.01, 1.0)) - pos).normalized() * 10.0 if tt < 1.0 else Vector3(-sin(a + _clock), 0, cos(a + _clock)) * 3.0
+			if tt >= 1.0:
+				pos += Vector3(cos(a + _clock * 1.5) * 6.0, 0, sin(a + _clock * 1.5) * 6.0)
+			_put_flyer(i, pos, dir, OUR_ROBE)
+			i += 1
+			strike_count += 1
 	flyers.multimesh.visible_instance_count = i
 	swords.multimesh.visible_instance_count = i
 	trails.multimesh.visible_instance_count = i
@@ -886,6 +904,7 @@ func sync() -> void:
 	_realm_state()
 	_town_state()
 	_tag_state()
+	_mojie_state()
 
 
 func _process(dt: float) -> void:
@@ -910,6 +929,9 @@ func _process(dt: float) -> void:
 			(army_mm[key]["att"] as Crowd).step(_step)
 		if travel != null:
 			travel.step(_step)
+		if mo_men != null:
+			mo_men.step(_step)
+			mo_wolves.step(_step)
 	for i in range(_puffs.size() - 1, -1, -1):
 		_puffs[i]["t"] = float(_puffs[i]["t"]) - dt
 		if float(_puffs[i]["t"]) <= 0.0:
@@ -929,6 +951,7 @@ func _process(dt: float) -> void:
 	_upd_flyers()
 	_upd_realm()
 	_upd_tags(cam)
+	_upd_mojie()
 
 
 # ---------- v103：两界人物（Realms） ----------
@@ -1090,3 +1113,188 @@ func locate(text: String, kind: String) -> Vector3:
 	if text.contains("浮空仙门"):
 		return city_pos(WorldIsles.HOME)
 	return Vector3.INF
+
+
+# ---------- v109：域外魔潮 ----------
+# 天上一道天裂（rift.gdshader），紫黑魔气从裂口垂到地面；地上魔兵（弟子人物烘焙，压暗）与魔狼（mo_wolf*）
+# 绕州城成群游荡；一条魔蛟在天裂下盘旋；村落冒紫焰黑烟。镇压成功时十名弟子御剑扑下，天裂合拢，一团白光。
+
+const MO_MEN := 30
+const MO_WOLF := 16
+const RIFT_H := 190.0
+const STRIKE_T := 9.0
+
+var mojie: Node3D
+var mo_men: Crowd
+var mo_wolves: Crowd
+var mo_dragon: MeshInstance3D
+var mo_rift: MeshInstance3D
+var mat_mo: ShaderMaterial
+var _dfit := Transform3D()
+var _mo_r := -1
+var _mo_n := -1
+var _mo_c := Vector3.ZERO
+var _strike: Dictionary = {}
+var mojie_count := 0              # 测试读数：魔物个数（魔兵 + 魔狼 + 魔蛟）
+var strike_count := 0
+var rift_open := 0.0
+
+
+func _wolf_frames() -> Array:
+	var out: Array = []
+	for f in 4:
+		var p := "res://models/mainland/mo_wolf%d.res" % f
+		if ResourceLoader.exists(p):
+			out.append(load(p))
+	return out if not out.is_empty() else horse()
+
+
+func _mojie_build() -> void:
+	if mojie != null:
+		return
+	mojie = Node3D.new()
+	mojie.name = "Mojie"
+	add_child(mojie)
+	mat_mo = ShaderMaterial.new()
+	mat_mo.shader = load("res://core/mojie_fig.gdshader")
+	mo_men = Crowd.new(mojie, "MoMen", walk(0), MO_MEN, mat_mo, 1)
+	var mw := mat_mo.duplicate() as ShaderMaterial
+	mw.set_shader_parameter("use_custom", 0.0)
+	mw.set_shader_parameter("glow", Color(1.0, 0.22, 0.35))
+	mo_wolves = Crowd.new(mojie, "MoWolves", _wolf_frames(), MO_WOLF, mw)
+	mo_dragon = MeshInstance3D.new()
+	mo_dragon.name = "MoDragon"
+	mo_dragon.mesh = Prefab.get_mesh("beast_jiao_dragon")
+	_dfit = Prefab.fit("beast_jiao_dragon", 60.0, true)
+	var md := mat_mo.duplicate() as ShaderMaterial
+	md.set_shader_parameter("use_custom", 0.0)
+	md.set_shader_parameter("rim", 2.4)
+	mo_dragon.material_override = md
+	mo_dragon.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mojie.add_child(mo_dragon)
+	mo_rift = MeshInstance3D.new()
+	mo_rift.name = "Rift"
+	var q := QuadMesh.new()
+	q.size = Vector2(1, 1)
+	mo_rift.mesh = q
+	var rm := ShaderMaterial.new()
+	rm.shader = load("res://core/rift.gdshader")
+	mo_rift.material_override = rm
+	mo_rift.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mojie.add_child(mo_rift)
+	mojie.visible = false
+
+
+func _mojie_state() -> void:
+	var R: Realms = runtime.realms
+	if R == null:
+		return
+	var r := R.mojie_at()
+	var n := int(R.mj().get("n", 0))
+	if _mo_n >= 0 and n > _mo_n and int(R.mj().get("win", -1)) >= 0 and _mo_r >= 0:
+		_strike = {"t0": _clock, "to": _mo_c + Vector3(0, RIFT_H, 0), "boom": false}
+	_mo_n = n
+	if r == _mo_r:
+		return
+	_mo_r = r
+	_mojie_build()
+	for c in mojie.get_children():
+		if str(c.name).begins_with("MoSmoke"):
+			c.queue_free()
+	if r < 0:
+		if _strike.is_empty():
+			mojie.visible = false
+		return
+	_mo_c = city_pos(r) if ml.cities.has(r) else focus_of_region(r)
+	mojie.visible = true
+	rift_open = 0.0
+	mo_rift.position = _mo_c + Vector3(0, RIFT_H, 0)
+	mo_rift.scale = Vector3(200.0, 150.0, 1.0)
+	(mo_rift.material_override as ShaderMaterial).set_shader_parameter("seed", float(r) * 3.7)
+	# 魔气垂柱（从天裂到地面）
+	var col := _smoke_col(_mo_c, RIFT_H, 0.0)
+	col.name = "MoSmokeCol"
+	var cm := col.material_override as ShaderMaterial
+	cm.set_shader_parameter("tint", Color(0.20, 0.05, 0.28, 0.75))
+	cm.set_shader_parameter("speed", -0.10)
+	col.mesh.size = Vector2(46.0, RIFT_H)
+	col.position += Vector3(0, -4.0, 0)
+	mojie.add_child(col)
+	# 四周村落起紫焰
+	for k in 5:
+		var a := float(k) / 5.0 * TAU + float(r) * 0.9
+		var p := _mo_c + Vector3(cos(a) * 55.0, 0, sin(a) * 55.0)
+		var sm := _smoke_col(p, 40.0 + float(k % 3) * 10.0, 1.2)
+		sm.name = "MoSmoke%d" % k
+		var m2 := sm.material_override as ShaderMaterial
+		m2.set_shader_parameter("tint", Color(0.10, 0.06, 0.12, 0.85))
+		m2.set_shader_parameter("fire_col", Color(0.75, 0.2, 1.0))
+		mojie.add_child(sm)
+
+
+func _upd_mojie() -> void:
+	mojie_count = 0
+	if mojie == null or not mojie.visible:
+		return
+	var active := _mo_r >= 0
+	if not _strike.is_empty():
+		var st := (_clock - float(_strike["t0"])) / STRIKE_T
+		if st >= 0.62 and not bool(_strike["boom"]):
+			_strike["boom"] = true
+			_flash(_strike["to"])
+		if st >= 0.62:
+			active = false
+		if st >= 1.0:
+			_strike = {}
+			if _mo_r < 0:
+				mojie.visible = false
+				return
+	var c := _mo_c
+	rift_open = move_toward(rift_open, 1.0 if active else 0.0, 0.05)
+	(mo_rift.material_override as ShaderMaterial).set_shader_parameter("open", rift_open)
+	for ch in mojie.get_children():
+		if str(ch.name).begins_with("MoSmoke"):
+			(ch as Node3D).visible = active
+	var shown := active or rift_open > 0.05
+	mo_men.mm.visible_instance_count = MO_MEN if active else 0
+	mo_wolves.mm.visible_instance_count = MO_WOLF if active else 0
+	mo_dragon.visible = shown
+	if not shown:
+		return
+	if active:
+		# 魔兵：三股，绕城外缓缓兜圈，冲向村落又折回
+		for i in MO_MEN:
+			var band := float(i % 3)
+			var a := _clock * (0.05 + band * 0.012) * (1.0 if i % 2 == 0 else -1.0) + float(i) * 0.71
+			var rr := 70.0 + band * 22.0 + sin(_clock * 0.3 + float(i)) * 10.0
+			var p := c + Vector3(cos(a) * rr, 0, sin(a) * rr)
+			p.y = gy(p.x, p.z)
+			var tang := Vector3(-sin(a), 0, cos(a)) * (1.0 if i % 2 == 0 else -1.0)
+			mo_men.put(i, p, atan2(tang.x, tang.z), Color(0.16, 0.04, 0.10), FIG_K * 1.8)
+		# 魔狼：更快，贴着外圈奔跑
+		for i in MO_WOLF:
+			var a := _clock * 0.16 + float(i) * TAU / float(MO_WOLF)
+			var rr := 125.0 + sin(_clock * 0.5 + float(i) * 1.3) * 12.0
+			var p := c + Vector3(cos(a) * rr, 0, sin(a) * rr)
+			p.y = gy(p.x, p.z)
+			var tang := Vector3(-sin(a), 0, cos(a))
+			mo_wolves.put(i, p, atan2(tang.x, tang.z), Color(1, 1, 1), FIG_K * 2.2)
+		mojie_count = MO_MEN + MO_WOLF + 1
+	# 魔蛟：在天裂下盘旋，上下起伏
+	var da := _clock * 0.22
+	var dp := c + Vector3(cos(da) * 70.0, RIFT_H - 40.0 + sin(_clock * 0.7) * 10.0, sin(da) * 70.0)
+	var fwd := Vector3(-sin(da), 0.05 * cos(_clock * 0.7), cos(da))
+	# 模型长轴是 +X（头在 +X 端），与 BeastRaid 同法转 90 度
+	mo_dragon.transform = Transform3D(Basis.looking_at(fwd.normalized(), Vector3.UP), dp) * Transform3D(Basis(Vector3.UP, deg_to_rad(90.0)), Vector3.ZERO) * _dfit
+
+
+func _flash(at: Vector3) -> void:
+	var n := Node3D.new()
+	n.name = "Puff"
+	add_child(n)
+	for k in 4:
+		var s := _smoke_col(at + Vector3(float(k - 2) * 14.0, -60.0, float(k % 2) * 10.0), 70.0, 0.0)
+		(s.material_override as ShaderMaterial).set_shader_parameter("tint", Color(1.0, 0.97, 0.88, 0.75))
+		(s.material_override as ShaderMaterial).set_shader_parameter("speed", 0.3)
+		n.add_child(s)
+	_puffs.append({"node": n, "t": 4.0})

@@ -431,6 +431,7 @@ func defs_home(r: int) -> bool:
 func _mojie_end(d: float) -> void:
 	var m := mj()
 	m["r"] = -1
+	m["win"] = -1
 	m["n"] = int(m["n"]) + 1
 	m["t"] = d + rng.randf_range(float(MJ_GAP[0]), float(MJ_GAP[1]))
 
@@ -458,6 +459,7 @@ func suppress() -> Dictionary:
 		w().act("player.karma", {"delta": 2}, "rules")
 		note("浮空仙门弟子御剑而下，斩尽%s魔潮，天裂合拢。" % reg_name(r), r)
 		_mojie_end(float(w().W["d"]))
+		mj()["win"] = r
 		return {"ok": true, "text": "镇压成功：声望 +%d，第 %d 次魔劫已平" % [rep, n + 1]}
 	var b := settlement(r)
 	b["ru"] = snappedf(minf(1.0, float(b["ru"]) + 0.05), 0.001)

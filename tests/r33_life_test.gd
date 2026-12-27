@@ -198,6 +198,34 @@ func run() -> void:
 	ok("dive_from_map", main._which == "sect" and mv2 != null and mv2.viewing and not main.ui.is_map)
 	main._notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
 	ok("back_key_leaves_view", not mv2.viewing)
+	# v109：域外魔潮画面
+	var L9: MainlandLife = main._cur.mainland.life if main._cur.get("mainland") != null else null
+	if rt.realms != null and L9 != null:
+		var rm := -1
+		for k in L9.ml.cities:
+			if int(k) != WorldIsles.HOME:
+				rm = int(k)
+				break
+		rt.state["ascended"] = true
+		rt.realms.mj()["r"] = rm
+		rt.realms.mj()["d0"] = float(rt.world.W["d"])
+		L9.sync()
+		for i in 10:
+			await process_frame
+		L9._upd_mojie()
+		ok("mojie_view", L9.mojie != null and L9.mojie.visible and L9.mojie_count == MainlandLife.MO_MEN + MainlandLife.MO_WOLF + 1 and L9.mo_men.mm.visible_instance_count == MainlandLife.MO_MEN, "count %d" % L9.mojie_count)
+		ok("mojie_wolf_frames", L9.mo_wolves.fr.size() == 4)
+		var rift_at: Vector3 = L9.mo_rift.position
+		ok("mojie_rift_above", rift_at.y > L9.city_pos(rm).y + 150.0, str(rift_at))
+		rt.realms.mj()["win"] = rm
+		rt.realms.mj()["r"] = -1
+		rt.realms.mj()["n"] = int(rt.realms.mj()["n"]) + 1
+		L9.sync()
+		L9._upd_flyers()
+		ok("mojie_strike", not L9._strike.is_empty() and L9.strike_count == 10, str(L9.strike_count))
+		L9._strike["t0"] = L9._clock - MainlandLife.STRIKE_T - 1.0
+		L9._upd_mojie()
+		ok("mojie_gone", not L9.mojie.visible and L9.mojie_count == 0)
 	ok("rng_untouched", rt.sim.rng_n == rn0)
 	print("R33_LIFE_SUMMARY %d / %d" % [n - fails, n])
 	if fails == 0:

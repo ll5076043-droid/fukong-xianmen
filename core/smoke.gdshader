@@ -4,6 +4,7 @@ render_mode unshaded, blend_mix, depth_draw_never, cull_disabled;
 uniform vec4 tint : source_color = vec4(0.16, 0.15, 0.15, 0.9);
 uniform float fire = 1.0;
 uniform float speed = 0.12;
+uniform vec4 fire_col : source_color = vec4(1.0, 0.45, 0.12, 1.0);
 
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float noise(vec2 p) {
@@ -28,7 +29,7 @@ void fragment() {
 	float a = body * (0.6 + 0.4 * n) * tint.a;
 	vec3 c = tint.rgb;
 	float glow = fire * smoothstep(0.75, 1.0, uv.y) * (1.0 - smoothstep(0.0, 0.6, abs(x)));
-	c = mix(c, vec3(1.0, 0.45, 0.12) * 2.2, glow * (0.6 + 0.4 * n));
+	c = mix(c, fire_col.rgb * 2.2, glow * (0.6 + 0.4 * n));
 	ALBEDO = c;
 	ALPHA = clamp(a + glow * 0.6, 0.0, 1.0);
 }

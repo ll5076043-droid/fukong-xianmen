@@ -234,3 +234,7 @@ Plan/done:
 - Realms 域外魔劫 (st.mj {n,t,r,str,d0}): first 8 days after ascension, then every 10–16 days on a random non-home region; daily ru+0.06, pop-1.2%, pros-3, no tribute; leaves after 8 days. suppress (pill 30+10n, stone 800+200n; chance(player_power×(1+0.15xj), 600+260n)); win rep 600+150n, pill 20+5n, karma+2. World page MojieCard.
 - Save bug fixed: isle_pick/xt/grow were never saved (since v101). SaveData now writes data.gx {isle_pick, xt, grow, xj} (not JS_COMPAT).
 - Bot 14h: xj 6 by 732 min (rep gate ~2h per tier), 33 魔劫 suppressed, late odds ~20–40%.
+
+## v109 (2026-12-27) — owner 9e63276f "可以" (魔潮 visuals)
+- MainlandLife v109 section: Mojie node (rift billboard core/rift.gdshader at city+190, miasma column smoke tint purple, 5 purple-fire smokes, Crowd MoMen 30 (fig walk, core/mojie_fig.gdshader), MoWolves 16 (models/mainland/mo_wolf0-3.res baked by `ONLY=wolf tools/bake_figures.gd` from models/beasts/wolf.glb Gallop), MoDragon (beast_jiao_dragon, 60 m)). Strike: Realms mj.win set on win -> 10 flyers via _upd_flyers, white flash at 0.62 of STRIKE_T 9 s, rift closes.
+- smoke.gdshader gained fire_col uniform (default orange). Tests r33 +5 (43/43). Shots tests/r36_shots.gd.

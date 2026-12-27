@@ -20,6 +20,11 @@ func run() -> void:
 	DiscipleAnim.char_assets()
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(OUT))
 	var n := 0
+	if OS.get_environment("ONLY") == "wolf":
+		n += _wolf()
+		print("BAKE_FIGURES_DONE ", n)
+		quit()
+		return
 	# 步行四帧（男/女）、站立、御剑站姿、持兵器站立（围城）
 	for g in 2:
 		var ch: Node3D = DiscipleAnim.instantiate_character(g, false)
@@ -37,6 +42,7 @@ func run() -> void:
 		n += int(_save(_pose(ch, ap, "Spell_Simple_Idle_Loop", 0.4), "fig_fly_%d" % g))
 		ch.queue_free()
 	n += _horse()
+	n += _wolf()
 	print("BAKE_FIGURES_DONE ", n)
 	quit()
 
@@ -199,6 +205,40 @@ func _horse() -> int:
 	return n
 
 
+## v109：域外魔潮里的魔狼（宗门护山狼同一模型 models/beasts/wolf.glb，Quaternius CC0），奔跑四帧；颜色运行时由魔物着色器压暗
+func _wolf() -> int:
+	var ps := load("res://models/beasts/wolf.glb") as PackedScene
+	if ps == null:
+		print("FAIL wolf load")
+		return 0
+	var h: Node3D = ps.instantiate()
+	root.add_child(h)
+	var ap := h.find_child("AnimationPlayer", true, false) as AnimationPlayer
+	var clip := ""
+	for want in ["gallop", "run", "walk"]:
+		for c in ap.get_animation_list():
+			if clip == "" and str(c).to_lower().contains(want):
+				clip = str(c)
+	print("wolf clips ", ap.get_animation_list(), " use ", clip)
+	var L := ap.get_animation(clip).length
+	var n := 0
+	_keep_col = true
+	_height = 1.1
+	for f in 4:
+		ap.play(clip)
+		ap.seek(L * float(f) / 4.0, true)
+		ap.advance(0.0)
+		n += int(_save(_pose_generic(h), "mo_wolf%d" % f))
+	_keep_col = false
+	_height = 1.6
+	h.queue_free()
+	return n
+
+
+var _keep_col := false
+var _height := 1.6
+
+
 func _pose_generic(h: Node3D) -> ArrayMesh:
 	var inv := h.global_transform.affine_inverse()
 	var P := PackedVector3Array()
@@ -214,7 +254,7 @@ func _pose_generic(h: Node3D) -> ArrayMesh:
 			var mat := m.get_active_material(s) as BaseMaterial3D
 			var col := mat.albedo_color if mat != null else Color(0.8, 0.8, 0.8)
 			# 白马太显眼：浅色毛皮改栗色，鬃毛、蹄子保持深色
-			if col.get_luminance() > 0.6:
+			if col.get_luminance() > 0.6 and not _keep_col:
 				col = Color(0.50, 0.33, 0.20)
 			col.a = 0.0
 			var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
@@ -261,7 +301,7 @@ func _pose_generic(h: Node3D) -> ArrayMesh:
 	var bb := AABB()
 	for i in P.size():
 		bb = AABB(P[i], Vector3.ZERO) if i == 0 else bb.expand(P[i])
-	var s := 1.6 / maxf(bb.size.y, 0.01)
+	var s := _height / maxf(bb.size.y, 0.01)
 	for i in P.size():
 		P[i] = Vector3(P[i].x - bb.get_center().x, P[i].y - bb.position.y, P[i].z - bb.get_center().z) * s
 	return _decimate(P, Nn, C, I, 1200)
