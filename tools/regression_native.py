@@ -34,7 +34,7 @@ def gd(script):
 
 
 # 3a 原生部分
-run('ai_security', gd('tests/ai_security_test.gd'), 'AI_SECURITY_ALL_PASS 32')
+run('ai_security', gd('tests/ai_security_test.gd'), 'AI_SECURITY_ALL_PASS 34')
 subprocess.run([sys.executable, 'tools/prepare_ai_android.py'], cwd=root, check=True, capture_output=True)
 out = Path('/tmp/fukong-ai-java-tests'); out.mkdir(parents=True, exist_ok=True)
 src = root / 'android_ai/src/main/java/com/fukong/xianmen'

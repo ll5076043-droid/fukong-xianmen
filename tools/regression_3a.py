@@ -10,7 +10,7 @@ def run(name,cmd,marker,timeout=45):
  assert p.returncode==0 and marker in text and 'SCRIPT ERROR' not in text and '\nERROR:' not in text,(name,text[-4000:])
  print('PASS',name,marker,flush=True)
 run('policy',[sys.executable,'tools/ai_policy_check.py'],'AI_POLICY_ALL_PASS 74 scenarios 134 checks')
-run('security',[godot,'--headless','--path','.', '--script','tests/ai_security_test.gd'],'AI_SECURITY_ALL_PASS 32')
+run('security',[godot,'--headless','--path','.', '--script','tests/ai_security_test.gd'],'AI_SECURITY_ALL_PASS 34')
 out=home/'work/ai-java-tests';out.mkdir(parents=True,exist_ok=True)
 src=root/'android_ai/src/main/java/com/fukong/xianmen'
 p=subprocess.run(['javac','-classpath',str(root/'android_ai/libs/godot-api.jar')+':'+str(home/'android-sdk/platforms/android-35/android.jar'),'-d',str(out),*map(str,src.glob('*.java')),str(root/'android_ai/AiHttpTest.java'),str(root/'android_ai/KeyPolicyTest.java')],capture_output=True,text=True)
