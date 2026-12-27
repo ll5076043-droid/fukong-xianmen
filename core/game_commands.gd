@@ -131,6 +131,10 @@ func run(id: String, p: Dictionary = {}) -> Dictionary:
 		"xianjie":
 			var xw: String = runtime.sim.xj_up()
 			return result(xw == "", xw if xw != "" else "登上第 %d 重仙阶：仓储上限 +20%%、全宗产出 +10%%" % runtime.sim.xj())
+		"branch", "branch_up":
+			if runtime.realms == null: return result(false, "旧版规则下不可用")
+			var rb: Dictionary = runtime.realms.found_branch(int(p["r"])) if id == "branch" else runtime.realms.upgrade_branch(int(p["r"]))
+			return result(bool(rb["ok"]), str(rb["text"]))
 		"palace":
 			if runtime.realms == null: return result(false, "旧版规则下不可用")
 			var rp: Dictionary = runtime.realms.build_palace(int(p["r"]))
@@ -149,7 +153,7 @@ func run(id: String, p: Dictionary = {}) -> Dictionary:
 			for contract in w.W["contracts"].duplicate():
 				if int(contract["id"]) == int(p["id"]): w.break_contract(contract, "主动解约")
 			return result(true, "契约已解除")
-		"exp_start": return w.exp_start(p["seeds"])
+		"exp_start": return w.exp_start(p["seeds"], int(p.get("deep", 0)))
 		"exp_choose": return w.exp_choose(p["mode"])
 		"protect": w.ensure()["protect"] = bool(p["value"])
 		"hard": w.ensure()["hard"] = bool(p["value"])

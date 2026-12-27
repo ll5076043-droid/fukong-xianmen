@@ -779,6 +779,7 @@ func _town_state() -> void:
 		g["n"] = clampi(n, 0, int(g["n0"]) * 2)
 		villager_count += int(g["n"])
 	_palace_state(R)
+	_fz_state(R)
 	# 焚毁较重的州：几处村子冒黑烟（全图最多 12 处）
 	var sig := ""
 	var hot: Array = []
@@ -845,6 +846,56 @@ func _palace_state(R: Realms) -> void:
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		palace_node.add_child(mi)
 		palace_count += 1
+
+
+# ---------- v111：飞升弟子下界的分宗（城外另一侧，殿宇随等级变大，四面本宗旗） ----------
+
+var fz_node: Node3D
+var fz_count := 0
+var _fz_sig := ""
+
+
+func _fz_state(R: Realms) -> void:
+	var sig := str(R.branches())
+	if sig == _fz_sig:
+		return
+	_fz_sig = sig
+	if fz_node == null:
+		fz_node = Node3D.new()
+		fz_node.name = "Fenzong"
+		add_child(fz_node)
+	for c in fz_node.get_children():
+		c.queue_free()
+	fz_count = 0
+	for k in R.branches():
+		var r := int(str(k))
+		var lv := int(R.branches()[k]["lv"])
+		if not ml.cities.has(r):
+			continue
+		var c := city_pos(r)
+		var a := float(r) * 1.7 + PI * 0.75
+		var pp := c + Vector3(cos(a) * 78.0, 0, sin(a) * 78.0)
+		pp.y = gy(pp.x, pp.z)
+		var root := Node3D.new()
+		root.name = "Fenzong_%d" % r
+		fz_node.add_child(root)
+		var kind := "vn_palace-hall" if GlbKit.has("vn_palace-hall") else "hall_main"
+		if GlbKit.has(kind):
+			var mi := MeshInstance3D.new()
+			mi.mesh = GlbKit.mesh(kind)
+			mi.position = pp - Vector3(0, 0.3, 0)
+			mi.rotation.y = a + PI
+			mi.scale = Vector3.ONE * (2.2 + 0.5 * float(lv))
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			root.add_child(mi)
+		var bans := Crowd.new(root, "Banners", [frames["banner"]], 4, mat_fig, 0)
+		for s2 in 4:
+			var ba := a + float(s2) * TAU / 4.0 + PI / 4.0
+			var q := pp + Vector3(cos(ba), 0, sin(ba)) * (18.0 + 3.0 * float(lv))
+			q.y = gy(q.x, q.z)
+			bans.put(s2, q, 0.0, Color(0.30, 0.62, 0.55), FIG_K * 1.5)
+		bans.mm.visible_instance_count = 4
+		fz_count += 1
 
 
 # ---------- 分舵 ----------
@@ -929,6 +980,8 @@ func _process(dt: float) -> void:
 			(army_mm[key]["att"] as Crowd).step(_step)
 		if travel != null:
 			travel.step(_step)
+		if guest_walk != null:
+			guest_walk.step(_step)
 		if mo_men != null:
 			mo_men.step(_step)
 			mo_wolves.step(_step)
@@ -976,6 +1029,8 @@ func _upd_realm() -> void:
 	if R == null:
 		travel.mm.visible_instance_count = 0
 		gate_folk.mm.visible_instance_count = 0
+		if guest_walk != null:
+			guest_walk.mm.visible_instance_count = 0
 		return
 	# 赶路的人：沿官道往目的州城走（天道每半日推一程，中间按时间补间）
 	var day_s: float = 90.0 / maxf(0.5, float(runtime.state.get("speed", 1.0)))
@@ -989,18 +1044,99 @@ func _upd_realm() -> void:
 		tv["pos"] = pa[0]
 		traveler_count += 1
 	travel.mm.visible_instance_count = traveler_count
-	# 找上门的人：在山门外一字排开候着
+	# v111：找上门的人与来访的使团，从山门沿岛走到大殿前，候一阵再走回山门，循环往复
+	var guests: Array = []
 	for k in R.knocking():
-		if gate_count >= gate_folk.mm.instance_count:
-			break
 		var n: Dictionary = k["n"]
-		var p := SECT_GATE + Vector3(-9.0 - float(gate_count) * 2.2, 0.0, 4.0 + float(gate_count % 2) * 1.5)
 		var col: Color = CIVIL[absi(str(n["id"]).hash()) % CIVIL.size()]
 		if str(n["cls"]) == "修" and int(n["f"]) >= 0:
 			col = (FactionLook.of(int(n["f"]))["robe"] as Array)[0]
-		gate_folk.put(gate_count, p, 0.6, col, 1.0)
-		gate_count += 1
+		guests.append([col, absi(str(n["id"]).hash())])
+	for e in runtime.world.W["evq"]:
+		if str(e.get("id", "")) == "x_visit":
+			var f := int((e.get("data", {}) as Dictionary).get("f", 0))
+			var rc: Color = (FactionLook.of(f)["robe"] as Array)[0]
+			for j in 3:
+				guests.append([rc, int(e.get("uid", 0)) * 7 + j])
+	_guest_walk(guests)
+
+
+var guest_walk: Crowd             # v111：走在岛上的访客（走路帧）
+var guest_walking := 0            # 测试读数：正在走的访客数
+var _hall_door := Vector3.INF
+var _hall_t := -1.0
+const GUEST_V := 1.1
+const GUEST_WAIT_GATE := 4.0
+const GUEST_WAIT_HALL := 8.0
+
+
+func _sect_ground(x: float, z: float, fallback: float) -> float:
+	var sn: Node = ml.get_parent() if ml != null else null
+	if sn != null and sn.has_method("ground"):
+		var y: float = sn.call("ground", x, z)
+		if is_finite(y) and y > -1000.0:
+			return y
+	return fallback
+
+
+## 大殿门前（朝山门一侧）；没有大殿就停在岛心
+func hall_door() -> Vector3:
+	if _hall_door != Vector3.INF and _clock - _hall_t < 5.0:
+		return _hall_door
+	_hall_t = _clock
+	var hp := Vector3(0, SECT_GATE.y, 0)
+	var hs := 2.0
+	for b in runtime.state["buildings"]:
+		if str(b["type"]) == "hall":
+			var sz := float(runtime.sim.B["hall"]["s"])
+			hp = Vector3((float(b["x"]) + (sz - 1.0) * 0.5) * 2.0, SECT_GATE.y, (float(b["z"]) + (sz - 1.0) * 0.5) * 2.0)
+			hs = sz
+			break
+	var g := Vector3(SECT_GATE.x, hp.y, SECT_GATE.z)
+	var dir := (g - hp).normalized() if (g - hp).length() > 0.5 else Vector3(0, 0, 1)
+	_hall_door = hp + dir * (hs * 1.0 + 1.4)
+	return _hall_door
+
+
+func _guest_walk(guests: Array) -> void:
+	if guest_walk == null:
+		guest_walk = Crowd.new(self, "GuestWalk", walk(0), 8, mat_fig, 1)
+	guest_walking = 0
+	var door := hall_door()
+	var gate := SECT_GATE
+	var dist := Vector2(door.x - gate.x, door.z - gate.z).length()
+	var tw := maxf(1.0, dist / GUEST_V)
+	var cyc := GUEST_WAIT_GATE + tw + GUEST_WAIT_HALL + tw
+	var fwd := Vector3(door.x - gate.x, 0, door.z - gate.z).normalized()
+	var side := Vector3(fwd.z, 0, -fwd.x)
+	for i in guests.size():
+		var col: Color = guests[i][0]
+		var t := fmod(_clock + float(int(guests[i][1]) % 97) * 0.37 + float(i) * 2.3, cyc)
+		var lat := side * (float(i % 3) - 1.0) * 1.3
+		var p := gate
+		var yaw := atan2(fwd.x, fwd.z)
+		var moving := false
+		if t < GUEST_WAIT_GATE:
+			p = gate + lat - fwd * float(i / 3) * 1.4
+		elif t < GUEST_WAIT_GATE + tw:
+			p = gate.lerp(door, (t - GUEST_WAIT_GATE) / tw) + lat
+			moving = true
+		elif t < GUEST_WAIT_GATE + tw + GUEST_WAIT_HALL:
+			p = door + lat + fwd * -float(i / 3) * 1.4
+		else:
+			p = door.lerp(gate, (t - GUEST_WAIT_GATE - tw - GUEST_WAIT_HALL) / tw) + lat
+			yaw += PI
+			moving = true
+		p.y = _sect_ground(p.x, p.z, SECT_GATE.y)
+		if moving:
+			if guest_walking < guest_walk.mm.instance_count:
+				guest_walk.put(guest_walking, p, yaw, col, 1.0)
+				guest_walking += 1
+		elif gate_count < gate_folk.mm.instance_count:
+			gate_folk.put(gate_count, p, yaw, col, 1.0)
+			gate_count += 1
 	gate_folk.mm.visible_instance_count = gate_count
+	guest_walk.mm.visible_instance_count = guest_walking
 
 
 ## 云海上的小字：大军、围城、商队、出征弟子、赶路的人物。只在宗门（云上）看时显示
@@ -1135,6 +1271,7 @@ var _mo_r := -1
 var _mo_n := -1
 var _mo_c := Vector3.ZERO
 var _strike: Dictionary = {}
+var _mo_k := ""
 var mojie_count := 0              # 测试读数：魔物个数（魔兵 + 魔狼 + 魔蛟）
 var strike_count := 0
 var rift_open := 0.0
@@ -1194,9 +1331,11 @@ func _mojie_state() -> void:
 	if _mo_n >= 0 and n > _mo_n and int(R.mj().get("win", -1)) >= 0 and _mo_r >= 0:
 		_strike = {"t0": _clock, "to": _mo_c + Vector3(0, RIFT_H, 0), "boom": false}
 	_mo_n = n
-	if r == _mo_r:
+	var mk := R.mojie_kind()
+	if r == _mo_r and mk == _mo_k:
 		return
 	_mo_r = r
+	_mo_k = mk
 	_mojie_build()
 	for c in mojie.get_children():
 		if str(c.name).begins_with("MoSmoke"):
@@ -1215,7 +1354,8 @@ func _mojie_state() -> void:
 	var col := _smoke_col(_mo_c, RIFT_H, 0.0)
 	col.name = "MoSmokeCol"
 	var cm := col.material_override as ShaderMaterial
-	cm.set_shader_parameter("tint", Color(0.20, 0.05, 0.28, 0.75))
+	# v111：心魔是淡紫白的幻雾，妖兽是暗赤
+	cm.set_shader_parameter("tint", {"xin": Color(0.62, 0.52, 0.85, 0.55), "yao": Color(0.30, 0.06, 0.04, 0.75)}.get(_mo_k, Color(0.20, 0.05, 0.28, 0.75)))
 	cm.set_shader_parameter("speed", -0.10)
 	col.mesh.size = Vector2(46.0, RIFT_H)
 	col.position += Vector3(0, -4.0, 0)
@@ -1256,30 +1396,34 @@ func _upd_mojie() -> void:
 		if str(ch.name).begins_with("MoSmoke"):
 			(ch as Node3D).visible = active
 	var shown := active or rift_open > 0.05
-	mo_men.mm.visible_instance_count = MO_MEN if active else 0
-	mo_wolves.mm.visible_instance_count = MO_WOLF if active else 0
-	mo_dragon.visible = shown
+	# v111：天魔 = 魔兵 + 半数魔狼 + 魔蛟；心魔 = 少量幻影魔兵；妖兽 = 全部魔狼 + 魔蛟
+	var nm: int = {"xin": 18, "yao": 0}.get(_mo_k, MO_MEN)
+	var nw: int = {"xin": 0, "yao": MO_WOLF}.get(_mo_k, MO_WOLF / 2)
+	mo_men.mm.visible_instance_count = nm if active else 0
+	mo_wolves.mm.visible_instance_count = nw if active else 0
+	mo_dragon.visible = shown and _mo_k != "xin"
 	if not shown:
 		return
 	if active:
 		# 魔兵：三股，绕城外缓缓兜圈，冲向村落又折回
-		for i in MO_MEN:
+		var mcol := Color(0.55, 0.45, 0.85) if _mo_k == "xin" else Color(0.16, 0.04, 0.10)
+		for i in nm:
 			var band := float(i % 3)
 			var a := _clock * (0.05 + band * 0.012) * (1.0 if i % 2 == 0 else -1.0) + float(i) * 0.71
 			var rr := 70.0 + band * 22.0 + sin(_clock * 0.3 + float(i)) * 10.0
 			var p := c + Vector3(cos(a) * rr, 0, sin(a) * rr)
 			p.y = gy(p.x, p.z)
 			var tang := Vector3(-sin(a), 0, cos(a)) * (1.0 if i % 2 == 0 else -1.0)
-			mo_men.put(i, p, atan2(tang.x, tang.z), Color(0.16, 0.04, 0.10), FIG_K * 1.8)
+			mo_men.put(i, p, atan2(tang.x, tang.z), mcol, FIG_K * 1.8)
 		# 魔狼：更快，贴着外圈奔跑
-		for i in MO_WOLF:
-			var a := _clock * 0.16 + float(i) * TAU / float(MO_WOLF)
+		for i in nw:
+			var a := _clock * 0.16 + float(i) * TAU / float(maxi(1, nw))
 			var rr := 125.0 + sin(_clock * 0.5 + float(i) * 1.3) * 12.0
 			var p := c + Vector3(cos(a) * rr, 0, sin(a) * rr)
 			p.y = gy(p.x, p.z)
 			var tang := Vector3(-sin(a), 0, cos(a))
 			mo_wolves.put(i, p, atan2(tang.x, tang.z), Color(1, 1, 1), FIG_K * 2.2)
-		mojie_count = MO_MEN + MO_WOLF + 1
+		mojie_count = nm + nw + (0 if _mo_k == "xin" else 1)
 	# 魔蛟：在天裂下盘旋，上下起伏
 	var da := _clock * 0.22
 	var dp := c + Vector3(cos(da) * 70.0, RIFT_H - 40.0 + sin(_clock * 0.7) * 10.0, sin(da) * 70.0)

@@ -213,8 +213,25 @@ func run() -> void:
 		for i in 10:
 			await process_frame
 		L9._upd_mojie()
-		ok("mojie_view", L9.mojie != null and L9.mojie.visible and L9.mojie_count == MainlandLife.MO_MEN + MainlandLife.MO_WOLF + 1 and L9.mo_men.mm.visible_instance_count == MainlandLife.MO_MEN, "count %d" % L9.mojie_count)
+		ok("mojie_view", L9.mojie != null and L9.mojie.visible and L9.mojie_count == MainlandLife.MO_MEN + MainlandLife.MO_WOLF / 2 + 1 and L9.mo_men.mm.visible_instance_count == MainlandLife.MO_MEN, "count %d" % L9.mojie_count)
 		ok("mojie_wolf_frames", L9.mo_wolves.fr.size() == 4)
+		# v111：心魔 / 妖兽两型的画面
+		rt.realms.mj()["k"] = "xin"
+		L9.sync()
+		L9._upd_mojie()
+		ok("mojie_xin_view", L9.mojie_count == 18 and not L9.mo_dragon.visible, "count %d" % L9.mojie_count)
+		rt.realms.mj()["k"] = "yao"
+		L9.sync()
+		L9._upd_mojie()
+		ok("mojie_yao_view", L9.mojie_count == MainlandLife.MO_WOLF + 1 and L9.mo_men.mm.visible_instance_count == 0, "count %d" % L9.mojie_count)
+		rt.realms.mj()["k"] = "tian"
+		L9.sync()
+		# v111：分宗
+		rt.realms.branches()[str(rm)] = {"lead": "测试", "realm": 4, "lv": 2, "d0": 0.0}
+		L9.sync()
+		ok("fenzong_view", L9.fz_count == 1 and L9.fz_node.get_child_count() == 1, str(L9.fz_count))
+		rt.realms.branches().erase(str(rm))
+		L9.sync()
 		var rift_at: Vector3 = L9.mo_rift.position
 		ok("mojie_rift_above", rift_at.y > L9.city_pos(rm).y + 150.0, str(rift_at))
 		rt.realms.mj()["win"] = rm

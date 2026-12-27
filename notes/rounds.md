@@ -248,3 +248,10 @@ Plan/done:
 - tests/ai_live3_test.gd: leader peace/ally, merchant bargain + deal_exec, disciple, leader visit (m.visit), lowCost+non-stream, auto 40 days.
 - Fixes: _chat serialized via _inflight (provider 429 concurrent limit; single _chat_id); retry 429 ×2 (2 s, 5 s), 502/503/504 ×1; budget day = real date (was game day → no limit at speed); offline merchant honours named good.
 - MegaSeek free tier very unstable at 22:00 CST: many 504 "upstream request deadline exceeded" at 15 s and 429.
+
+## v112 (2026-12-28) — owner ecc718d0 "全做" (approved 4 late-game items 01:43)
+- Realms.MJ_KIND tian/xin/yao (m.k; first always tian, no repeat); costs/chance/rewards per kind; yao moves every 2 days (_near_region); xin drains in-sect xp 3%/day.
+- Realms 分宗 st.fz {r:{lead,realm,lv,d0}}: cmds branch/branch_up, FZ_REALM 4, max 1+xj/3, branch_daily tribute 120*lv*pop_k + repair + recruit /12d; halves mojie damage, +10%/lv chance. UI on RealmPeople card. MainlandLife._fz_state (hall + 4 jade banners).
+- WorldExpedition.DEEP 9 layers: exp_start(seeds, deep) deep<=xj, fare 1000k, diff ×(1+k), power ×(1+0.1xj); first clear relic (W.x.deepRelic; has_relic int-compare); exp_state/return keys only when deep (JS parity).
+- MainlandLife._guest_walk: knocking + x_visit delegation walk gate→hall door (sect ground), GuestWalk crowd.
+- Tests r37_late_test.gd (new gtest), r33/r34 extended, bot playtest does branch+deep (14h: xj 7, 31 mojie, 3 branches, 7 relics).

@@ -362,6 +362,112 @@ func build_palace(r: int) -> Dictionary:
 	return {"ok": true, "text": "%s州仙宫升至 %d 级" % [reg_name(r), lv]}
 
 
+# ---------------- v111：飞升弟子下界开分宗 ----------------
+
+const FZ_MAX_LV := 3
+const FZ_COST := [{}, {"stone": 5000.0, "wood": 2000.0}, {"stone": 8000.0, "pill": 120.0}, {"stone": 14000.0, "pill": 220.0}]
+const FZ_REALM := 4               # 弟子几重境界起可下界开宗
+
+
+func branches() -> Dictionary:
+	if not st().get("fz") is Dictionary:
+		st()["fz"] = {}
+	return st()["fz"]
+
+
+func branch_lvl(r: int) -> int:
+	var b: Variant = branches().get(str(r))
+	return int(b["lv"]) if b is Dictionary else 0
+
+
+## 分宗数上限：1 + 仙阶 / 3（九重时 4 座）
+func branch_max() -> int:
+	return 1 + rt.sim.xj() / 3
+
+
+func branch_cands() -> Array:
+	var out: Array = []
+	for d in rt.state["disciples"]:
+		if int(d["realm"]) >= FZ_REALM and not d.get("away", false) and float(d.get("secl", 0)) <= 0.0:
+			out.append(d)
+	return out
+
+
+func branch_block(r: int) -> String:
+	if WorldExtended.JS_COMPAT:
+		return "旧版规则下不可用"
+	if not bool(rt.state.get("ascended", false)):
+		return "举宗飞升后可开分宗"
+	if r < 0 or r >= w().W["regions"].size() or defs_home(r):
+		return "本宗所在州无需分宗"
+	if branch_lvl(r) > 0:
+		return "此州已有分宗"
+	if branches().size() >= branch_max():
+		return "分宗已满 %d 座（仙阶每三重多一座）" % branch_max()
+	if branch_cands().is_empty():
+		return "需一名第 %d 重境界以上、在宗未闭关的弟子" % (FZ_REALM + 1)
+	if not rt.sim.can_pay(FZ_COST[1]):
+		return "灵石或灵木不足"
+	return ""
+
+
+func found_branch(r: int) -> Dictionary:
+	var why := branch_block(r)
+	if why != "":
+		return {"ok": false, "text": why}
+	var c := branch_cands()
+	c.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a["realm"]) > int(b["realm"]) or (int(a["realm"]) == int(b["realm"]) and float(a["xp"]) > float(b["xp"])))
+	var d: Dictionary = c[0]
+	rt.sim.pay(FZ_COST[1])
+	rt.state["disciples"].erase(d)
+	branches()[str(r)] = {"lead": str(d["name"]), "realm": int(d["realm"]), "lv": 1, "d0": float(w().W["d"])}
+	note("浮空仙门%s奉命下界，于%s开立分宗，广收门徒。" % [str(d["name"]), reg_name(r)], r)
+	return {"ok": true, "text": "%s下界，%s分宗落成" % [str(d["name"]), reg_name(r)]}
+
+
+func branch_up_block(r: int) -> String:
+	var lv := branch_lvl(r)
+	if lv <= 0:
+		return "此州没有分宗"
+	if lv >= FZ_MAX_LV:
+		return "分宗已至 %d 级" % FZ_MAX_LV
+	if not rt.sim.can_pay(FZ_COST[lv + 1]):
+		return "资源不足"
+	return ""
+
+
+func upgrade_branch(r: int) -> Dictionary:
+	var why := branch_up_block(r)
+	if why != "":
+		return {"ok": false, "text": why}
+	var lv := branch_lvl(r) + 1
+	rt.sim.pay(FZ_COST[lv])
+	branches()[str(r)]["lv"] = lv
+	note("浮空仙门%s分宗扩建殿宇，门下弟子日众。" % reg_name(r), r)
+	return {"ok": true, "text": "%s分宗升至 %d 级" % [reg_name(r), lv]}
+
+
+## 分宗每日：供奉灵石（与州供奉合计、受仓储上限）、修缮本州村舍；二级起繁荣 +1；每 12 日向本宗荐一名弟子
+func branch_daily() -> int:
+	var stone := 0
+	var d := int(floor(float(w().W["d"])))
+	for k in branches():
+		var r := int(k)
+		var b: Dictionary = branches()[k]
+		var lv := int(b["lv"])
+		stone += int(round(120.0 * float(lv) * pop_k(r)))
+		var sb := settlement(r)
+		sb["ru"] = snappedf(maxf(0.0, float(sb["ru"]) - 0.02 * float(lv)), 0.001)
+		if lv >= 2:
+			w().act("region.prosperity", {"r": r, "delta": 1}, "rules")
+		if (d - int(b["d0"])) > 0 and (d - int(b["d0"])) % 12 == 0:
+			var res: Dictionary = w().act("disciple.recruit", {"realm": mini(2, lv)}, "rules")
+			if bool(res.get("ok", false)):
+				note("%s分宗荐一名资质上佳的门徒上山。" % reg_name(r), r, false)
+	st()["fz_trib"] = stone
+	return stone
+
+
 # ---------------- v108：域外魔劫（飞升之后） ----------------
 
 const MJ_FIRST := 8.0             # 飞升后几日第一次来
@@ -386,13 +492,81 @@ func mojie_power() -> float:
 	return 600.0 + 260.0 * float(mj()["n"])
 
 
+## v111：魔劫三型。tian 天魔（攻城焚村，硬碰硬）/ xin 心魔（侵扰宗门弟子修为，靠弟子道心与善业）/ yao 域外妖兽（每两日窜一州，要盟友合围）
+const MJ_KIND := {
+	"tian": {"n": "天魔劫", "d": "天魔攻城焚村：每日人口 -1.2%、繁荣 -3，本州停交供奉。", "how": "镇压看宗门战力。"},
+	"xin": {"n": "心魔劫", "d": "心魔借本州怨气侵入仙门：在宗弟子每日修为 -3%，本州人口 -0.4%。", "how": "破心魔看在宗弟子修为与善业，耗灵药。"},
+	"yao": {"n": "域外妖兽", "d": "妖兽每两日窜入邻州，所过之处人口 -1%、繁荣 -2。", "how": "围猎看宗门战力加盟友合围，耗灵木。"},
+}
+
+
+func mojie_kind() -> String:
+	return str(mj().get("k", "tian"))
+
+
 func suppress_cost() -> Dictionary:
-	return {"pill": 30.0 + 10.0 * float(mj()["n"]), "stone": 800.0 + 200.0 * float(mj()["n"])}
+	var n := float(mj()["n"])
+	match mojie_kind():
+		"xin": return {"herb": 200.0 + 60.0 * n, "stone": 400.0 + 100.0 * n}
+		"yao": return {"wood": 300.0 + 80.0 * n, "stone": 600.0 + 150.0 * n}
+	return {"pill": 30.0 + 10.0 * n, "stone": 800.0 + 200.0 * n}
+
+
+## 在宗弟子道心：修为最高的六人战力之和
+func disciple_heart() -> float:
+	var ps: Array = []
+	for d in rt.state["disciples"]:
+		if not d.get("away", false):
+			ps.append(WorldExtended.disciple_power(d))
+	ps.sort()
+	ps.reverse()
+	var tot := 0.0
+	for i in mini(6, ps.size()):
+		tot += float(ps[i])
+	return tot
+
+
+func ally_power() -> float:
+	var tot := 0.0
+	for i in w().W["fac"].size():
+		var f: Dictionary = w().W["fac"][i]
+		if bool(f.get("alive", false)) and not w().treaty("ally", "P", i).is_empty():
+			tot += float(f.get("pow", 0.0))
+	return tot
 
 
 func suppress_chance() -> float:
-	var pp := float(w().player_power()) * (1.0 + 0.15 * float(rt.sim.xj()))
-	return WorldExtended.chance(pp, mojie_power())
+	var r := mojie_at()
+	var bonus := 1.0 + 0.15 * float(rt.sim.xj()) + 0.1 * float(deep_relic(6))
+	var bl := branch_lvl(r) if r >= 0 else 0
+	bonus += 0.1 * float(bl)
+	var n := float(mj()["n"])
+	match mojie_kind():
+		"xin":
+			var karma := clampf(float(w().W.get("karma", 0.0)) / 100.0, -0.5, 0.5)
+			return WorldExtended.chance(disciple_heart() * bonus * (1.0 + karma), 150.0 + 60.0 * n)
+		"yao":
+			return WorldExtended.chance((float(w().player_power()) + 0.4 * ally_power()) * bonus, mojie_power() * 1.1)
+	return WorldExtended.chance(float(w().player_power()) * bonus, mojie_power())
+
+
+## 秘境深层遗宝（第 k 层首通），有则 1
+func deep_relic(k: int) -> int:
+	return 1 if w().has_relic(k) else 0
+
+
+func _near_region(r: int) -> int:
+	var R: Array = w().defs["REG"]
+	var best := -1
+	var bd := INF
+	for i in R.size():
+		if i == r or bool(defs_home(i)):
+			continue
+		var dd := Vector2(float(R[i]["x"]) - float(R[r]["x"]), float(R[i]["z"]) - float(R[r]["z"])).length() * rng.randf_range(0.8, 1.25)
+		if dd < bd:
+			bd = dd
+			best = i
+	return best
 
 
 func mojie_daily() -> void:
@@ -405,9 +579,30 @@ func mojie_daily() -> void:
 	var r := int(m["r"])
 	if r >= 0:
 		var b := settlement(r)
-		b["ru"] = snappedf(minf(1.0, float(b["ru"]) + 0.06), 0.001)
-		add_pop(r, -pop(r) * 0.012)
-		w().act("region.prosperity", {"r": r, "delta": -3}, "rules")
+		# v111：本州有分宗，焚毁减半
+		var half := 0.5 if branch_lvl(r) > 0 else 1.0
+		match mojie_kind():
+			"xin":
+				b["ru"] = snappedf(minf(1.0, float(b["ru"]) + 0.02 * half), 0.001)
+				add_pop(r, -pop(r) * 0.004 * half)
+				for dd in rt.state["disciples"]:
+					if not dd.get("away", false):
+						var need: float = SectSim.XP_NEED[int(dd["realm"])]
+						dd["xp"] = maxf(0.0, float(dd["xp"]) - need * 0.03)
+			"yao":
+				b["ru"] = snappedf(minf(1.0, float(b["ru"]) + 0.04 * half), 0.001)
+				add_pop(r, -pop(r) * 0.01 * half)
+				w().act("region.prosperity", {"r": r, "delta": -2}, "rules")
+				if d - float(m.get("mv", m["d0"])) >= 2.0:
+					var to := _near_region(r)
+					if to >= 0:
+						note("域外妖兽啸聚出%s，窜入%s。" % [reg_name(r), reg_name(to)], to)
+						m["r"] = to
+						m["mv"] = d
+			_:
+				b["ru"] = snappedf(minf(1.0, float(b["ru"]) + 0.06 * half), 0.001)
+				add_pop(r, -pop(r) * 0.012 * half)
+				w().act("region.prosperity", {"r": r, "delta": -3}, "rules")
 		if d - float(m["d0"]) >= MJ_STAY:
 			note("域外魔潮在%s肆虐多日后退去，留下满目焦土。" % reg_name(r), r)
 			_mojie_end(d)
@@ -421,7 +616,18 @@ func mojie_daily() -> void:
 		m["r"] = r
 		m["str"] = mojie_power()
 		m["d0"] = d
-		note("天裂一线，域外魔潮涌入%s！村镇起火，百姓奔逃。" % reg_name(r), r)
+		m["mv"] = d
+		# v111：头一回总是天魔；之后三型轮换里随机，不连着两次同型
+		var k := "tian"
+		if int(m["n"]) > 0 and not WorldExtended.JS_COMPAT:
+			var ks: Array = ["tian", "xin", "yao"]
+			ks.erase(str(m.get("k", "tian")))
+			k = str(ks[rng.randi() % ks.size()])
+		m["k"] = k
+		match k:
+			"xin": note("天裂一线，心魔借%s百姓怨气潜入仙门，弟子夜不能寐！" % reg_name(r), r)
+			"yao": note("天裂一线，域外妖兽自裂口扑入%s，群兽噬人！" % reg_name(r), r)
+			_: note("天裂一线，域外魔潮涌入%s！村镇起火，百姓奔逃。" % reg_name(r), r)
 
 
 func defs_home(r: int) -> bool:
@@ -452,19 +658,37 @@ func suppress() -> Dictionary:
 	var r := mojie_at()
 	var n := int(mj()["n"])
 	rt.sim.pay(suppress_cost())
+	var k := mojie_kind()
 	if rng.randf() < suppress_chance():
 		var rep := 600 + 150 * n
-		w().act("player.res", {"res": "rep", "amt": rep}, "rules")
-		w().act("player.res", {"res": "pill", "amt": 20 + 5 * n}, "rules")
-		w().act("player.karma", {"delta": 2}, "rules")
-		note("浮空仙门弟子御剑而下，斩尽%s魔潮，天裂合拢。" % reg_name(r), r)
+		var extra := ""
+		match k:
+			"xin":
+				rep = 400 + 100 * n
+				w().act("player.res", {"res": "rep", "amt": rep}, "rules")
+				w().act("player.karma", {"delta": 3}, "rules")
+				w().act("player.buff", {"k": "cult", "amt": 5, "days": 10}, "rules")
+				extra = "，全宗修炼 +5%（10 日）"
+				note("浮空仙门诸弟子闭关守心，心魔无所凭依，自%s散去。" % reg_name(r), r)
+			"yao":
+				rep = 400 + 100 * n
+				w().act("player.res", {"res": "rep", "amt": rep}, "rules")
+				w().act("player.res", {"res": "stone", "amt": 800 + 200 * n}, "rules")
+				w().act("player.inv", {"good": "core", "amt": 4 + n}, "rules")
+				extra = "，妖丹 +%d" % (4 + n)
+				note("浮空仙门会同盟友合围%s，域外妖兽尽数伏诛。" % reg_name(r), r)
+			_:
+				w().act("player.res", {"res": "rep", "amt": rep}, "rules")
+				w().act("player.res", {"res": "pill", "amt": 20 + 5 * n}, "rules")
+				w().act("player.karma", {"delta": 2}, "rules")
+				note("浮空仙门弟子御剑而下，斩尽%s魔潮，天裂合拢。" % reg_name(r), r)
 		_mojie_end(float(w().W["d"]))
 		mj()["win"] = r
-		return {"ok": true, "text": "镇压成功：声望 +%d，第 %d 次魔劫已平" % [rep, n + 1]}
+		return {"ok": true, "text": "%s已平：声望 +%d%s，第 %d 次魔劫" % [str(MJ_KIND[k]["n"]), rep, extra, n + 1]}
 	var b := settlement(r)
 	b["ru"] = snappedf(minf(1.0, float(b["ru"]) + 0.05), 0.001)
-	note("浮空仙门镇压%s魔潮失利，魔焰更盛。" % reg_name(r), r)
-	return {"ok": true, "text": "镇压失利，魔潮仍在%s肆虐" % reg_name(r)}
+	note("浮空仙门镇压%s%s失利，魔焰更盛。" % [reg_name(r), str(MJ_KIND[k]["n"])], r)
+	return {"ok": true, "text": "镇压失利，%s仍在%s肆虐" % [str(MJ_KIND[k]["n"]), reg_name(r)]}
 
 
 func npc(id: String) -> Dictionary:
@@ -701,6 +925,7 @@ func pay_tribute() -> void:
 				note("%s凡间四方怨声载道，拒交仙门供奉。" % reg_name(r), r)
 			continue
 		total += int(t["stone"])
+	total += branch_daily()
 	var cap := 2000 + 2500 * int(S["level"]) - int(S["res"]["stone"])
 	var raw := total
 	total = clampi(total, 0, maxi(0, cap))

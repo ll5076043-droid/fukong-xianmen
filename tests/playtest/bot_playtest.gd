@@ -45,6 +45,7 @@ func run() -> void:
 	var capped := {}
 	var idle := 0
 	var evs := 0
+	var deep_runs := 0
 	var upg := 0
 	var sieges := 0
 	var unified_logged := false
@@ -109,12 +110,44 @@ func run() -> void:
 				if rt.state.has("unified") and not unified_logged:
 					unified_logged = true
 					L("t=%5dm 一统九州！" % [sec/60])
+			var mk0: String = rt.realms.mojie_kind() if rt.realms != null else ""
 			if rt.realms != null and rt.realms.mojie_at() >= 0 and bool(cmds.run("suppress", {}).get("ok", false)):
-				L("t=%5dm 镇压魔劫 -> %s 已平 %d" % [sec/60, "平" if rt.realms.mojie_at() < 0 else "未平", int(rt.realms.mj()["n"])])
+				L("t=%5dm 镇压%s -> %s 已平 %d" % [sec/60, mk0, "平" if rt.realms.mojie_at() < 0 else "未平", int(rt.realms.mj()["n"])])
 				acted = true
 			if not acted and bool(cmds.run("xianjie", {}).get("ok", false)):
 				L("t=%5dm 登第 %d 重仙阶" % [sec/60, rt.sim.xj()])
 				acted = true
+			# v111：分宗、仙阶深渊
+			if rt.realms != null and not acted:
+				for r in 9:
+					if rt.realms.branch_lvl(r) == 0 and rt.realms.branch_block(r) == "" and bool(cmds.run("branch", {"r": r}).get("ok", false)):
+						acted = true
+						L("t=%5dm %s开分宗（共 %d）" % [sec/60, rt.world.defs["REG"][r]["name"], rt.realms.branches().size()])
+						break
+					if rt.realms.branch_lvl(r) > 0 and bool(cmds.run("branch_up", {"r": r}).get("ok", false)):
+						acted = true
+						break
+			if not acted and rt.world.ensure()["exp"] == null and rt.world.deep_open() > 0:
+				var dk := 0
+				for kd in range(1, rt.world.deep_open() + 1):
+					if not rt.world.has_relic(kd):
+						dk = kd
+						break
+				if dk > 0:
+					var sd: Array = []
+					var cand: Array = rt.state["disciples"].filter(func(q): return not q.get("away", false) and float(q.get("secl", 0)) <= 0.0)
+					cand.sort_custom(func(a, b): return int(a["realm"]) > int(b["realm"]))
+					for q in cand.slice(0, 3): sd.append(q["seed"])
+					if not sd.is_empty() and not rt.world.exp_start(sd, dk).has("err"):
+						var ou: Dictionary = {}
+						for f in 12:
+							if rt.world.exp_state() == null: break
+							ou = rt.world.exp_choose("fight")
+							if bool(ou.get("done", false)): break
+						deep_runs += 1
+						if bool(ou.get("cleared", false)):
+							L("t=%5dm 深渊第 %d 层通关，遗宝 %s" % [sec/60, dk, str(ou.get("relic", ""))])
+						acted = true
 			if rt.realms != null and not acted:
 				for r in 9:
 					if bool(cmds.run("palace", {"r": r}).get("ok", false)):
@@ -154,6 +187,7 @@ func run() -> void:
 		var rg: Dictionary = rt.world.W["regions"][r]
 		L("SUMMARY reg %d %s own=%s war=%s dis=%s pros=%s" % [r, rt.world.defs["REG"][r]["name"], str(rg["own"]), str(rg["war"]), str(rg["dis"]), str(rg["pros"])])
 	L("SUMMARY wars=%d palaces=%s wood_bought=%d xj=%d mj=%s" % [rt.world.W["wars"].size(), str(rt.realms.palaces() if rt.realms else {}), int(rt.state["stats"].get("bought", 0)), rt.sim.xj(), str(rt.realms.mj() if rt.realms else {})])
+	L("SUMMARY late: branches=%s deep_runs=%d relics=%s" % [str(rt.realms.branches() if rt.realms else {}), deep_runs, str(rt.world.deep_relics())])
 	L("SUMMARY world: wars=%d missions=%d day=%d" % [rt.world.W["wars"].size(), rt.world.W["missions"].size(), int(rt.state["day"])])
 	var f := FileAccess.open("/tmp/bot_play.txt", FileAccess.WRITE); f.store_string("\n".join(log_lines)); f.close()
 	print("BOT_DONE")

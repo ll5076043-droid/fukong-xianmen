@@ -308,7 +308,22 @@ func run() -> void:
 	L.sync()
 	L._upd_realm()
 	ok("traveler_shown", L.traveler_count >= 1, str(L.traveler_count))
-	ok("gate_folk", L.gate_count == 1, str(L.gate_count))
+	ok("gate_folk", L.gate_count + L.guest_walking == 1, "%d+%d" % [L.gate_count, L.guest_walking])
+	# v111：访客从山门走到大殿：推时钟看到有人在走，且走在岛面上
+	var seen_walk := false
+	var door := L.hall_door()
+	var near_hall := false
+	for kk in 90:
+		L._clock += 1.0
+		L._upd_realm()
+		if L.guest_walking > 0: seen_walk = true
+		if L.gate_count > 0 and Vector2(L.gate_folk.first.x - door.x, L.gate_folk.first.z - door.z).length() < 3.0: near_hall = true
+	ok("guest_walks_to_hall", seen_walk and near_hall, "door %s" % str(door))
+	rt.world.visit_daily(true, "greet")
+	L._upd_realm()
+	ok("visit_delegation", L.gate_count + L.guest_walking == 4, "%d+%d" % [L.gate_count, L.guest_walking])
+	rt.world.W["evq"].clear()
+	R.queue("rm_seek", R.npc("w1"))
 	L._upd_tags(null)
 	var vis := 0
 	var has_trav_tag := false

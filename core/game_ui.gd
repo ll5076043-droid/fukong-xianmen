@@ -995,11 +995,14 @@ func mojie_card() -> void:
 		var left := float(R.mj()["t"]) - float(runtime.world.W["d"])
 		lab(c, "天幕安稳。" + ("约 %d 日后天裂将再开。" % maxi(1, int(ceil(left))) if float(R.mj()["t"]) >= 0.0 else "魔潮动向未明。"), 17, UiTheme.DIM)
 		return
-	chip(h, "肆虐中", UiTheme.ACCENT_EVENT)
-	lab(c, "魔潮盘踞%s（第 %d 次，魔力 %d）：每日焚毁村舍、人口 -1.2%%、繁荣 -3，本州停交供奉。" % [R.reg_name(r), n + 1, int(R.mojie_power())], 17, UiTheme.TEXT)
+	var kd: Dictionary = Realms.MJ_KIND[R.mojie_kind()]
+	chip(h, str(kd["n"]), UiTheme.ACCENT_EVENT)
+	lab(c, "%s盘踞%s（第 %d 次）：%s%s" % [str(kd["n"]), R.reg_name(r), n + 1, str(kd["d"]), "本州有分宗，损毁减半。" if R.branch_lvl(r) > 0 else ""], 17, UiTheme.TEXT)
+	lab(c, str(kd["how"]), 16, UiTheme.DIM)
 	var sc: Dictionary = R.suppress_cost()
 	var why: String = R.suppress_block()
-	action("镇压魔劫 · 灵丹%d 灵石%d · 胜算 %d%%%s" % [int(sc["pill"]), int(sc["stone"]), int(round(R.suppress_chance() * 100.0)), "" if why == "" else "（" + why + "）"], "suppress", {}, why == "", "", c)
+	var verb: String = {"tian": "镇压天魔", "xin": "破除心魔", "yao": "围猎妖兽"}.get(R.mojie_kind(), "镇压魔劫")
+	action("%s · %s · 胜算 %d%%%s" % [verb, cost_text(sc), int(round(R.suppress_chance() * 100.0)), "" if why == "" else "（" + why + "）"], "suppress", {}, why == "", "", c)
 
 
 func unify_card() -> void:
@@ -1275,10 +1278,16 @@ func expedition_page() -> void:
 		for i in team:seeds.append(runtime.state["disciples"][i]["seed"])
 		begin_grid(2)
 		action("组队出发","exp_start",{"seeds":seeds},not seeds.is_empty() and seeds.size()<=3)
+		# v111：仙阶秘境深层，登第 k 重仙阶开第 k 层
+		for k in range(1, w.deep_open() + 1):
+			var dp: Dictionary = WorldExpedition.DEEP[k]
+			var got: bool = w.has_relic(k)
+			action("深渊第 %d 层 · %s · 路资 %d%s" % [k, str(dp["boss"]), 1000 * k, "（遗宝已得）" if got else "（遗宝 " + str(dp["relic"]) + "）"], "exp_start", {"seeds": seeds, "deep": k}, not seeds.is_empty() and seeds.size() <= 3 and float(runtime.state["res"]["stone"]) >= 1000.0 * k, "深渊守护者强于寻常秘境（第 %d 层难度 ×%.1f），首通得遗宝：%s。出发？" % [k, 1.0 + 1.0 * k, str(dp["d"])])
 		action("困难模式："+("开" if w.ensure()["hard"] else "关"),"hard",{"value":not w.ensure()["hard"]},true,"困难模式中，远征败退可能有弟子陨落。确认切换？")
 		end_card()
 		end_card()
 	else:
+		if int(state.get("deep", 0)) > 0: lab(content, "仙阶深渊第 %d 层" % int(state["deep"]), 18, UiTheme.GOLD)
 		stat_strip([["map", "层数", "%d / %d" % [state["floor"], state["max"]]], ["herb", "体力", str(state["hp"])], ["disciples", "队伍", str(state["party"].size())]], "ExpStats")
 		begin_card("第 %d 层 · %s" % [state["floor"], state["enc"]["n"]], UiTheme.ACCENT_EVENT, "ExpFloorCard", [], "war")
 		lab(content, "、".join(state["party"]), 18)
@@ -1547,12 +1556,11 @@ func _bad_color() -> Color:
 	return Color("ffb26b") if AppSettings.get_b("colorblind") else Color("edba8c")
 
 
-const WHATS_NEW := """AI 第二轮实测修正：
-· 天道、史官、来访润色不再同时发请求（服务商有并发上限，以前会一起失败），改为排队一个个发
-· 服务商限流（429）或网关超时（504）时自动稍等重试
-· “今日调用次数 / token 预算”按手机上的真实日期计算（以前按游戏日，加速时等于没有上限）
-· AI 离线时问行商要某样货，她会按你点名的货报价
-· 上一版：州中人物对话修正、tool_calls 兼容、天道提示补参数"""
+const WHATS_NEW := """飞升后期四项新玩法：
+· 魔劫分三型：天魔劫（攻城焚村，看战力）、心魔劫（侵扰在宗弟子修为，看弟子修为与善缘，耗灵药）、域外妖兽（每两日窜一州，看战力加盟友合围，耗灵木），奖励各不相同
+· 飞升弟子下界开分宗：州中人物卡里遣第五重以上弟子常驻一州，分宗每日供奉、修缮村舍、每 12 日荐门徒，魔劫来袭损毁减半、镇压胜算更高；仙阶每三重多一座，可扩建到三级
+· 仙阶秘境深渊：登第几重仙阶开第几层，九位守护者，首通各得一件永久遗宝
+· 来访宾客与找上门的人会从山门走到大殿前，候一阵再走回"""
 
 
 ## v103：州中人物（凡人四方势力的掌事、路过的武者、驻在此州的修士），各有性格与对本宗的好感；可当面交谈
@@ -1584,6 +1592,18 @@ func realm_people_card(r: int) -> void:
 			var pc: Dictionary = Realms.PALACE_COST[plv + 1]
 			var pwhy: String = R.palace_block(r)
 			action("修州仙宫 %d 级 · 灵石%d 木%d 丹%d%s" % [plv + 1, int(pc["stone"]), int(pc["wood"]), int(pc["pill"]), "" if pwhy == "" else "（" + pwhy + "）"], "palace", {"r": r}, pwhy == "", "确认修建？每级每日声望 +10、本州供奉 +50%、村镇更兴旺。")
+	# v111：飞升弟子下界开分宗
+	if bool(runtime.state["ascended"]) and not bool(runtime.world.defs["REG"][r].get("home", false)):
+		var blv: int = R.branch_lvl(r)
+		if blv > 0:
+			var bb: Dictionary = R.branches()[str(r)]
+			lab(content, "浮空仙门分宗 %d 级 · 宗主 %s · 每日供奉 %d 灵石、修缮村舍%s" % [blv, str(bb["lead"]), int(round(120.0 * blv * R.pop_k(r))), "、繁荣 +1" if blv >= 2 else ""], 16, UiTheme.GOLD)
+			if blv < Realms.FZ_MAX_LV:
+				var uw: String = R.branch_up_block(r)
+				action("扩建分宗至 %d 级 · %s%s" % [blv + 1, cost_text(Realms.FZ_COST[blv + 1]), "" if uw == "" else "（" + uw + "）"], "branch_up", {"r": r}, uw == "")
+		else:
+			var fw: String = R.branch_block(r)
+			action("遣弟子下界开分宗 · %s%s" % [cost_text(Realms.FZ_COST[1]), "" if fw == "" else "（" + fw + "）"], "branch", {"r": r}, fw == "", "将派出一名境界最高的在宗弟子常驻此州做分宗宗主（离开本宗）。分宗每日供奉灵石、修缮村舍、每 12 日荐一名门徒，魔劫来袭时损毁减半、镇压胜算更高。确认？")
 	if WorldCore.is_player(runtime.world.W["regions"][r]["own"]):
 		var t: Dictionary = R.tribute_of(r)
 		if bool(t["unrest"]):
