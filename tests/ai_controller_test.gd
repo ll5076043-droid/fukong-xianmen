@@ -79,6 +79,8 @@ func run() -> void:
 	check(prompt.contains("faction.relation") and prompt.contains("白名单"), "TD prompt embeds whitelist")
 	check(ai.schema_lines().contains("player.res"), "schema lines include player.res caps")
 	check(ai.schema_lines().contains("event.spawn"), "schema lines include event.spawn ids")
+	check(ai.schema_lines().contains("faction.relation {a:"), "schema lists faction.relation a (v109 delta: bug)")
+	check(ai.norm_actions([{"title": "action", "text": "faction.relation", "params": {"a": 0, "b": 1, "delta": 5}}]) == [["faction.relation", {"a": 0, "b": 1, "delta": 5}]], "norm_actions takes action name from text (v109 live)")
 	check(ai.script_hint().contains("script") or ai.script_hint().is_empty(), "script hint is safe text")
 	ai.cfg["lowCost"] = true
 	check(int(ai.compact().get("low", 0)) == 1, "low-cost compact summary")

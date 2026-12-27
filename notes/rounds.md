@@ -238,3 +238,8 @@ Plan/done:
 ## v109 (2026-12-27) — owner 9e63276f "可以" (魔潮 visuals)
 - MainlandLife v109 section: Mojie node (rift billboard core/rift.gdshader at city+190, miasma column smoke tint purple, 5 purple-fire smokes, Crowd MoMen 30 (fig walk, core/mojie_fig.gdshader), MoWolves 16 (models/mainland/mo_wolf0-3.res baked by `ONLY=wolf tools/bake_figures.gd` from models/beasts/wolf.glb Gallop), MoDragon (beast_jiao_dragon, 60 m)). Strike: Realms mj.win set on win -> 10 flyers via _upd_flyers, white flash at 0.62 of STRIKE_T 9 s, rift closes.
 - smoke.gdshader gained fire_col uniform (default orange). Tests r33 +5 (43/43). Shots tests/r36_shots.gd.
+
+## v110 (2026-12-27) — owner 2f574fd3 "测试一下 ai 的功能"
+- Live test tests/ai_live2_test.gd (env FUKONG_AI_KEY/BASE/MODEL/EXTRA; via /workspace/work/relay.py 8791 → api.megaseek.dev, egress injects key; relay now HTTP/1.1 chunked — Godot HTTPRequest read 0 bytes from the HTTP/1.0 close-delimited relay).
+- Fixes: offline_reply realm branch (was crash n["d"]); npc_apply realm relation → Realms._fav with daily caps; OUT["realm"]; AiSse/normalize_provider fall back to tool_calls arguments (MegaSeek sometimes answers that way); _schema_line cap match by key (delta: swallowed a: → faction.relation lacked a); norm_actions reads action name from text/title.
+- Live results: 11/11 pass; latency 6–54 s per call (provider), occasional 429 "free path unavailable".

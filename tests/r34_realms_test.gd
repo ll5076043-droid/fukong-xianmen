@@ -294,6 +294,9 @@ func run() -> void:
 	# 交谈对象：凡人人物
 	var nn: Variant = rt.ai.npc_of("m4gov")
 	ok("talk_npc", nn is Dictionary and str(nn["kind"]) == "realm" and rt.ai.situ(nn).contains("性格"), str(rt.ai.situ(nn)) if nn is Dictionary else "null")
+	# v109：AI 关着时与州中人物交谈走离线答话（原来报错）
+	var sr: Dictionary = await rt.ai.say("m4gov", "贵州近来收成如何？")
+	ok("talk_offline_realm", str(sr.get("reply", "")).contains("道") and bool(sr.get("offline", false)), str(sr))
 	# 画面：赶路的人、山门外的人、云海小字
 	main.go("sect")
 	await wait(10)

@@ -4,6 +4,8 @@ extends RefCounted
 var kind:="openai"
 var buffer:=""
 var text:=""
+## v109：有的 OpenAI 兼容服务商（实测 MegaSeek）没给 tools 也会把 JSON 放进 tool_calls 的 arguments 里；正文为空时用它
+var tool_text:=""
 var finished:=false
 var usage:Dictionary={"in":0,"out":0}
 var events:=0
@@ -19,6 +21,7 @@ func feed(chunk:String)->String:
 	return text
 func finish()->String:
 	if not buffer.is_empty():_line(buffer.trim_suffix("\r"));buffer=""
+	if text.strip_edges().is_empty() and not tool_text.is_empty():text=tool_text
 	return text
 func _line(line:String)->void:
 	if finished or not line.begins_with("data:"):return
@@ -56,6 +59,10 @@ func _line(line:String)->void:
 	if choices is Array and not choices.is_empty() and choices[0] is Dictionary:
 		var delta:Variant=choices[0].get("delta",choices[0].get("message",{}))
 		if delta is Dictionary and delta.get("content") is String:text+=delta.content
+		if delta is Dictionary and delta.get("tool_calls") is Array:
+			for tc in delta["tool_calls"]:
+				if tc is Dictionary and tc.get("function") is Dictionary and tc["function"].get("arguments") is String:
+					tool_text+=tc["function"]["arguments"]
 static func parse_object(source:String)->Variant:
 	var re:=RegEx.new()
 	re.compile("(?is)<think>.*?</think>")

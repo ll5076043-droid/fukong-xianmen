@@ -52,6 +52,7 @@ const OUT := {
 	"leader": "- {\"type\":\"relation\",\"delta\":-10~4} 你对浮空仙门的态度变化\n- {\"type\":\"peace\"} 同意停战（仅交战时）\n- {\"type\":\"ally\"} 同意结盟（好感须≥50）\n- {\"type\":\"submit\"} 慑于威势愿意朝贡（对方战力须远超你）\n- {\"type\":\"contract\"} 愿意谈一份供货契约\n- {\"type\":\"deal\",\"pay\":50~1500,\"get\":\"peace|ally|relation\"} 开价：对方付灵石你才答应\n- {\"type\":\"war\"} 被激怒而宣战（仅双方已严重交恶时）",
 	"elder": "- {\"type\":\"teach\"} 指点弟子修行（每日有限次）\n- {\"type\":\"deal\",\"pay\":100~400,\"get\":\"recruit\"} 荐一名弟子入门，需付灵石",
 	"disciple": "- {\"type\":\"xp\"} 受宗主点拨，修为精进（每日有限次）\n- {\"type\":\"deal\",\"pay\":100~400,\"get\":\"recruit\"} 引荐同乡入门，需付灵石",
+	"realm": "- {\"type\":\"relation\",\"delta\":-10~4} 你对浮空仙门的态度变化（掌事人会带动所在一方势力）\n",
 	"merchant": "- {\"type\":\"deal\",\"good\":\"herb|wood|pill|iron|core|silk|tea|talis\",\"qty\":数量,\"pay\":总价} 卖货给宗主（讨价还价后的总价）\n- {\"type\":\"buy\",\"good\":\"同上\",\"qty\":数量,\"pay\":总价} 收购宗主的货",
 }
 const STOP := {"宗主": true, "浮空": true, "空仙": true, "仙门": true, "本宗": true, "本座": true, "贵派": true, "来访": true}
@@ -317,6 +318,12 @@ static func normalize_provider(kind: String, j: Variant) -> Dictionary:
 	if choices is Array and not choices.is_empty() and choices[0] is Dictionary:
 		var msg: Variant = choices[0].get("message")
 		if msg is Dictionary and msg.get("content") is String: text3 = msg["content"]
+		# v109：正文为空却把 JSON 放在 tool_calls 里（实测 MegaSeek 偶发）
+		if (text3 == null or str(text3).strip_edges().is_empty()) and msg is Dictionary and msg.get("tool_calls") is Array:
+			var tt := ""
+			for tc in msg["tool_calls"]:
+				if tc is Dictionary and tc.get("function") is Dictionary and tc["function"].get("arguments") is String: tt += str(tc["function"]["arguments"])
+			if not tt.is_empty(): text3 = tt
 	return {"text": text3, "usage": {"in": int(u.get("prompt_tokens", 0)), "out": int(u.get("completion_tokens", 0))}, "model": str(j.get("model", ""))}
 
 # ------------------------------------------------------------------ chat ----
@@ -431,7 +438,11 @@ static func _schema_line(action: String, sch: Dictionary, caps: Dictionary, even
 		cap = ", ".join(cl)
 	var desc := str(sch.get("d", sch.get("desc", "")))
 	for q in sch.get("p", {}):
-		if cap.find(str(q) + ":") >= 0: continue
+		# v109：按键名整词比对（原来 "delta:" 里含 "a:"，把 faction.relation 的 a 参数漏掉，模型实测一直给不出甲方编号）
+		var capped := false
+		for ce in cap.split(", "):
+			if ce.begins_with(str(q) + ":"): capped = true
+		if capped: continue
 		var pd: Variant = sch["p"][q]
 		var t := ""
 		if pd is Dictionary:
@@ -555,10 +566,15 @@ func norm_actions(a: Variant) -> Array:
 			out.append([str(x[0]), x[1] if x.size() > 1 and x[1] is Dictionary else {}])
 		elif x is Dictionary:
 			var n := str(x.get("action", x.get("name", x.get("type", ""))))
+			# v109：模型实测会写成 {"title":"action","text":"faction.relation","params":{…}}，动作名落在 text/title/fn 里
+			if not action_in_policy(n):
+				for kk in ["text", "title", "fn", "function", "act", "op"]:
+					if x.get(kk) is String and action_in_policy(str(x[kk])):
+						n = str(x[kk]); break
 			var p: Dictionary = {}
 			var src: Variant = x.get("params", x.get("args", x.get("p", x)))
 			if src is Dictionary: p = src.duplicate(true)
-			for kk in ["action", "name", "type"]: p.erase(kk)
+			for kk in ["action", "name", "type", "text", "title", "fn", "function", "act", "op"]: p.erase(kk)
 			out.append([n, p])
 		else: out.append(["", {}])
 	return out
@@ -1022,6 +1038,30 @@ func offline_reply(n: Dictionary, text: String) -> Dictionary:
 		var q := 4 if big else 20
 		r["reply"] = "今日" + str(w.defs["GOODS"][g]["n"]) + "有货，看你面善，九折给你。"
 		r["outcome"] = [{"type": "deal", "good": g, "qty": q, "pay": int(round(w.quote(4, g, q, false) * 0.9))}]
+	elif n["kind"] == "realm":
+		# v109：州中人物（凡人掌事、江湖武者、各派修士）离线时按身份、性格、好感、本州境况答话；原来这里落到弟子分支会报错
+		var rn: Dictionary = n["rn"]
+		var R: Realms = runtime.realms
+		var fav := int(rn.get("fav", 0))
+		var rr := int(rn["r"])
+		var say_w := str(Realms.TRAITS.get(str((rn.get("tr", []) as Array)[0]) if (rn.get("tr", []) as Array).size() > 0 else "", {}).get("say", "拱手"))
+		var kind := str(rn["kind"])
+		var pros := int(num(W["regions"][rr].get("pros", 50), 50))
+		var ru := float(R.settlement(rr).get("ru", 0.0)) if R != null else 0.0
+		if R != null and R.mojie_at() == rr:
+			r["reply"] = say_w + "道：「天裂魔潮正烧着%s，求仙门速速出手！」" % R.reg_name(rr)
+		elif _re("入门|拜师|修行|仙门|收徒").search(t) != null and kind in ["wander", "wu", "biao"]:
+			r["reply"] = say_w + "道：「若仙门肯收，在下愿往。」" if Realms.val(rn, "a") >= 0.5 or fav >= 30 else say_w + "道：「江湖自在惯了，暂不入山门。」"
+		elif _re("安|收成|百姓|近况|如何").search(t) != null and kind in ["gov", "shang", "biao", "wu"]:
+			if ru >= 0.3: r["reply"] = say_w + "道：「村舍焚毁大半，百姓流离，实在艰难。」"
+			elif pros >= 70: r["reply"] = say_w + "道：「托仙门的福，州里五谷丰登，市面兴旺。」"
+			elif pros >= 40: r["reply"] = say_w + "道：「年景平平，勉强过得去。」"
+			else: r["reply"] = say_w + "道：「连年不顺，仓廪空虚，还望仙门照拂。」"
+		elif fav >= 30: r["reply"] = say_w + "道：「宗主驾临，蓬荜生辉。」"
+		elif fav >= -20: r["reply"] = say_w + "道：「宗主有何吩咐？」"
+		else: r["reply"] = say_w + "道：「哼，你我没什么好谈的。」"
+		if _re("礼|敬|仰|久闻|辛苦").search(t) != null and fav < 60:
+			r["outcome"] = [{"type": "relation", "delta": 1}]
 	else:
 		var d: Dictionary = n["d"]
 		var job := str(d.get("job", "idle"))
@@ -1135,6 +1175,16 @@ func npc_apply(n: Dictionary, m: Dictionary, t: String, x: Dictionary) -> Dictio
 			var labels := {"peace": "停战 " + DayClock.dur(10), "ally": "结为同盟", "relation": "好感 +%d" % mini(8, int(round(pay / 60.0)) + 2)}
 			return {"deal": {"k": "fac", "get": g, "pay": pay, "label": "付 %d 灵石 → %s" % [pay, str(labels[g])]}}
 		return {"err": "首领不能做这件事"}
+	# v109：州中人物的好感（模型或离线答话给出），按每日上限改人物好感，掌事人带动其势力一半
+	if n["kind"] == "realm":
+		if t != "relation": return {"err": "此人不能做这件事"}
+		var dl := int(round(clampf(num(x.get("delta", 0), 0), -10, 4)))
+		if dl > 0: dl = mini(dl, lim("relUp") - int(m["day"].get("rel", 0)))
+		if dl < 0: dl = maxi(dl, lim("relDown") - mini(0, int(m["day"].get("rel", 0))))
+		if dl == 0: return {"err": "今日好感变化已达上限"}
+		runtime.realms._fav(n["rn"], dl)
+		m["day"]["rel"] = int(m["day"].get("rel", 0)) + dl
+		return {"txt": str(n["short"]) + "好感 " + ("+" if dl > 0 else "") + str(dl)}
 	if t == "teach" and n["kind"] == "elder":
 		if int(m["day"].get("xp", 0)) >= DayClock.per_day(1): return {"err": "今日已指点过"}
 		m["day"]["xp"] = int(m["day"].get("xp", 0)) + 1

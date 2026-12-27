@@ -18,6 +18,12 @@ func run()->void:
 		var parser:=AiSse.new()
 		for i in range(0,source.length(),width):parser.feed(source.substr(i,width))
 		check(parser.finish()=="你好仙门" and parser.finished and parser.usage=={"in":7,"out":3},"sse split "+str(width))
+	# v109：正文为空、JSON 落在 tool_calls 的 arguments 里（实测 MegaSeek）
+	var tsrc:="data: {\"choices\":[{\"delta\":{\"role\":\"assistant\"}}]}\n\ndata: {\"choices\":[{\"delta\":{\"tool_calls\":[{\"index\":0,\"function\":{\"arguments\":\"{\\\"text\\\":\"}}]}}]}\n\ndata: {\"choices\":[{\"delta\":{\"tool_calls\":[{\"index\":0,\"function\":{\"arguments\":\"\\\"好\\\"}\"}}]}}]}\n\ndata: [DONE]\n"
+	var tp:=AiSse.new();tp.feed(tsrc)
+	check(tp.finish()=="{\"text\":\"好\"}","sse tool_calls fallback")
+	var nj:Variant=JSON.parse_string("{\"choices\":[{\"message\":{\"content\":null,\"tool_calls\":[{\"function\":{\"arguments\":\"{\\\"reply\\\":\\\"嗯\\\"}\"}}]}}]}")
+	check(str(AiController.normalize_provider("openai",nj)["text"])=="{\"reply\":\"嗯\"}","non-stream tool_calls fallback")
 	check(AiSse.parse_object("<think>not executable</think>```json\n{\"actions\":[]}\n```")=={"actions":[]},"fenced JSON")
 	check(AiSse.parse_object("not JSON")==null,"bad JSON rejected")
 	var runtime:=GameRuntime.new();runtime.start(2024,SaveData.new_state())
