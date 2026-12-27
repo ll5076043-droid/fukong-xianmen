@@ -400,12 +400,57 @@ func qi_cap() -> float:
 
 func res_cap(k: String) -> float:
 	var L: float = S["level"]
+	var m := 1.0 if WorldExtended.JS_COMPAT else 1.0 + 0.2 * float(xj())
 	match k:
-		"stone": return 2000.0 + 2500.0 * L
-		"wood": return 1000.0 + 1000.0 * L
-		"herb": return 400.0 + 400.0 * L
-		"pill": return 100.0 + 150.0 * L
+		"stone": return (2000.0 + 2500.0 * L) * m
+		"wood": return (1000.0 + 1000.0 * L) * m
+		"herb": return (400.0 + 400.0 * L) * m
+		"pill": return (100.0 + 150.0 * L) * m
 	return INF
+
+
+## v108：飞升后的九重仙阶。每重耗大半仓储与声望，仓储上限 +20%、全宗产出 +10%、镇压魔劫的战力 +15%
+const XJ_MAX := 9
+
+
+func xj() -> int:
+	return int(S.get("xj", 0))
+
+
+func xj_cost() -> Dictionary:
+	var c := {}
+	for k in ["stone", "wood", "herb"]:
+		c[k] = floorf(res_cap(k) * 0.8)
+	c["pill"] = floorf(res_cap("pill") * 0.6)
+	return c
+
+
+func xj_rep() -> float:
+	return 10000.0 * float(xj() + 1)
+
+
+func xj_block() -> String:
+	if WorldExtended.JS_COMPAT:
+		return "旧版规则下不可用"
+	if not bool(S["ascended"]):
+		return "举宗飞升后可登仙阶"
+	if xj() >= XJ_MAX:
+		return "九重仙阶已满"
+	if float(S["rep"]) < xj_rep():
+		return "声望不足"
+	if not can_pay(xj_cost()):
+		return "仓储不足"
+	return ""
+
+
+func xj_up() -> String:
+	var why := xj_block()
+	if why != "":
+		return why
+	pay(xj_cost())
+	S["rep"] = float(S["rep"]) - xj_rep()
+	S["xj"] = xj() + 1
+	return ""
 
 
 func _nx() -> Variant:
@@ -586,7 +631,7 @@ func sim_tick() -> void:
 			ratio = minf(ratio, S["res"][u] / use[u])
 	if S["ascended"]:
 		for k in rate:
-			rate[k] *= 1.5
+			rate[k] *= 1.5 * (1.0 + 0.1 * float(xj()))
 	var res: Dictionary = S["res"]
 	var trr := minf(1.0, maxf(0.0, res["stone"] - mkt_keep()) / tr_use) if tr_use > 0.0 else 0.0
 	if tr_m > 0.0:

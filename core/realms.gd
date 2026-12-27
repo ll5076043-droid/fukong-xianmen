@@ -362,6 +362,109 @@ func build_palace(r: int) -> Dictionary:
 	return {"ok": true, "text": "%s州仙宫升至 %d 级" % [reg_name(r), lv]}
 
 
+# ---------------- v108：域外魔劫（飞升之后） ----------------
+
+const MJ_FIRST := 8.0             # 飞升后几日第一次来
+const MJ_GAP := [10.0, 16.0]      # 两次之间隔几日
+const MJ_STAY := 8.0              # 不镇压，魔潮几日后自己退去
+
+
+func mj() -> Dictionary:
+	if not st().get("mj") is Dictionary:
+		st()["mj"] = {"n": 0, "t": -1.0, "r": -1, "str": 0.0, "d0": 0.0}
+	return st()["mj"]
+
+
+## 正在肆虐的州，没有返回 -1
+func mojie_at() -> int:
+	if not enabled():
+		return -1
+	return int(mj().get("r", -1))
+
+
+func mojie_power() -> float:
+	return 600.0 + 260.0 * float(mj()["n"])
+
+
+func suppress_cost() -> Dictionary:
+	return {"pill": 30.0 + 10.0 * float(mj()["n"]), "stone": 800.0 + 200.0 * float(mj()["n"])}
+
+
+func suppress_chance() -> float:
+	var pp := float(w().player_power()) * (1.0 + 0.15 * float(rt.sim.xj()))
+	return WorldExtended.chance(pp, mojie_power())
+
+
+func mojie_daily() -> void:
+	if not bool(rt.state.get("ascended", false)):
+		return
+	var m := mj()
+	var d := float(w().W["d"])
+	if float(m["t"]) < 0.0:
+		m["t"] = d + MJ_FIRST
+	var r := int(m["r"])
+	if r >= 0:
+		var b := settlement(r)
+		b["ru"] = snappedf(minf(1.0, float(b["ru"]) + 0.06), 0.001)
+		add_pop(r, -pop(r) * 0.012)
+		w().act("region.prosperity", {"r": r, "delta": -3}, "rules")
+		if d - float(m["d0"]) >= MJ_STAY:
+			note("域外魔潮在%s肆虐多日后退去，留下满目焦土。" % reg_name(r), r)
+			_mojie_end(d)
+		return
+	if d >= float(m["t"]):
+		var list: Array = []
+		for i in w().W["regions"].size():
+			if not bool(defs_home(i)):
+				list.append(i)
+		r = int(list[rng.randi() % list.size()])
+		m["r"] = r
+		m["str"] = mojie_power()
+		m["d0"] = d
+		note("天裂一线，域外魔潮涌入%s！村镇起火，百姓奔逃。" % reg_name(r), r)
+
+
+func defs_home(r: int) -> bool:
+	return bool(w().defs["REG"][r].get("home", false))
+
+
+func _mojie_end(d: float) -> void:
+	var m := mj()
+	m["r"] = -1
+	m["n"] = int(m["n"]) + 1
+	m["t"] = d + rng.randf_range(float(MJ_GAP[0]), float(MJ_GAP[1]))
+
+
+func suppress_block() -> String:
+	if mojie_at() < 0:
+		return "眼下没有魔劫"
+	if not rt.sim.can_pay(suppress_cost()):
+		return "灵丹或灵石不足"
+	return ""
+
+
+## 镇压魔劫：按胜算一战。胜：声望、灵丹回补、善业；败：资源照付，本州再被烧一轮
+func suppress() -> Dictionary:
+	var why := suppress_block()
+	if why != "":
+		return {"ok": false, "text": why}
+	var r := mojie_at()
+	var n := int(mj()["n"])
+	rt.sim.pay(suppress_cost())
+	if rng.randf() < suppress_chance():
+		var rep := 600 + 150 * n
+		w().act("player.res", {"res": "rep", "amt": rep}, "rules")
+		w().act("player.res", {"res": "pill", "amt": 20 + 5 * n}, "rules")
+		w().act("player.karma", {"delta": 2}, "rules")
+		note("浮空仙门弟子御剑而下，斩尽%s魔潮，天裂合拢。" % reg_name(r), r)
+		_mojie_end(float(w().W["d"]))
+		return {"ok": true, "text": "镇压成功：声望 +%d，第 %d 次魔劫已平" % [rep, n + 1]}
+	var b := settlement(r)
+	b["ru"] = snappedf(minf(1.0, float(b["ru"]) + 0.05), 0.001)
+	note("浮空仙门镇压%s魔潮失利，魔焰更盛。" % reg_name(r), r)
+	return {"ok": true, "text": "镇压失利，魔潮仍在%s肆虐" % reg_name(r)}
+
+
 func npc(id: String) -> Dictionary:
 	return (st()["npcs"] as Dictionary).get(id, {})
 
@@ -437,6 +540,7 @@ func step() -> void:
 		grow_pop()
 		grow_towns()
 		pay_tribute()
+		mojie_daily()
 	# 州中自己生事（不找上门）
 	var who := _pick(func(n: Dictionary) -> float: return 1.0 if int(n.get("go", -1)) < 0 else 0.0)
 	if not who.is_empty():
@@ -576,6 +680,9 @@ func tribute_of(r: int) -> Dictionary:
 		tot += amt
 	if float(fav_sum) / 4.0 < float(UNREST):
 		out["unrest"] = true
+		return out
+	if mojie_at() == r:
+		(out["parts"] as Array).append(["魔劫肆虐", 0])
 		return out
 	out["stone"] = int(round(tot * pop_k(r) * (1.0 + 0.5 * float(palace_lvl(r)))))
 	return out

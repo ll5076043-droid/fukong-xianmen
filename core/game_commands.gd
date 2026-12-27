@@ -124,6 +124,13 @@ func run(id: String, p: Dictionary = {}) -> Dictionary:
 			if runtime.realms == null: return result(false, "旧版规则下不可用")
 			var rr: Dictionary = runtime.realms.relief(int(p["r"]))
 			return result(bool(rr["ok"]), str(rr["text"]))
+		"suppress":
+			if runtime.realms == null: return result(false, "旧版规则下不可用")
+			var rs: Dictionary = runtime.realms.suppress()
+			return result(bool(rs["ok"]), str(rs["text"]))
+		"xianjie":
+			var xw: String = runtime.sim.xj_up()
+			return result(xw == "", xw if xw != "" else "登上第 %d 重仙阶：仓储上限 +20%%、全宗产出 +10%%" % runtime.sim.xj())
 		"palace":
 			if runtime.realms == null: return result(false, "旧版规则下不可用")
 			var rp: Dictionary = runtime.realms.build_palace(int(p["r"]))

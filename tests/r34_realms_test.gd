@@ -240,6 +240,51 @@ func run() -> void:
 	rt.world.W["wars"].append({"a": "P", "b": enemy, "since": rt.world.W["d"], "score": 0})
 	var ended: int = rt.world.end_landless_wars()
 	ok("landless_peace", ended >= 1 and rt.world.war_of("P", enemy).is_empty(), str(ended))
+	# v108：仙阶、魔劫
+	var Sy: Dictionary = rt.state
+	Sy["ascended"] = false
+	ok("xj_need_asc", rt.sim.xj_block().find("飞升") >= 0, rt.sim.xj_block())
+	Sy["ascended"] = true
+	Sy["level"] = 5
+	Sy["rep"] = 50000.0
+	var cap0: float = rt.sim.res_cap("stone")
+	for k in ["stone", "wood", "herb", "pill"]:
+		Sy["res"][k] = rt.sim.res_cap(k)
+	var cmds := GameCommands.new(rt)
+	var xr: Dictionary = cmds.run("xianjie", {})
+	ok("xj_up", bool(xr["ok"]) and rt.sim.xj() == 1 and rt.sim.res_cap("stone") > cap0 * 1.19 and float(Sy["rep"]) <= 40000.0, str(xr) + " cap " + str(rt.sim.res_cap("stone")))
+	var m: Dictionary = R.mj()
+	m["t"] = float(rt.world.W["d"]) - 1.0
+	R.mojie_daily()
+	var mr: int = R.mojie_at()
+	ok("mojie_start", mr >= 0 and not bool(rt.world.defs["REG"][mr].get("home", false)), str(m))
+	var ru0 := float(R.settlement(mr)["ru"])
+	var pp0: float = R.pop(mr)
+	R.mojie_daily()
+	ok("mojie_burns", float(R.settlement(mr)["ru"]) > ru0 and R.pop(mr) < pp0, "%s %s" % [str(R.settlement(mr)), str(R.pop(mr))])
+	ok("mojie_no_tribute", int(R.tribute_of(mr)["stone"]) == 0, str(R.tribute_of(mr)))
+	Sy["res"]["pill"] = 9999.0
+	Sy["res"]["stone"] = 9999.0
+	var tries := 0
+	while R.mojie_at() >= 0 and tries < 30:
+		cmds.run("suppress", {})
+		tries += 1
+	ok("mojie_suppressed", R.mojie_at() < 0 and int(R.mj()["n"]) == 1 and float(R.mj()["t"]) > float(rt.world.W["d"]) + 9.0, "tries %d %s" % [tries, str(R.mj())])
+	ok("mojie_stronger", R.mojie_power() > 600.0, str(R.mojie_power()))
+	# 自己退去
+	R.mj()["t"] = float(rt.world.W["d"]) - 1.0
+	R.mojie_daily()
+	R.mj()["d0"] = float(rt.world.W["d"]) - 9.0
+	R.mojie_daily()
+	ok("mojie_leaves", R.mojie_at() < 0 and int(R.mj()["n"]) == 2, str(R.mj()))
+	# 重制版宗门字段存档：仙阶、拓岛
+	Sy["isle_pick"] = 2
+	Sy["grow"] = {"1": 1}
+	Sy["xt"] = [[3, 4, 1]]
+	var raw2: String = rt.export_game()
+	rt.import_game(raw2)
+	R = rt.realms
+	ok("gx_saved", rt.sim.xj() == 1 and rt.sim.isle_picks() == 2 and rt.sim.grow_rings(1) == 1 and (rt.state["xt"] as Array).size() == 1 and int(R.mj()["n"]) == 2, str(rt.state.get("xt")))
 	# 存档往返
 	var raw: String = rt.export_game()
 	var nm0: String = str(R.npc("m4gov")["n"])

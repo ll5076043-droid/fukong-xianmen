@@ -509,6 +509,14 @@ func overview_page() -> void:
 			sb.add_theme_color_override("font_color", Color("1a130c"))
 	for orb in runtime.sim.orb_payloads:action("拾取灵光 · 灵气 +%d" % [12+4*int(runtime.state["level"])],"orb",{"uid":orb["uid"]})
 	action("举宗飞升 · 声望5000 / 灵丹300","ascend",{},not runtime.state["ascended"],"确认举宗飞升？消耗300灵丹，产出永久提高50%。")
+	if bool(runtime.state["ascended"]) and not WorldExtended.JS_COMPAT:
+		var sim: SectSim = runtime.sim
+		if sim.xj() >= SectSim.XJ_MAX:
+			lab(content, "九重仙阶已满：仓储上限 +180%、产出 +90%", 17, UiTheme.GOLD)
+		else:
+			var xc: Dictionary = sim.xj_cost()
+			var xwhy: String = sim.xj_block()
+			action("登第 %d 重仙阶 · 声望%d 灵石%d 木%d 药%d 丹%d%s" % [sim.xj() + 1, int(sim.xj_rep()), int(xc["stone"]), int(xc["wood"]), int(xc["herb"]), int(xc["pill"]), "" if xwhy == "" else "（" + xwhy + "）"], "xianjie", {}, xwhy == "", "确认登阶？仓储上限 +20%、全宗产出 +10%、镇压魔劫战力 +15%。")
 	layout_card()
 	isle_pick_card()
 	heading("峰脉拓展")
@@ -972,6 +980,28 @@ func world_stats() -> Array:
 		["siege", "战力", str(w.player_power())],
 	]
 ## v64 一统九州：进度、治理上限、怎么推进
+## v108：域外魔劫（飞升后周期来袭）
+func mojie_card() -> void:
+	var R: Realms = runtime.realms
+	if R == null or not bool(runtime.state["ascended"]):
+		return
+	var c := card(content, UiTheme.ACCENT_EVENT, "MojieCard")
+	var h := card_head(c, "域外魔劫", 23, "event")
+	h.get_child(0).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var r := R.mojie_at()
+	var n := int(R.mj()["n"])
+	if r < 0:
+		chip(h, "已平 %d 次" % n, UiTheme.JADE)
+		var left := float(R.mj()["t"]) - float(runtime.world.W["d"])
+		lab(c, "天幕安稳。" + ("约 %d 日后天裂将再开。" % maxi(1, int(ceil(left))) if float(R.mj()["t"]) >= 0.0 else "魔潮动向未明。"), 17, UiTheme.DIM)
+		return
+	chip(h, "肆虐中", UiTheme.ACCENT_EVENT)
+	lab(c, "魔潮盘踞%s（第 %d 次，魔力 %d）：每日焚毁村舍、人口 -1.2%%、繁荣 -3，本州停交供奉。" % [R.reg_name(r), n + 1, int(R.mojie_power())], 17, UiTheme.TEXT)
+	var sc: Dictionary = R.suppress_cost()
+	var why: String = R.suppress_block()
+	action("镇压魔劫 · 灵丹%d 灵石%d · 胜算 %d%%%s" % [int(sc["pill"]), int(sc["stone"]), int(round(R.suppress_chance() * 100.0)), "" if why == "" else "（" + why + "）"], "suppress", {}, why == "", "", c)
+
+
 func unify_card() -> void:
 	var w := runtime.world
 	var own: int = w.owned_count()
@@ -998,6 +1028,7 @@ func world_page() -> void:
 	var w:=runtime.world
 	heading("九州 · 领地与外交")
 	unify_card()
+	mojie_card()
 	stat_strip(world_stats(), "WorldStats")
 	var info:=w.region_info(selected_region)
 	begin_card(str(info["name"]) + " · " + str(info["ownName"]), UiTheme.ACCENT_WORLD, "RegionCard", [["战火中", UiTheme.ACCENT_EVENT] if info["war"] else ["安宁", UiTheme.JADE]], "territory")
@@ -1516,12 +1547,11 @@ func _bad_color() -> Color:
 	return Color("ffb26b") if AppSettings.get_b("colorblind") else Color("edba8c")
 
 
-const WHATS_NEW := """· 势力失尽疆土后自动罢兵：不再让豫州永远挂着战火、山下村子一直烧
-· 赈济重建：九州页每州可开仓赈济（灵石+木材），焚毁屋舍重建、繁荣 +8、当地凡间好感 +6、人口小涨，同州隔 3 日一次
-· 州仙宫：宗门 4 阶起，可在本宗领地修三级州仙宫（灵石、木材、灵丹消耗逐级加大），州城外立起殿宇；每级每日声望 +10、本州供奉 +50%、村镇更兴旺、人口长得快
-· 凡间供奉装不下时折成声望（5 灵石 1 点），不再浪费
-· 坊市会在木材不够升阶时，用富余灵石买木（1.5 灵石换 1 木）
-· 上一版：村镇兴衰"""
+const WHATS_NEW := """飞升之后的长线：
+· 九重仙阶：举宗飞升后，宗门页可登仙阶。每重耗声望与八成仓储，仓储上限 +20%、全宗产出 +10%、镇压魔劫战力 +15%，越往上耗得越多
+· 域外魔劫：飞升后约 8 日天裂，此后每 10～16 日一次，魔潮落在一州：每日烧村、人口 -1.2%、繁荣 -3、停交供奉，8 日后自己退去。九州页“域外魔劫”卡可镇压（耗灵丹灵石，按胜算一战），胜得声望与灵丹；魔潮一次比一次强
+· 修了存档漏洞：升阶拓岛的次数、新开的岛和扩出的地块，以前读档会丢，现在会保存
+· 上一版：失地罢兵、赈济重建、州仙宫"""
 
 
 ## v103：州中人物（凡人四方势力的掌事、路过的武者、驻在此州的修士），各有性格与对本宗的好感；可当面交谈

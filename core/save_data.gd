@@ -110,6 +110,16 @@ static func apply(d: Dictionary) -> Dictionary:
 	S["owned"] = d["owned"]
 	S["nextId"] = _int(d.get("nextId"), 1) if _int(d.get("nextId")) else 1
 	S["ascended"] = bool(d.get("ascended", false))
+	if d.get("gx") is Dictionary:
+		var gx: Dictionary = d["gx"]
+		if gx.has("isle_pick"): S["isle_pick"] = _int(gx["isle_pick"])
+		if gx.has("xj"): S["xj"] = clampi(_int(gx["xj"]), 0, 9)
+		if gx.get("xt") is Array: S["xt"] = (gx["xt"] as Array).map(func(t: Variant) -> Array: return [int(t[0]), int(t[1]), int(t[2])])
+		if gx.get("grow") is Dictionary:
+			var g := {}
+			for k in gx["grow"]:
+				g[str(k)] = _int(gx["grow"][k])
+			S["grow"] = g
 	if d.get("unified") is Dictionary:
 		S["unified"] = {"d": _int(d["unified"].get("d")), "shown": bool(d["unified"].get("shown", true))}
 	else:
@@ -163,12 +173,23 @@ static func apply(d: Dictionary) -> Dictionary:
 	return S
 
 
+const GX_KEYS := ["isle_pick", "xt", "grow", "xj"]
+
+
 ## JS 的 save：只写持久字段（与 three.js 版完全同名同结构）。
 static func serialize(S: Dictionary, app_ver: String, world: Variant = null) -> Dictionary:
 	var data := {"v": SAVE_VER, "app": app_ver, "savedAt": int(Time.get_unix_time_from_system() * 1000.0)}
 	for k in ["res", "rep", "level", "day", "t", "owned", "nextId", "ascended", "evT", "stats", "wx", "wxT", "exp", "ach", "edict", "sc"]:
 		data[k] = S[k]
 	data["recipe"] = int(S["recipe"])
+	# 重制版独有的宗门字段（拓岛、仙阶），三.js 版没有；旧版对照测试不写
+	if not WorldExtended.JS_COMPAT:
+		var gx := {}
+		for k in GX_KEYS:
+			if S.has(k):
+				gx[k] = S[k]
+		if not gx.is_empty():
+			data["gx"] = gx
 	if S.get("unified") is Dictionary:
 		data["unified"] = {"d": int(S["unified"].get("d", 0)), "shown": bool(S["unified"].get("shown", true))}
 	data["buildings"] = S["buildings"].map(func(b: Dictionary) -> Dictionary:

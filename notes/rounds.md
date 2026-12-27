@@ -228,3 +228,9 @@ Plan/done:
 - Realms: relief(r) (cost 300+100L stone,150 wood; ru-0.3, pros+8, pop+1.5%, fav+6, karma+1; 3-day gap), build_palace(r) (L>=4, owned, no war; costs 4000/1500/50, 7000/2500/100, 12000/4000/180; +10 rep/day/level, tribute ×(1+0.5lv), settlement targets +, pop growth +0.1%/lv); tribute overflow → rep (5:1). Commands relief/palace; UI buttons on RealmPeople card. MainlandLife._palace_state temple model outside city (sh_temple_age3..5).
 - SectSim: market buys wood with spare stone (1.5:1, ≤0.5×tr_m/s) when wood < max(30% cap, next level wood cost).
 - Bot playtest (10h): wars end 0, all pros ~100, palaces all lv3 by ~265 min, tribute total 5315 (was 695); after ~4.5h resources cap again (content end). 3→4 still ~70 min in bot (bot greedy upgrades eat wood).
+
+## v108 (2026-12-27) — owner d15d3ed1 "可以" (post-ascension long line)
+- SectSim 仙阶 xj 0..9 (S.xj): xj_up costs rep 10000×(t+1) + 80% of stone/wood/herb caps + 60% pill cap; each +20% caps, ascended output ×(1+0.1xj). Cmd xianjie; UI line under 举宗飞升.
+- Realms 域外魔劫 (st.mj {n,t,r,str,d0}): first 8 days after ascension, then every 10–16 days on a random non-home region; daily ru+0.06, pop-1.2%, pros-3, no tribute; leaves after 8 days. suppress (pill 30+10n, stone 800+200n; chance(player_power×(1+0.15xj), 600+260n)); win rep 600+150n, pill 20+5n, karma+2. World page MojieCard.
+- Save bug fixed: isle_pick/xt/grow were never saved (since v101). SaveData now writes data.gx {isle_pick, xt, grow, xj} (not JS_COMPAT).
+- Bot 14h: xj 6 by 732 min (rep gate ~2h per tier), 33 魔劫 suppressed, late odds ~20–40%.
