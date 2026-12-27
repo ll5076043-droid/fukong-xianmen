@@ -1056,8 +1056,8 @@ func offline_reply(n: Dictionary, text: String) -> Dictionary:
 			if ru >= 0.3: r["reply"] = say_w + "道：「村舍焚毁大半，百姓流离，实在艰难。」"
 			elif pros >= 70: r["reply"] = say_w + "道：「托仙门的福，州里五谷丰登，市面兴旺。」"
 			elif pros >= 40: r["reply"] = say_w + "道：「年景平平，勉强过得去。」"
-			else: r["reply"] = say_w + "道：「连年不顺，仓廪空虚，还望仙门照拂。」"
-		elif fav >= 30: r["reply"] = say_w + "道：「宗主驾临，蓬荜生辉。」"
+			else: r["reply"] = say_w + "道：「连年不顺，粮仓空虚，还望仙门照拂。」"
+		elif fav >= 30: r["reply"] = say_w + "道：「宗主驾临，有失远迎，快请上座。」"
 		elif fav >= -20: r["reply"] = say_w + "道：「宗主有何吩咐？」"
 		else: r["reply"] = say_w + "道：「哼，你我没什么好谈的。」"
 		if _re("礼|敬|仰|久闻|辛苦").search(t) != null and fav < 60:
