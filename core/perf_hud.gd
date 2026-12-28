@@ -45,14 +45,15 @@ func _process(delta: float) -> void:
 	var prims := vp.get_render_info(Viewport.RENDER_INFO_TYPE_VISIBLE, Viewport.RENDER_INFO_PRIMITIVES_IN_FRAME)
 	var sect: Node = get_parent().get("_cur") if get_parent() != null else null
 	var rb: int = int(sect.get("rebuild_count")) if sect != null and sect.get("rebuild_count") != null else 0
-	# 放在画面右侧、侧栏按钮下方，不挡顶栏、目标卡和建造栏
+	# v116：原来贴右侧、宽 240 右对齐，首行比 240 长就向右伸出屏幕、还压在侧栏按钮上（云机实测）。
+	# 改到左侧中部、左对齐，不挡顶栏、目标卡、侧栏和建造栏。
 	var sz := get_viewport().get_visible_rect().size
-	label.position = Vector2(sz.x - 250.0, sz.y * 0.42)
-	label.size = Vector2(240, 0)
-	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	label.position = Vector2(12.0, sz.y * 0.42)
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	label.text = "%d 帧/秒（上限 %d · 屏幕 %dHz）· 最慢 %.0f ms · 卡顿 %d\n脚本 %.1f ms\n绘制 %d + 阴影 %d\n三角形 %d 千 · 3D %.2f · 重建 %d\n%s" % [
 		roundi(_frames / _acc), Engine.max_fps, roundi(DisplayServer.screen_get_refresh_rate()), _worst * 1000.0, _hitch, Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0,
 		draws, shadow, prims / 1000, vp.scaling_3d_scale, rb, ("上次卡顿 " + Prof.last_slow) if Prof.last_slow != "" else "暂无卡顿"]
+	label.reset_size()
 	_acc = 0.0
 	_frames = 0
 	_worst = 0.0

@@ -58,6 +58,8 @@ func go(which: String) -> void:
 	if ui != null and ui.hud != null:
 		ui.hud.visible = true
 	if _cur:
+		if is_instance_valid(_cur) and _cur.get("interact") is SectInteract:
+			(_cur.get("interact") as SectInteract).cancel_place()   # v116：切场景前收起摆放 / 搬迁
 		_cur.queue_free()
 	_which = which
 	AudioKit.scene("sect" if which == "sect" else "map")
@@ -100,6 +102,8 @@ func _go_visit(r: int) -> void:
 		ErrorLog.push("scene", "visit 脚本无法实例化，跳过")
 		return
 	if _cur:
+		if is_instance_valid(_cur) and _cur.get("interact") is SectInteract:
+			(_cur.get("interact") as SectInteract).cancel_place()
 		_cur.queue_free()
 	_which = "visit"
 	AudioKit.scene("map")

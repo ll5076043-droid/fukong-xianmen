@@ -331,6 +331,10 @@ func execute(id: String, p: Dictionary = {}) -> Dictionary:
 	call_deferred("render")
 	return result
 func close() -> void:
+	# v116：开宗须知点「收起」也算看过（页内写明继续游戏即表示同意），不再每次启动都弹（云机实测）
+	if page == "guide":
+		AppSettings.setv("onboard", ONBOARD_VER)
+		AppSettings.setv("consent", CONSENT_VER)
 	sheet.hide()
 	page = ""
 	if hud != null: hud.refresh()
@@ -1602,14 +1606,10 @@ func _bad_color() -> Color:
 	return Color("ffb26b") if AppSettings.get_b("colorblind") else Color("edba8c")
 
 
-const WHATS_NEW := """光影过渡重做：
-· 天空、灯光、色调改走同一条时间轴，不再出现天还是夕阳、人已经是夜色
-· 黄昏、黎明各拉长到约 1 分钟（一天仍是 6 分钟）
-· 太阳落到地平线下再换月光，交接时灯光为 0，影子不再在二十几秒里甩一大圈
-· 夜里环境光降低、月光加强、曝光略提：看得清，也有明暗
-· 海面高光、天气（约 35 秒）都平滑过渡
-· 按时辰调色：晨暖、午清、暮金、夜青
-· 建筑和树脚下加接触阴影，晨昏有淡淡的光柱"""
+const WHATS_NEW := """界面与操作修复（云端安卓实测）：
+· 摆放或搬迁建筑时切到九州，回来后底部摆放条卡住、取消和建造都点不动，只能重开游戏：已修好，切场景会自动收起摆放
+· 性能浮窗文字原来伸出屏幕右边、压在侧栏按钮上：改到左侧中部
+· 开宗须知点「收起」也算看过，不再每次启动都弹出"""
 
 
 ## v103：州中人物（凡人四方势力的掌事、路过的武者、驻在此州的修士），各有性格与对本宗的好感；可当面交谈

@@ -555,6 +555,16 @@ func confirm_place() -> bool:
 	return false
 
 
+## v116：宗门场景被释放（切到九州 / 观摩）时，挂在 ui.root 上的 SceneOverlay 一并释放，
+## 否则摆放条 / 菜单 / 跟随条会留在屏幕上、按钮失效，还会盖住新宗门的摆放条（云机实测）。
+func _exit_tree() -> void:
+	if overlay != null and is_instance_valid(overlay) and _layer == null:
+		overlay.queue_free()
+	overlay = null
+	if ui != null and is_instance_valid(ui):
+		ui.placing = false
+
+
 func cancel_place() -> void:
 	if mode == "move" and move_id >= 0:
 		sect.set_building_hidden(move_id, false)
@@ -898,7 +908,7 @@ func _bar_btn(parent: Node, text: String, cb: Callable) -> Button:
 
 
 func _update_ui() -> void:
-	if overlay == null:
+	if overlay == null or not is_instance_valid(overlay):
 		return
 	var vs := overlay.get_viewport_rect().size
 	var hidden_by_sheet := ui != null and ui.sheet != null and ui.sheet.visible
