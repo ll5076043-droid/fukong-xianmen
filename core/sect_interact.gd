@@ -34,6 +34,10 @@ var _drag_ghost := false
 # 选中 / 跟随
 var selected_id := -1
 var follow_seed := -INF
+var follow_npc := ""              # v113：跟随的有名人物（elder:<i> / 州中人物 id / 使团 f<i>）
+var follow_talk := ""             # 该人物在交谈页的 id，空则不能谈
+var follow_roster: Button
+var follow_talk_btn: Button
 var _ring: MeshInstance3D
 
 # 摆放
@@ -176,6 +180,8 @@ func _process_body(delta: float) -> void:
 		long_press(_down_pos)
 	_update_ring(delta)
 	_update_ghost(delta)
+	if follow_npc != "" and sect.npc_pos(follow_npc) == Vector3.INF:
+		stop_follow()
 	_update_ui()
 
 
@@ -202,6 +208,8 @@ func tap(pos: Vector2) -> void:
 			tap_crystal(int(hit["id"]))
 		"disciple":
 			start_follow(float(hit["seed"]))
+		"npc":
+			start_follow_npc(str(hit["key"]))
 		_:
 			_close_menu()
 			stop_follow()
@@ -230,6 +238,9 @@ func long_press(pos: Vector2) -> void:
 	elif hit.get("kind", "") == "disciple":
 		_vibrate(20)
 		start_follow(float(hit["seed"]))
+	elif hit.get("kind", "") == "npc":
+		_vibrate(20)
+		start_follow_npc(str(hit["key"]))
 
 
 ## 屏幕点 → 命中什么（灵兽、灵光、建筑、弟子）
@@ -310,12 +321,75 @@ func _exec(id: String, p: Dictionary) -> Dictionary:
 # ------------------------------------------------------------------ 跟随 ----
 func start_follow(seed: float) -> void:
 	_close_menu()
+	follow_npc = ""
 	follow_seed = seed
 	if cam != null:
 		cam.follow = func() -> Vector3: return sect.anim.pos_of(follow_seed) if sect.anim != null else Vector3.INF
 		if cam.goal_dist() > 40.0:
 			cam.set_goal(null, 30.0)
 	refresh_card()
+
+
+## v113：点有名人物：镜头跟着他，弹人物卡
+func start_follow_npc(key: String) -> void:
+	_close_menu()
+	follow_seed = -INF
+	follow_npc = key
+	if cam != null:
+		cam.follow = func() -> Vector3: return sect.npc_pos(follow_npc) if follow_npc != "" else Vector3.INF
+		var far: bool = not key.begins_with("elder:") and sect.mainland != null and sect.mainland.life != null and sect.mainland.life.trav_pts.has(key)
+		if far:
+			cam.set_goal(null, 70.0)
+		elif cam.goal_dist() > 40.0:
+			cam.set_goal(null, 30.0)
+	refresh_card()
+
+
+## 人物卡内容：[名字, 身份一行, 详情一行, 交谈 id]
+func npc_card(key: String) -> Array:
+	var ai: AiController = runtime.ai if runtime.get("ai") != null else null
+	if key.begins_with("elder:"):
+		var i := int(key.substr(6))
+		var post: Dictionary = SectElders.POSTS[clampi(i, 0, SectElders.POSTS.size() - 1)]
+		var where: String = {"hall": "大殿", "chuangong": "传功殿", "law": "执法堂"}.get(str(post["t"]), "")
+		var nm := str(post["name"])
+		var tid := ""
+		if str(post["t"]) == "chuangong" and ai != null:
+			var n0: Variant = ai.npc_of("elder")
+			if n0 is Dictionary:
+				nm = str(n0["name"])
+				tid = "elder"
+		return [nm, "浮空仙门 · 长老 · 驻守%s" % where, "平日抱臂立于殿前；弟子突破时就近施法护法，突破第四境以上三位长老一同护法。", tid]
+	if key.begins_with("f") and key.substr(1).is_valid_int() and runtime.world != null:
+		var f := int(key.substr(1))
+		var F: Dictionary = runtime.world.defs["FAC"][f]
+		var rel := int(runtime.world.relation(f, "P"))
+		var tr: Dictionary = runtime.world.defs["TRAIT"].get(str(F["trait"]), {})
+		return ["%s·%s" % [str(F["title"]), str(F["leader"])], "%s来访使团 · %s" % [str(F["name"]), str(runtime.world.defs["CAMP"].get(str(F["camp"]), ""))],
+			"性情%s · 志在%s · 与本宗好感 %d" % [str(tr.get("n", "")), str(F["goal"]), rel], key]
+	var R: Realms = runtime.realms
+	if R != null and (R.st()["npcs"] as Dictionary).has(key):
+		var n: Dictionary = R.npc(key)
+		var traits: Array = []
+		for t in n.get("tr", []):
+			traits.append(str(Realms.TRAITS.get(str(t), {}).get("n", t)))
+		var st := ""
+		if int(n.get("go", -1)) >= 0:
+			st = "正从%s赶往%s" % [R.reg_name(int(n["r"])), R.reg_name(int(n["go"]))]
+		elif sect.mainland != null and sect.mainland.life != null and sect.mainland.life.guest_pts.has(key):
+			st = "登门拜访本宗"
+		else:
+			st = "身在%s" % R.reg_name(int(n["r"]))
+		return [R.full_name(n), "%s · %s" % [str(n.get("org", "")), st],
+			"性格：%s · 对本宗好感 %d" % ["、".join(PackedStringArray(traits)) if not traits.is_empty() else "寻常", int(n.get("fav", 0))], key]
+	return ["", "", "", ""]
+
+
+func talk_followed() -> void:
+	if follow_talk == "" or ui == null:
+		return
+	ui.talk_target = follow_talk
+	ui.open_page("talk")
 
 
 const RANKS := ["杂役", "外门", "内门", "真传"]
@@ -334,7 +408,24 @@ func disciple_index(seed: float) -> int:
 func refresh_card() -> void:
 	if follow_label == null:
 		return
+	if follow_npc != "":
+		var cd := npc_card(follow_npc)
+		follow_label.text = GameUI.plain(str(cd[0]))
+		follow_info.text = GameUI.plain(str(cd[1]))
+		follow_traits.text = GameUI.plain(str(cd[2]))
+		follow_talk = str(cd[3])
+		follow_xp.visible = false
+		follow_promote.visible = false
+		follow_roster.visible = false
+		follow_talk_btn.visible = follow_talk != ""
+		follow_por.texture = null
+		follow_por.visible = false
+		return
+	follow_por.visible = true
+	follow_roster.visible = true
 	var d := _disciple(follow_seed)
+	follow_talk = AiController.disciple_key(d) if not d.is_empty() else ""
+	follow_talk_btn.visible = follow_talk != ""
 	if d.is_empty():
 		follow_label.text = "跟随弟子"
 		follow_info.text = ""
@@ -382,12 +473,13 @@ func open_roster() -> void:
 
 func stop_follow() -> void:
 	follow_seed = -INF
+	follow_npc = ""
 	if cam != null:
 		cam.follow = Callable()
 
 
 func following() -> bool:
-	return follow_seed != -INF and cam != null and cam.follow.is_valid()
+	return (follow_seed != -INF or follow_npc != "") and cam != null and cam.follow.is_valid()
 
 
 func _disciple(seed: float) -> Dictionary:
@@ -765,7 +857,10 @@ func _build_ui() -> void:
 	fv.add_child(bh)
 	follow_promote = _bar_btn(bh, "晋升", func() -> void: promote_followed())
 	follow_promote.name = "CardPromote"
-	_bar_btn(bh, "门人录", func() -> void: open_roster()).name = "CardRoster"
+	follow_roster = _bar_btn(bh, "门人录", func() -> void: open_roster())
+	follow_roster.name = "CardRoster"
+	follow_talk_btn = _bar_btn(bh, "交谈", func() -> void: talk_followed())
+	follow_talk_btn.name = "CardTalk"
 	_bar_btn(bh, "停止", func() -> void: stop_follow()).name = "CardStop"
 	# 撤销条
 	undo_bar = _bar("UndoBar")

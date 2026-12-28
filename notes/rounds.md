@@ -255,3 +255,8 @@ Plan/done:
 - WorldExpedition.DEEP 9 layers: exp_start(seeds, deep) deep<=xj, fare 1000k, diff ×(1+k), power ×(1+0.1xj); first clear relic (W.x.deepRelic; has_relic int-compare); exp_state/return keys only when deep (JS parity).
 - MainlandLife._guest_walk: knocking + x_visit delegation walk gate→hall door (sect ground), GuestWalk crowd.
 - Tests r37_late_test.gd (new gtest), r33/r34 extended, bot playtest does branch+deep (14h: xj 7, 31 mojie, 3 branches, 7 relics).
+
+## v113 (2026-12-28) — owner a3ebf971 "点击每个有名的 NPC 显示详细信息和跟随他的视角"
+- sect.npc_points()/npc_pos(key): elders (elder:<i>), MainlandLife.guest_pts (realm npc id / envoy f<i>), trav_pts (road travelers, only while mview.viewing). pick_at returns {"kind":"npc","key"}.
+- SectInteract.start_follow_npc / npc_card / talk_followed; follow card reuses FollowBar (CardTalk button; roster/xp/promote hidden for npcs); auto stop when target gone.
+- Test tests/r38_npc_follow_test.gd (gtest), shots tests/r38_shots.gd.

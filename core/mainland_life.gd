@@ -1032,6 +1032,7 @@ func _upd_realm() -> void:
 		if guest_walk != null:
 			guest_walk.mm.visible_instance_count = 0
 		return
+	trav_pts.clear()
 	# 赶路的人：沿官道往目的州城走（天道每半日推一程，中间按时间补间）
 	var day_s: float = 90.0 / maxf(0.5, float(runtime.state.get("speed", 1.0)))
 	for tv in _trav:
@@ -1042,6 +1043,7 @@ func _upd_realm() -> void:
 		var n: Dictionary = tv["n"]
 		travel.put(traveler_count, pa[0], pa[1], CIVIL[absi(str(n["id"]).hash()) % CIVIL.size()], FIG_K)
 		tv["pos"] = pa[0]
+		trav_pts[str(n["id"])] = pa[0]
 		traveler_count += 1
 	travel.mm.visible_instance_count = traveler_count
 	# v111：找上门的人与来访的使团，从山门沿岛走到大殿前，候一阵再走回山门，循环往复
@@ -1051,13 +1053,13 @@ func _upd_realm() -> void:
 		var col: Color = CIVIL[absi(str(n["id"]).hash()) % CIVIL.size()]
 		if str(n["cls"]) == "修" and int(n["f"]) >= 0:
 			col = (FactionLook.of(int(n["f"]))["robe"] as Array)[0]
-		guests.append([col, absi(str(n["id"]).hash())])
+		guests.append([col, absi(str(n["id"]).hash()), str(n["id"])])
 	for e in runtime.world.W["evq"]:
 		if str(e.get("id", "")) == "x_visit":
 			var f := int((e.get("data", {}) as Dictionary).get("f", 0))
 			var rc: Color = (FactionLook.of(f)["robe"] as Array)[0]
 			for j in 3:
-				guests.append([rc, int(e.get("uid", 0)) * 7 + j])
+				guests.append([rc, int(e.get("uid", 0)) * 7 + j, "f%d" % f])
 	_guest_walk(guests)
 
 
@@ -1098,7 +1100,14 @@ func hall_door() -> Vector3:
 	return _hall_door
 
 
+## v113：点人物用。岛上访客 key -> 位置（本节点坐标），key 为州中人物 id 或使团 "f<势力>"
+var guest_pts: Dictionary = {}
+## 官道上赶路的州中人物 id -> 位置
+var trav_pts: Dictionary = {}
+
+
 func _guest_walk(guests: Array) -> void:
+	guest_pts.clear()
 	if guest_walk == null:
 		guest_walk = Crowd.new(self, "GuestWalk", walk(0), 8, mat_fig, 1)
 	guest_walking = 0
@@ -1128,6 +1137,9 @@ func _guest_walk(guests: Array) -> void:
 			yaw += PI
 			moving = true
 		p.y = _sect_ground(p.x, p.z, SECT_GATE.y)
+		var gk := str(guests[i][2]) if guests[i].size() > 2 else ""
+		if gk != "" and not guest_pts.has(gk):
+			guest_pts[gk] = p
 		if moving:
 			if guest_walking < guest_walk.mm.instance_count:
 				guest_walk.put(guest_walking, p, yaw, col, 1.0)

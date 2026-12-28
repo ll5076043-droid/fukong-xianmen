@@ -651,6 +651,19 @@ func pick_at(pos: Vector2) -> Dictionary:
 			if sd < best_d:
 				best_d = sd
 				best_seed = float(dd["seed"])
+	# v113：有名有姓的人物（长老、岛上访客、云下官道上赶路的州中人物）
+	var best_npc := ""
+	for np in npc_points():
+		var q: Vector3 = np[1]
+		if cam.is_position_behind(q):
+			continue
+		var nd := cam.unproject_position(q).distance_to(pos)
+		if nd < best_d:
+			best_d = nd
+			best_npc = str(np[0])
+			best_seed = -INF
+	if best_npc != "":
+		return {"kind": "npc", "key": best_npc}
 	# 建筑：先看手指下的岛面落在哪座建筑的占地里，再退回到屏幕距离
 	var g := screen_to_ground(pos)
 	if g != Vector3.INF:
@@ -676,6 +689,32 @@ func pick_at(pos: Vector2) -> Dictionary:
 	if closest >= 0:
 		return {"kind": "building", "id": closest}
 	return {}
+
+
+## v113：可点的人物 [key, 头顶附近的世界坐标]。key：elder:<岗位>、州中人物 id、使团 f<势力>
+func npc_points() -> Array:
+	var out: Array = []
+	if elders != null:
+		for i in elders.elders.size():
+			var e: Dictionary = elders.elders[i]
+			if not e.is_empty() and is_instance_valid(e["node"]):
+				out.append(["elder:%d" % i, (e["node"] as Node3D).global_position + Vector3.UP * 0.9])
+	var L: MainlandLife = mainland.life if mainland != null else null
+	if L != null:
+		for k in L.guest_pts:
+			out.append([str(k), L.to_global(L.guest_pts[k]) + Vector3.UP * 0.9])
+		if mview != null and mview.viewing:
+			for k in L.trav_pts:
+				out.append([str(k), L.to_global(L.trav_pts[k]) + Vector3.UP * 3.0])
+	return out
+
+
+## v113：人物 key 的当前位置（跟随镜头用），找不到返回 INF
+func npc_pos(key: String) -> Vector3:
+	for np in npc_points():
+		if str(np[0]) == key:
+			return (np[1] as Vector3) - Vector3.UP * 0.9
+	return Vector3.INF
 
 
 func has_building(id: int) -> bool:
