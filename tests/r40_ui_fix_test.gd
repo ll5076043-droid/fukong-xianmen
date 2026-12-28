@@ -135,6 +135,21 @@ func run() -> void:
 	tf._input(tr)
 	ok("touch_sets_slider", absf(vol.value - 0.25) < 0.06, str(vol.value))
 	vol.value = 0.8
+	ui.open_page("settings")
+	await process_frame
+	var inc: Button = ui.content.find_child("volume_dec", true, false)
+	ok("volume_stepper_exists", inc != null)
+	if inc != null:
+		inc.pressed.emit()
+		ok("volume_stepper_works", absf(AppSettings.get_f("volume") - 0.7) < 0.01, str(AppSettings.get_f("volume")))
+	var fsi: Button = ui.content.find_child("font_scale_inc", true, false)
+	if fsi != null:
+		var f0 := AppSettings.get_f("font_scale")
+		fsi.pressed.emit()
+		await process_frame
+		ok("font_stepper_works", AppSettings.get_f("font_scale") > f0 or f0 >= 1.3, str(AppSettings.get_f("font_scale")))
+		AppSettings.setv("font_scale", f0)
+	AppSettings.setv("volume", 0.8)
 	ui.open_page("guide")
 	await process_frame
 	await process_frame

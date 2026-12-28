@@ -1615,7 +1615,7 @@ func _bad_color() -> Color:
 
 const WHATS_NEW := """手机触控修复（云端安卓按真实手指复测）：
 · 下拉框（画质、帧率、丹方、律令等）点开后选项点不动、也关不掉：已修好
-· 面板内容现在能用手指上下滑动，音量滑条也能拖了
+· 面板内容现在能用手指上下滑动（滑动时不会误点到按钮）；音量、字体大小旁加了「减 / 加」按钮
 · 顶部时辰点一下可打开祈福页（原来手机上点不动）
 · 宗门大殿升级改为消耗灵石、灵木（原来一路免费到满级）
 · 大殿等唯一建筑已建时，营造页不再给「摆放」按钮
@@ -1690,19 +1690,52 @@ func realm_people_card(r: int) -> void:
 	end_card()
 
 
+## v117：滑条旁加「减 / 加」按钮（手机上滑条不好拖），数值标签随改随变
+func _stepper(title_txt: String, key: String, lo: float, hi: float, step: float, after: Callable) -> Label:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
+	content.add_child(row)
+	var lb := Label.new()
+	lb.text = "%s（%d%%）" % [title_txt, int(round(AppSettings.get_f(key) * 100.0))]
+	lb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(lb)
+	for d in [-1, 1]:
+		var b := Button.new()
+		b.text = "减" if d < 0 else "加"
+		b.name = key + ("_dec" if d < 0 else "_inc")
+		b.custom_minimum_size = Vector2(88, UiTheme.TAP)
+		var dd: int = d
+		b.pressed.connect(func() -> void:
+			var v := clampf(snappedf(AppSettings.get_f(key) + step * dd, 0.01), lo, hi)
+			AppSettings.setv(key, v)
+			after.call()
+			if is_instance_valid(lb):
+				lb.text = "%s（%d%%）" % [title_txt, int(round(v * 100.0))]
+			for sl in content.find_children("*", "HSlider", true, false):
+				if (sl as HSlider).has_meta("key") and str((sl as HSlider).get_meta("key")) == key:
+					(sl as HSlider).set_value_no_signal(v))
+		row.add_child(b)
+	return lb
+
+
 func settings_page() -> void:
 	heading("设置")
 	lab(content, "独立保存在 settings.json，与存档互不影响。", 17, UiTheme.DIM)
 	begin_card("声音与振动", UiTheme.GOLD_DIM, "SoundCard")
-	label("音量（%d%%）" % int(round(AppSettings.get_f("volume") * 100.0)))
+	var vol_lb := _stepper("音量", "volume", 0.0, 1.0, 0.1, func() -> void: AudioKit.refresh())
 	var vol := HSlider.new()
 	vol.min_value = 0.0
 	vol.max_value = 1.0
 	vol.step = 0.05
 	vol.value = AppSettings.get_f("volume")
+	vol.set_meta("key", "volume")
 	vol.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	vol.custom_minimum_size = Vector2(0, 36)
-	vol.value_changed.connect(func(v: float): AppSettings.setv("volume", v); AudioKit.refresh())
+	vol.value_changed.connect(func(v: float) -> void:
+		AppSettings.setv("volume", v)
+		AudioKit.refresh()
+		if is_instance_valid(vol_lb):
+			vol_lb.text = "音量（%d%%）" % int(round(v * 100.0)))
 	content.add_child(vol)
 	var mute := CheckBox.new()
 	mute.text = "静音（BGM + 提示音）"
@@ -1765,15 +1798,18 @@ func settings_page() -> void:
 	content.add_child(shk)
 	end_card()
 	begin_card("阅读", UiTheme.GOLD_DIM, "ReadCard")
-	label("字体大小（%d%%）" % int(round(AppSettings.get_f("font_scale") * 100.0)))
+	var fs_lb := _stepper("字体大小", "font_scale", 0.85, 1.3, 0.05, func() -> void: apply_settings())
 	var fs := HSlider.new()
 	fs.min_value = 0.85
 	fs.max_value = 1.3
 	fs.step = 0.05
 	fs.value = AppSettings.get_f("font_scale")
+	fs.set_meta("key", "font_scale")
 	fs.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	fs.custom_minimum_size = Vector2(0, 36)
-	fs.value_changed.connect(func(v: float): AppSettings.setv("font_scale", v); apply_settings())
+	fs.value_changed.connect(func(v: float) -> void:
+		AppSettings.setv("font_scale", v)
+		apply_settings())
 	content.add_child(fs)
 	var cbx := CheckBox.new()
 	cbx.text = "色弱友好配色（高对比白字 + 蓝/橙状态色）"
