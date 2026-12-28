@@ -58,7 +58,7 @@ func run() -> void:
 	ok("ach_u3_u6_u9", rt.state["ach"].get("u3", 0) == 1 and rt.state["ach"].get("u6", 0) == 1 and rt.state["ach"].get("u9", 0) == 1)
 	ok("unified_flag", rt.state.has("unified") and not bool(rt.state["unified"]["shown"]))
 	ok("codex_has_u9", Codex.ACH.any(func(a): return a[0] == "u9"))
-	ok("goal_order", GameHud.GOAL_ORDER.has("u3") and GameHud.GOAL_ORDER.back() == "u9")
+	ok("goal_order", GameHud.GOAL_ORDER.has("u3") and GameHud.GOAL_ORDER.has("u9") and GameHud.GOAL_ORDER.back() == "tm")
 	# 群雄合纵
 	for r in 9: w.W["regions"][r]["own"] = -1
 	w.W["regions"][4]["own"] = "P"
