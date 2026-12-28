@@ -653,17 +653,15 @@ func pick_at(pos: Vector2) -> Dictionary:
 				best_seed = float(dd["seed"])
 	# v113：有名有姓的人物（长老、岛上访客、云下官道上赶路的州中人物）
 	var best_npc := ""
+	var npc_d := 30.0
 	for np in npc_points():
 		var q: Vector3 = np[1]
 		if cam.is_position_behind(q):
 			continue
 		var nd := cam.unproject_position(q).distance_to(pos)
-		if nd < best_d:
-			best_d = nd
+		if nd < npc_d and nd < best_d:
+			npc_d = nd
 			best_npc = str(np[0])
-			best_seed = -INF
-	if best_npc != "":
-		return {"kind": "npc", "key": best_npc}
 	# 建筑：先看手指下的岛面落在哪座建筑的占地里，再退回到屏幕距离
 	var g := screen_to_ground(pos)
 	if g != Vector3.INF:
@@ -671,9 +669,14 @@ func pick_at(pos: Vector2) -> Dictionary:
 		for b in runtime.state["buildings"]:
 			var sz: int = int(runtime.sim.B[b["type"]]["s"])
 			if tile.x >= int(b["x"]) and tile.x < int(b["x"]) + sz and tile.y >= int(b["z"]) and tile.y < int(b["z"]) + sz:
+				# 手指落在建筑占地里：人物要点得很准才算点人（长老就站在殿门口）
+				if best_npc != "" and npc_d < 12.0:
+					return {"kind": "npc", "key": best_npc}
 				if best_seed != -INF and best_d < 18.0:
 					return {"kind": "disciple", "seed": best_seed}
 				return {"kind": "building", "id": int(b["id"])}
+	if best_npc != "":
+		return {"kind": "npc", "key": best_npc}
 	if best_seed != -INF:
 		return {"kind": "disciple", "seed": best_seed}
 	var closest := -1
