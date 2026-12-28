@@ -24,7 +24,7 @@ func _init() -> void:
 
 	# ---- 2. 成就：与 _ach_tests 键序完全一致 ----
 	var tests: Array = rt.sim._ach_tests()
-	check(tests.size() == 18, "_ach_tests has 18")
+	check(tests.size() == 26, "_ach_tests has 26")
 	for i in 18:
 		check(str(cx["achievements"][i]["id"]) == str(tests[i][0]),
 			"ach[%d] key aligns (%s)" % [i, tests[i][0]])
