@@ -941,9 +941,15 @@ func edict_tick() -> void:
 
 
 ## 升级 / 宗门升级（玩家操作，2e 接界面）
+## v116：宗门大殿原来没有造价，升级一直免费直到满级（三.js 原版也如此）；宗主 2026-12-28 定：大殿升级也要花灵石、灵木。
+const HALL_UP_COST := {"stone": 150, "wood": 80}
+
+
 func up_cost(type: String, l: float) -> Dictionary:
 	var c := {}
 	var cost: Dictionary = B[type].get("cost", {})
+	if type == "hall" and cost.is_empty() and not WorldExtended.JS_COMPAT:
+		cost = HALL_UP_COST
 	for k in cost:
 		c[k] = jround(cost[k] * pow(1.7, l))
 	return c

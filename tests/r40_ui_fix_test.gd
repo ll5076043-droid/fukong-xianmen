@@ -78,5 +78,40 @@ func run() -> void:
 	ui.open_page("guide")
 	ui.close()
 	ok("guide_close_marks_seen", AppSettings.get_f("onboard") >= GameUI.ONBOARD_VER and AppSettings.get_f("consent") >= GameUI.CONSENT_VER)
+	# v116 第二轮：触摸模拟鼠标（下拉框 / 滑条 / 面板滚动要靠它），场景输入忽略模拟鼠标
+	ok("emulate_mouse_on", bool(ProjectSettings.get_setting("input_devices/pointing/emulate_mouse_from_touch")))
+	var emu := InputEventMouseButton.new()
+	emu.device = InputEvent.DEVICE_ID_EMULATION
+	emu.button_index = MOUSE_BUTTON_LEFT
+	emu.pressed = true
+	var cam3: Orbit = main.get_viewport().get_camera_3d() as Orbit
+	ok("orbit_ignores_emulated_mouse", cam3.handle(emu) == false)
+	# 大殿升级要花钱；唯一建筑不能再摆
+	var hc: Dictionary = main.runtime.sim.up_cost("hall", 1)
+	ok("hall_upgrade_costs", int(hc.get("stone", 0)) > 0 and int(hc.get("wood", 0)) > 0, str(hc))
+	var it3: SectInteract = main._cur.interact
+	it3.begin_place("hall")
+	ok("unique_hall_not_placeable", it3.mode == "")
+	ui.selected_kind = "hall"
+	ui.open_page("build")
+	var pb: Button = ui.content.find_child("place_in_scene", true, false)
+	ok("build_page_hall_disabled", pb != null and pb.disabled and pb.text.contains("已建"), pb.text if pb != null else "")
+	ui.close()
+	# 雨夜比晴夜暗
+	var sky: SkyLook = main._cur.get("sky_look")
+	if sky != null:
+		sky.fixed_day_frac = 0.0
+		main.runtime.state["wx"] = "clear"
+		sky.wx_fade(SkyLook.WX_FADE)
+		for i in 5:
+			await process_frame
+		var clear_amb := sky.env.ambient_light_energy
+		main.runtime.state["wx"] = "rain"
+		sky.wx_fade(SkyLook.WX_FADE)   # 直接走完渐变
+		for i in 5:
+			await process_frame
+		ok("rain_night_darker", sky.env.ambient_light_energy < clear_amb * 0.8, "%.2f vs %.2f" % [sky.env.ambient_light_energy, clear_amb])
+	else:
+		ok("sky_found", false)
 	print("R40_UI_FIX_ALL_PASS" if fails == 0 else "R40_UI_FIX_FAILED %d" % fails)
 	quit(0 if fails == 0 else 1)

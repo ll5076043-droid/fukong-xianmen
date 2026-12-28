@@ -576,7 +576,8 @@ func update_daynight(f: float) -> void:
 		# v75：晴天白昼环境光压低一点、偏天青，阳光更暖更强 → 明暗对比和立体感（阴雨、夜里不变）
 		var clear_day := (1.0 - night) * (1.0 - wx)
 		# v115：夜里环境光不再是白天的 2.6 倍（一入夜就发平发灰）；改由月光 + 稍提曝光保证看得清
-		env.ambient_light_energy = lerpf(1.0, 1.65, night) * (1.0 - wx * 0.28) * (1.0 - 0.16 * clear_day)
+		# v116：雨夜镜头拉近时地面发白、像阴天白昼（云机实测，宗主 2026-12-28 定改）：雨夜环境光再压约 24%（雷暴约 36%）、曝光不再提
+		env.ambient_light_energy = lerpf(1.0, 1.65, night) * (1.0 - wx * 0.28) * (1.0 - 0.16 * clear_day) * (1.0 - 0.6 * wx * night)
 		if profile == "sect":
 			env.ambient_light_color = (env.ambient_light_color as Color).lerp(Color("bcd6ee"), 0.25 * clear_day)
 	# 阳光：白天 3 左右（HDR），傍晚变暖，夜里月光冷而弱；阴雨压暗
@@ -595,7 +596,7 @@ func update_daynight(f: float) -> void:
 	# v74：阴雨天雾气压近，远处岛屿和山影隐进雨幕；雾色偏冷灰
 	if profile == "sect":
 		# 雷暴整体再压暗一点（曝光），阴雨更沉
-		env.tonemap_exposure = (1.0 - 0.16 * wx * wx) * lerpf(1.0, 1.12, night)
+		env.tonemap_exposure = (1.0 - 0.16 * wx * wx) * lerpf(1.0, 1.12 - 0.3 * wx, night)
 		env.fog_depth_begin = lerpf(170.0, 38.0, wx)
 		env.fog_depth_end = lerpf(900.0, 300.0, wx)
 		env.fog_light_color = (s["hor"] as Color).lerp(Color(0.62, 0.66, 0.7).lerp(Color(0.16, 0.18, 0.24), night), wx * 0.55)

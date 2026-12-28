@@ -88,6 +88,9 @@ func _ready() -> void:
 
 # ------------------------------------------------------------------ 输入 ----
 func _unhandled_input(ev: InputEvent) -> void:
+	# v116：开启「触摸模拟鼠标」后，同一下触摸会再来一条模拟鼠标事件（device = -1）；场景输入只认真实触摸，避免点两次
+	if ev is InputEventMouse and ev.device == InputEvent.DEVICE_ID_EMULATION:
+		return
 	if ev is InputEventScreenTouch:
 		var t: InputEventScreenTouch = ev
 		_touch_n = maxi(0, _touch_n + (1 if t.pressed else -1))
@@ -494,6 +497,10 @@ func _disciple(seed: float) -> Dictionary:
 # ------------------------------------------------------------------ 摆放 ----
 func begin_place(kind: String) -> void:
 	if not runtime.sim.B.has(kind):
+		return
+	if runtime.sim.B[kind].get("unique", false) and runtime.actions.count_building(kind) > 0:
+		if ui != null and ui.hud != null:
+			ui.hud.show_toast("%s只能建一座" % str(runtime.sim.B[kind]["name"]))
 		return
 	cancel_place()
 	_close_menu()

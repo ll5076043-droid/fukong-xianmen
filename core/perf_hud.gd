@@ -46,9 +46,9 @@ func _process(delta: float) -> void:
 	var sect: Node = get_parent().get("_cur") if get_parent() != null else null
 	var rb: int = int(sect.get("rebuild_count")) if sect != null and sect.get("rebuild_count") != null else 0
 	# v116：原来贴右侧、宽 240 右对齐，首行比 240 长就向右伸出屏幕、还压在侧栏按钮上（云机实测）。
-	# 改到左侧中部、左对齐，不挡顶栏、目标卡、侧栏和建造栏。
+	# 改到左侧、目标卡下方，左对齐，不挡顶栏、目标卡、侧栏、建造栏和半屏面板。
 	var sz := get_viewport().get_visible_rect().size
-	label.position = Vector2(12.0, sz.y * 0.42)
+	label.position = Vector2(12.0, minf(300.0, sz.y * 0.2))   # 目标卡下方、面板上方
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	label.text = "%d 帧/秒（上限 %d · 屏幕 %dHz）· 最慢 %.0f ms · 卡顿 %d\n脚本 %.1f ms\n绘制 %d + 阴影 %d\n三角形 %d 千 · 3D %.2f · 重建 %d\n%s" % [
 		roundi(_frames / _acc), Engine.max_fps, roundi(DisplayServer.screen_get_refresh_rate()), _worst * 1000.0, _hitch, Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0,

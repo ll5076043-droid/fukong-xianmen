@@ -732,12 +732,14 @@ func build_page() -> void:
 	heading("营造 · 选建筑")
 	var sd: Dictionary = runtime.sim.B[selected_kind]
 	var can_build: bool = int(sd["lvl"]) <= int(s["level"])
-	var pb := button(content, "在场景中摆放 · %s · %s" % [sd["name"], cost_text(sd.get("cost", {}))], func():
+	# v116：唯一建筑（宗门大殿等）已建时不再给「在场景中摆放」（原来能进摆放、点建造没反应）
+	var dup: bool = sd.get("unique", false) and runtime.actions.count_building(selected_kind) > 0
+	var pb := button(content, ("%s · 已建（唯一）" % sd["name"]) if dup else "在场景中摆放 · %s · %s" % [sd["name"], cost_text(sd.get("cost", {}))], func():
 		if place_hook.is_valid() and not is_map:
 			close()
 			place_hook.call(selected_kind)
 		, "place_in_scene")
-	pb.disabled = not can_build or not place_hook.is_valid() or is_map
+	pb.disabled = dup or not can_build or not place_hook.is_valid() or is_map
 	pb.add_theme_stylebox_override("normal", UiTheme.tab_box(true))
 	pb.add_theme_color_override("font_color", Color("1a130c"))
 	pb.add_theme_color_override("font_hover_color", Color("1a130c"))
@@ -1606,10 +1608,14 @@ func _bad_color() -> Color:
 	return Color("ffb26b") if AppSettings.get_b("colorblind") else Color("edba8c")
 
 
-const WHATS_NEW := """界面与操作修复（云端安卓实测）：
-· 摆放或搬迁建筑时切到九州，回来后底部摆放条卡住、取消和建造都点不动，只能重开游戏：已修好，切场景会自动收起摆放
-· 性能浮窗文字原来伸出屏幕右边、压在侧栏按钮上：改到左侧中部
-· 开宗须知点「收起」也算看过，不再每次启动都弹出"""
+const WHATS_NEW := """手机触控修复（云端安卓按真实手指复测）：
+· 下拉框（画质、帧率、丹方、律令等）点开后选项点不动、也关不掉：已修好
+· 面板内容现在能用手指上下滑动，音量滑条也能拖了
+· 顶部时辰点一下可打开祈福页（原来手机上点不动）
+· 宗门大殿升级改为消耗灵石、灵木（原来一路免费到满级）
+· 大殿等唯一建筑已建时，营造页不再给「摆放」按钮
+· 九州地图的州名不再被右侧按钮挡住；雨夜画面压暗，不再发白
+· 摆放中切到九州导致摆放条卡死、性能浮窗出屏、开宗须知反复弹出（8.76.0 已修）"""
 
 
 ## v103：州中人物（凡人四方势力的掌事、路过的武者、驻在此州的修士），各有性格与对本宗的好感；可当面交谈

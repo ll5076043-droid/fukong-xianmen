@@ -241,6 +241,9 @@ func _unhandled_input(ev: InputEvent) -> void:
 
 ## 处理一条输入；返回是否用掉了
 func handle(ev: InputEvent) -> bool:
+	# v116：开启「触摸模拟鼠标」后，同一下触摸会再来一条模拟鼠标事件（device = -1）；场景输入只认真实触摸，避免点两次
+	if ev is InputEventMouse and ev.device == InputEvent.DEVICE_ID_EMULATION:
+		return false
 	if ev is InputEventScreenTouch:
 		var t: InputEventScreenTouch = ev
 		if t.pressed:

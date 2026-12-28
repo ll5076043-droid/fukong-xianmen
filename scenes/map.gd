@@ -467,6 +467,7 @@ const GEO_NAMES := [["黄河", 110.6, 38.6, 1], ["长江", 116.4, 29.95, 1], ["�
 	["渤海", 120.1, 38.9, 1], ["黄海", 123.0, 35.2, 1], ["东海", 124.2, 29.6, 1], ["洞庭湖", 112.9, 29.25, 1], ["彭泽", 116.25, 29.05, 1],
 	["峨眉山", 103.33, 29.52, 0], ["黄山", 118.17, 30.13, 0], ["劳山", 120.6, 36.15, 0], ["云台山", 119.3, 34.65, 0]]
 var _geo_tags: Array = []
+const RAIL_W := 104.0   # 右侧侧栏按钮占的宽度（逻辑像素）
 
 
 func _geo_labels(layer: CanvasLayer, font: Font) -> void:
@@ -499,7 +500,8 @@ func _process(delta:float)->void:
 		if l.visible:
 			var viewport_size:=get_viewport().get_visible_rect().size
 			l.position=_cam.unproject_position(p)-l.size*0.5
-			l.position.x=clampf(l.position.x,8,maxf(8,viewport_size.x-l.size.x-8))
+			# v116：右侧留出侧栏按钮的宽度，州名不再被侧栏压住半截（宗主 2026-12-28）
+			l.position.x=clampf(l.position.x,8,maxf(8,viewport_size.x-l.size.x-RAIL_W))
 			l.position.y=clampf(l.position.y,125,maxf(125,viewport_size.y-l.size.y-68))
 	var vs:=get_viewport().get_visible_rect().size
 	for gt in _geo_tags:
@@ -508,7 +510,7 @@ func _process(delta:float)->void:
 		gl.visible=not _cam.is_position_behind(gp)
 		if gl.visible:
 			gl.position=_cam.unproject_position(gp)-gl.size*0.5
-			gl.visible=gl.position.y>110 and gl.position.y<vs.y-60
+			gl.visible=gl.position.y>110 and gl.position.y<vs.y-60 and gl.position.x+gl.size.x<vs.x-RAIL_W
 	if runtime!=null:
 		for m in runtime.world.W["missions"]:
 			if not _mission_nodes.has(int(m["id"])):continue
@@ -517,6 +519,8 @@ func _process(delta:float)->void:
 			var p:Vector2=(CENTERS[0] as Vector2).lerp(to,t*t*(3-2*t))
 			_mission_nodes[int(m["id"])].position=Vector3(p.x,_gy(p.x,p.y)+8+sin(t*PI)*14,p.y)
 func _unhandled_input(event:InputEvent)->void:
+	# v116：开启「触摸模拟鼠标」后，同一下触摸会再来一条模拟鼠标事件（device = -1）；场景输入只认真实触摸，避免点两次
+	if event is InputEventMouse and event.device==InputEvent.DEVICE_ID_EMULATION:return
 	if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT:
 		if event.pressed:_tap_start=event.position
 		elif _tap_start.distance_to(event.position)<12:_pick_region(event.position)
