@@ -54,7 +54,7 @@ void fragment() {
 		float grain = h21(floor(SCREEN_UV / SCREEN_PIXEL_SIZE * 0.5)) * 0.035;
 		float fib = h21(floor(SCREEN_UV * vec2(90.0, 600.0))) * 0.025;
 		vec3 paper = vec3(0.95, 0.92, 0.85) - grain - fib;
-		// v118：白天光照调亮后（v115）原阈值让整屏变白纸（手机实测），改为更宽的色阶，留住山石与建筑的墨色
+		// v118：白天光照调亮后（v115）原色阶让整屏变白纸（手机实测），改为更宽的色阶，留住山石与建筑的墨色
 		float tone = smoothstep(0.10, 1.15, l0);
 		vec3 ink = mix(vec3(0.16, 0.16, 0.18), paper, tone);
 		vec3 tint = mix(vec3(l0), col, 0.35);
