@@ -275,6 +275,8 @@ func _sync_buildings(all:bool) -> void:
 		_live.add_child(marker)
 		if fk < 0:
 			_add_props(marker, str(b["type"]), id, float(def["s"]), float(b["rot"])*90)
+		# v115：接触阴影（建筑占地约 1.25 倍；树小一圈、淡一点）
+		marker.add_child(ContactAO.make(float(def["s"])*2.0*(1.25 if fk < 0 else 0.7), 0.45 if fk < 0 else 0.32))
 		_bld_nodes[id]=[entity,marker,h]
 	for id in _bld_nodes.keys():
 		if not seen.has(id):

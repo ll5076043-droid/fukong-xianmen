@@ -72,14 +72,22 @@ const HDRI := {
 	"overcast": {"file": "kloofendal_overcast_puresky_2k.hdr", "ex": 0.75, "src_th": 35.5}}
 const SKY_KEYS := [
 	{"f": 0.00, "id": "night", "el": 55.0, "th": 150.0},
-	{"f": 0.20, "id": "night", "el": 55.0, "th": 150.0},
-	{"f": 0.255, "id": "dawn", "el": 9.5, "th": 100.0},
-	{"f": 0.34, "id": "noon", "el": 49.6, "th": 130.0},
+	{"f": 0.17, "id": "night", "el": 55.0, "th": 150.0},
+	{"f": 0.265, "id": "dawn", "el": 9.5, "th": 100.0},
+	{"f": 0.36, "id": "noon", "el": 49.6, "th": 130.0},
 	{"f": 0.60, "id": "noon", "el": 49.6, "th": 150.0},
-	{"f": 0.69, "id": "late", "el": 19.3, "th": 175.0},
-	{"f": 0.755, "id": "sunset", "el": 6.0, "th": 195.0},
-	{"f": 0.82, "id": "night", "el": 55.0, "th": 150.0},
+	{"f": 0.70, "id": "late", "el": 19.3, "th": 175.0},
+	{"f": 0.765, "id": "sunset", "el": 6.0, "th": 195.0},
+	{"f": 0.86, "id": "night", "el": 55.0, "th": 150.0},
 	{"f": 1.00, "id": "night", "el": 55.0, "th": 150.0}]
+## v115：太阳自己的轨迹（只管白天，和天空图里画的太阳对齐）；落到地平线下 1° 时交给月亮，交接时两边亮度都是 0，影子不再甩
+const SUN_PATH := [
+	[0.17, -12.0, 90.0], [0.235, -1.0, 96.0], [0.265, 9.5, 100.0], [0.36, 49.6, 130.0], [0.60, 49.6, 150.0],
+	[0.70, 19.3, 175.0], [0.765, 6.0, 195.0], [0.80, -1.0, 200.0], [0.86, -12.0, 205.0]]
+## 月亮固定在夜空图里画的位置
+const MOON_EL := 55.0
+const MOON_TH := 150.0
+const MOON_E := 0.45
 const WX_OVERCAST := {"clear": 0.0, "mist": 0.45, "rain": 0.85, "snow": 0.6, "storm": 1.0}
 static var _hdr_cache: Dictionary = {}
 
@@ -240,14 +248,18 @@ void fragment() {
 
 ## 参考页的 8 段：t=一天中的比例（0 = 子夜）
 const KEYS := [
-	{"t": 0.00, "top": "070b22", "hor": "1a2350", "sun": "9fb4ff", "sea": ["3a4a78", "1d2648"], "amb": 0.45},
-	{"t": 0.21, "top": "1a2450", "hor": "5a5a8a", "sun": "ffb38a", "sea": ["8a8ab0", "4a5080"], "amb": 0.55},
-	{"t": 0.27, "top": "5a86c0", "hor": "ffc89a", "sun": "ffcf9a", "sea": ["ffe6d0", "c8b0c0"], "amb": 0.90},
-	{"t": 0.36, "top": "5aa2e0", "hor": "cfe6f5", "sun": "fff2d8", "sea": ["ffffff", "b4c8e0"], "amb": 1.15},
-	{"t": 0.64, "top": "5aa2e0", "hor": "d5e9f5", "sun": "fff2d8", "sea": ["ffffff", "b4c8e0"], "amb": 1.15},
-	{"t": 0.73, "top": "4a6aa8", "hor": "ffab80", "sun": "ffb070", "sea": ["ffd8c0", "c89ab0"], "amb": 0.85},
-	{"t": 0.79, "top": "1c2050", "hor": "7a5a8a", "sun": "ff9a7a", "sea": ["8a7aa8", "4a4878"], "amb": 0.55},
-	{"t": 1.00, "top": "070b22", "hor": "1a2350", "sun": "9fb4ff", "sea": ["3a4a78", "1d2648"], "amb": 0.45}]
+	{"t": 0.00, "top": "070b22", "hor": "1a2350", "sun": "9fb4ff", "sea": ["3a4a78", "1d2648"], "amb": 0.45, "n": 1.0},
+	{"t": 0.17, "top": "070b22", "hor": "1a2350", "sun": "9fb4ff", "sea": ["3a4a78", "1d2648"], "amb": 0.45, "n": 1.0},
+	{"t": 0.22, "top": "1a2450", "hor": "5a5a8a", "sun": "ffb38a", "sea": ["8a8ab0", "4a5080"], "amb": 0.55, "n": 0.75},
+	{"t": 0.27, "top": "5a86c0", "hor": "ffc89a", "sun": "ffcf9a", "sea": ["ffe6d0", "c8b0c0"], "amb": 0.90, "n": 0.15},
+	{"t": 0.36, "top": "5aa2e0", "hor": "cfe6f5", "sun": "fff2d8", "sea": ["ffffff", "b4c8e0"], "amb": 1.15, "n": 0.0},
+	{"t": 0.62, "top": "5aa2e0", "hor": "d5e9f5", "sun": "fff2d8", "sea": ["ffffff", "b4c8e0"], "amb": 1.15, "n": 0.0},
+	{"t": 0.71, "top": "4a6aa8", "hor": "ffab80", "sun": "ffb070", "sea": ["ffd8c0", "c89ab0"], "amb": 0.85, "n": 0.05},
+	{"t": 0.78, "top": "1c2050", "hor": "7a5a8a", "sun": "ff9a7a", "sea": ["8a7aa8", "4a4878"], "amb": 0.55, "n": 0.6},
+	{"t": 0.86, "top": "070b22", "hor": "1a2350", "sun": "9fb4ff", "sea": ["3a4a78", "1d2648"], "amb": 0.45, "n": 1.0},
+	{"t": 1.00, "top": "070b22", "hor": "1a2350", "sun": "9fb4ff", "sea": ["3a4a78", "1d2648"], "amb": 0.45, "n": 1.0}]
+## v115：按时辰调色（饱和度、对比度）：晨暖、午清、暮金、夜青
+const GRADE := [[0.0, 0.86, 1.03], [0.22, 0.95, 1.04], [0.29, 1.12, 1.06], [0.40, 1.06, 1.05], [0.62, 1.06, 1.05], [0.73, 1.15, 1.07], [0.80, 1.0, 1.05], [0.88, 0.86, 1.03], [1.0, 0.86, 1.03]]
 const WX_DIM := {"clear": 0.0, "mist": 0.25, "rain": 0.4, "snow": 0.15, "storm": 0.6}
 const QUALITY_NAMES := {"low": "流畅", "medium": "均衡", "high": "精致"}
 
@@ -266,7 +278,7 @@ var _sky_ids := ["", ""]
 var _last_k := -1.0
 var _last_wx := -1.0
 ## v73：天气对天色的影响（阴天程度、压暗）平滑过渡，换天气时约 WX_FADE 秒渐变，不再一帧跳变
-const WX_FADE := 10.0
+const WX_FADE := 35.0
 var wx_over_s := -1.0
 var wx_dim_s := -1.0
 var _sea_mat: ShaderMaterial
@@ -280,6 +292,9 @@ var _fps_sum := 0.0
 var _warm := 4.0
 var _toast: Label
 var _toast_t := 0.0
+## v115：低太阳（晨昏）的程度 0..1，给假光柱用
+var golden := 0.0
+var shafts: SunShafts
 
 
 static func create(parent: Node, prof: String, sea_height: float, shadow_distance: float) -> SkyLook:
@@ -390,6 +405,9 @@ func _ready() -> void:
 	if profile == "sect":
 		_sky_mat.set_shader_parameter("jade_sky", true)
 		_build_mountains()
+		shafts = SunShafts.new()
+		shafts.name = "SunShafts"
+		add_child(shafts)
 	var layer := CanvasLayer.new()
 	layer.layer = 50
 	add_child(layer)
@@ -458,14 +476,20 @@ static func sample(f: float, wx := "clear", dim_override := -1.0) -> Dictionary:
 	var k := (f - float(a["t"])) / maxf(0.0001, float(b["t"]) - float(a["t"]))
 	k = k * k * (3.0 - 2.0 * k)
 	var c := func(x: String, y: String) -> Color: return Color(x).lerp(Color(y), k)
-	var p := (f - 0.25) * TAU
-	var m := sin(p)
-	var day := smoothstep(-0.08, 0.2, m)
+	# v115：夜色、灯光、天空图共用同一条时间轴（原来三套时钟，黄昏只有约 16 秒且灯光先于天空变夜）
+	var night := lerpf(float(a["n"]), float(b["n"]), k)
+	var sp := sun_path(f)
 	var out := {"top": c.call(a["top"], b["top"]), "hor": c.call(a["hor"], b["hor"]), "sun": c.call(a["sun"], b["sun"]),
 		"sea_a": c.call(a["sea"][0], b["sea"][0]), "sea_b": c.call(a["sea"][1], b["sea"][1]),
-		"amb": lerpf(float(a["amb"]), float(b["amb"]), k), "night": 1.0 - day, "is_night": m < 0.02,
-		"sun_dir": Vector3(cos(p), maxf(m, -0.3), 0.45).normalized()}
-	out["sun_energy"] = 0.35 if out["is_night"] else 0.25 + day * (0.95 if true else 0.0)
+		"amb": lerpf(float(a["amb"]), float(b["amb"]), k), "night": night, "is_night": night >= 0.5,
+		"sun_el": float(sp["el"]), "sun_th": float(sp["th"])}
+	out["sun_w"] = smoothstep(-1.0, 5.0, float(sp["el"]))
+	out["moon_w"] = 1.0 - smoothstep(-7.0, -1.0, float(sp["el"]))
+	out["sun_energy"] = clampf(0.25 + sin(deg_to_rad(maxf(float(sp["el"]), 0.0))) * 3.0, 0.0, 2.65) * float(out["sun_w"]) + MOON_E * float(out["moon_w"])
+	out["sun_dir"] = dir_of(maxf(float(sp["el"]), 2.0), float(sp["th"])) if float(sp["el"]) > -1.0 else dir_of(MOON_EL, MOON_TH)
+	var g := _grade(f)
+	out["sat"] = g.x
+	out["con"] = g.y
 	var dim: float = WX_DIM.get(wx, 0.0) if dim_override < 0.0 else dim_override
 	if dim > 0.0:
 		var grey := Color(0.55, 0.58, 0.63)
@@ -474,6 +498,33 @@ static func sample(f: float, wx := "clear", dim_override := -1.0) -> Dictionary:
 		out["sun_energy"] *= 1.0 - dim * 0.6
 		out["amb"] *= 1.0 - dim * 0.25
 	return out
+
+
+## v115：太阳仰角与方位（白天的轨迹）
+static func sun_path(f: float) -> Dictionary:
+	f = fposmod(f, 1.0)
+	if f <= float(SUN_PATH[0][0]) or f >= float(SUN_PATH[SUN_PATH.size() - 1][0]):
+		return {"el": -12.0, "th": 150.0}
+	var i := 0
+	while i < SUN_PATH.size() - 2 and f > float(SUN_PATH[i + 1][0]):
+		i += 1
+	var a: Array = SUN_PATH[i]
+	var b: Array = SUN_PATH[i + 1]
+	var k := clampf((f - float(a[0])) / maxf(0.0001, float(b[0]) - float(a[0])), 0.0, 1.0)
+	k = k * k * (3.0 - 2.0 * k)
+	return {"el": lerpf(float(a[1]), float(b[1]), k), "th": lerpf(float(a[2]), float(b[2]), k)}
+
+
+static func _grade(f: float) -> Vector2:
+	f = fposmod(f, 1.0)
+	var i := 0
+	while i < GRADE.size() - 2 and f > float(GRADE[i + 1][0]):
+		i += 1
+	var a: Array = GRADE[i]
+	var b: Array = GRADE[i + 1]
+	var k := clampf((f - float(a[0])) / maxf(0.0001, float(b[0]) - float(a[0])), 0.0, 1.0)
+	k = k * k * (3.0 - 2.0 * k)
+	return Vector2(lerpf(float(a[1]), float(b[1]), k), lerpf(float(a[2]), float(b[2]), k))
 
 
 func update_daynight(f: float) -> void:
@@ -524,32 +575,45 @@ func update_daynight(f: float) -> void:
 			env.ambient_light_sky_contribution = 0.77
 		# v75：晴天白昼环境光压低一点、偏天青，阳光更暖更强 → 明暗对比和立体感（阴雨、夜里不变）
 		var clear_day := (1.0 - night) * (1.0 - wx)
-		env.ambient_light_energy = lerpf(1.0, 2.2, night) * (1.0 - wx * 0.28) * (1.0 - 0.16 * clear_day)
+		# v115：夜里环境光不再是白天的 2.6 倍（一入夜就发平发灰）；改由月光 + 稍提曝光保证看得清
+		env.ambient_light_energy = lerpf(1.0, 1.65, night) * (1.0 - wx * 0.28) * (1.0 - 0.16 * clear_day)
 		if profile == "sect":
 			env.ambient_light_color = (env.ambient_light_color as Color).lerp(Color("bcd6ee"), 0.25 * clear_day)
 	# 阳光：白天 3 左右（HDR），傍晚变暖，夜里月光冷而弱；阴雨压暗
-	var el := float(k["el"])
-	var sun_e := clampf(sin(deg_to_rad(el)) * 3.2, 0.8, 2.3 + 0.35 * (1.0 - wx)) * (1.0 - wx * 0.7)
-	sun.light_energy = lerpf(sun_e, 0.32, night) * (1.0 if profile == "sect" else 1.1)
+	# v115：太阳按自己的轨迹落下、亮度降到 0，再由月亮接手（同一盏灯，交接瞬间亮度为 0，影子方向的跳变看不见）
+	var el := float(s["sun_el"])
+	var sun_w := float(s["sun_w"])
+	var moon_w := float(s["moon_w"])
+	var day_e := clampf(0.25 + sin(deg_to_rad(maxf(el, 0.0))) * 3.0, 0.0, 2.3 + 0.35 * (1.0 - wx))
+	var sun_e := (day_e * sun_w + MOON_E * moon_w) * (1.0 - wx * 0.7)
+	sun.light_energy = sun_e * (1.0 if profile == "sect" else 1.1)
 	var warm := clampf((25.0 - el) / 20.0, 0.0, 1.0)
-	sun.light_color = Color(0.62, 0.71, 1.0).lerp(Color(1.0, 0.94, 0.84).lerp(Color(1.0, 0.72, 0.48), warm), 1.0 - night)
+	sun.light_color = Color(0.62, 0.71, 1.0) if el <= -1.0 else Color(1.0, 0.94, 0.84).lerp(Color(1.0, 0.72, 0.48), warm)
 	# v75：影子不再死黑，留一点透光（模拟天光反弹）；阴天影子更淡
 	sun.shadow_opacity = lerpf(0.92, 0.65, wx)
 	env.fog_light_color = s["hor"]
 	# v74：阴雨天雾气压近，远处岛屿和山影隐进雨幕；雾色偏冷灰
 	if profile == "sect":
 		# 雷暴整体再压暗一点（曝光），阴雨更沉
-		env.tonemap_exposure = 1.0 - 0.16 * wx * wx
+		env.tonemap_exposure = (1.0 - 0.16 * wx * wx) * lerpf(1.0, 1.12, night)
 		env.fog_depth_begin = lerpf(170.0, 38.0, wx)
 		env.fog_depth_end = lerpf(900.0, 300.0, wx)
 		env.fog_light_color = (s["hor"] as Color).lerp(Color(0.62, 0.66, 0.7).lerp(Color(0.16, 0.18, 0.24), night), wx * 0.55)
 	_sea_mat.set_shader_parameter("hor", s["hor"])
-	var d := dir_of(maxf(el, 12.0), float(k["th"]))
-	_sea_mat.set_shader_parameter("light_dir", d)
-	_sea_mat.set_shader_parameter("light_col", Color(0.75, 0.82, 1.0) if s["is_night"] else s["sun"])
-	_sea_mat.set_shader_parameter("glint", (0.35 if s["is_night"] else 0.55) * (1.0 - wx))
+	# 海面高光：日光、月光按夜色平滑混合（原来入夜那一帧直接切）
+	var sd := dir_of(maxf(el, 12.0), float(s["sun_th"]))
+	var md := dir_of(MOON_EL, MOON_TH)
+	_sea_mat.set_shader_parameter("light_dir", sd.lerp(md, night).normalized())
+	_sea_mat.set_shader_parameter("light_col", (s["sun"] as Color).lerp(Color(0.75, 0.82, 1.0), night))
+	_sea_mat.set_shader_parameter("glint", lerpf(0.55, 0.35, night) * (1.0 - wx))
+	env.adjustment_saturation = float(s["sat"]) * (1.06 if profile == "map" else 1.0) * (1.0 - 0.12 * wx)
+	env.adjustment_contrast = float(s["con"])
 	night_amt = night
+	golden = clampf(1.0 - absf(el - 9.0) / 10.0, 0.0, 1.0) * sun_w * (1.0 - wx)
+	var d: Vector3 = s["sun_dir"]
 	sun.look_at_from_position(d * 150.0, Vector3.ZERO, Vector3.UP if absf(d.y) < 0.99 else Vector3.FORWARD)
+	if shafts != null:
+		shafts.update(d, s["sun"], golden)
 
 
 ## 三档画质：low 关阴影、3D 渲染 0.75 倍、云海 2 层噪声；medium 软阴影 + 2×MSAA；high 4×MSAA + 柔和阴影 + 泛光
@@ -564,6 +628,8 @@ func apply_quality(q: String) -> void:
 	sun.shadow_enabled = q != "low"
 	sun.shadow_blur = 1.4 if q == "medium" else 2.0   # v75：影子边缘更柔（同一滤波档，只是模糊半径）
 	env.glow_enabled = q != "low"
+	if shafts != null:
+		shafts.visible = q != "low"
 	DetailMat.set_quality(q)
 	_sea_mat.set_shader_parameter("octaves", 1 if q == "low" else (2 if q == "medium" else 3))
 	RenderingServer.directional_soft_shadow_filter_set_quality(

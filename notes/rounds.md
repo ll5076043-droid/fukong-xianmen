@@ -268,3 +268,10 @@ Plan/done:
 - A1: AiController fast opts for npc chat (18 s, queue ≤8 s, fewer retries), breaker (_fail_streak ≥2 → 3 min trip), status_line on AI page, lastErr recorded.
 - C3: GameRuntime.take_popup; G5: bot deep_stat per layer; R1: README rewritten, 36 reports/handoffs → docs/archive (dup v22 removed); build.sh comment.
 - Not done (by my review): texture exclusion (glbkit materials reference glb2/3/4 textures), quality tiers, balance.json, file splits, G4.
+
+## v115 (2026-12-28) — owner cbcdc4f9 "可以开始" (render plan part 1 + part 2 items 1, 4)
+- SkyLook: SKY_KEYS/KEYS retimed, KEYS carry night "n" (one timeline); SUN_PATH + moon fixed at night-HDR moon (55°,150°), sun fades to 0 at el -1 then moon (MOON_E 0.45); night ambient 2.2→1.65, exposure ×1.12 at night; sea light_dir/col/glint lerp by night; WX_FADE 10→35; GRADE per-time saturation/contrast.
+- SunShafts (core/sun_shafts.gd): 7 additive cards along light axis, golden-hour only, off on low quality.
+- ContactAO (core/contact_ao.gd): alpha quad under every building (1.25× footprint) and tree; blend_mul rendered black in compat → blend_mix.
+- sect_vfx aurora uses continuous night. Test tests/r39_light_test.gd (16), shots tests/r39_shots.gd.
+- Not done (owner later): 4096 shadow map, reflection probe, Forward+. Model AO maps: only 17/982 materials have one (already on).

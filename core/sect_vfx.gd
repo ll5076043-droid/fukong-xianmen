@@ -742,7 +742,7 @@ func _tide_update(delta: float) -> void:
 	_tide_was = 1 if on else 0
 	tide_k = move_toward(tide_k, 1.0 if on else 0.0, delta * 0.5)
 	if sky != null and (tide_k > 0.0 or _aur_last > 0.0):
-		var night := 1.0 if SkyLook.sample(sky.day_frac())["is_night"] else 0.0
+		var night := float(SkyLook.sample(sky.day_frac())["night"])
 		sky.set_aurora(tide_k * (0.55 + night * 0.6), _t)
 	_aur_last = tide_k
 
