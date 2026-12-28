@@ -340,9 +340,24 @@ func close() -> void:
 	if page == "guide":
 		AppSettings.setv("onboard", ONBOARD_VER)
 		AppSettings.setv("consent", CONSENT_VER)
+	drop_text_focus()
 	sheet.hide()
 	page = ""
 	if hud != null: hud.refresh()
+
+
+## v118：关面板、换页时放掉输入框焦点并收起软键盘（手机实测：去过天机页后点声音「开」会弹键盘）
+func drop_text_focus() -> void:
+	var vp := get_viewport()
+	if vp == null:
+		return
+	var f := vp.gui_get_focus_owner()
+	if f is LineEdit or f is TextEdit:
+		f.release_focus()
+	if DisplayServer.has_feature(DisplayServer.FEATURE_VIRTUAL_KEYBOARD) and DisplayServer.virtual_keyboard_get_height() > 0:
+		DisplayServer.virtual_keyboard_hide()
+
+
 func open_page(key: String) -> void:
 	page = key
 	var was_open := sheet.visible
@@ -382,6 +397,7 @@ func clear_content() -> void:
 		child.queue_free()
 func render() -> void:
 	if page == "" or runtime == null: return
+	drop_text_focus()
 	clear_content()
 	title.text = PAGES.get(page, page)
 	mark_tabs()
@@ -1613,7 +1629,11 @@ func _bad_color() -> Color:
 	return Color("ffb26b") if AppSettings.get_b("colorblind") else Color("edba8c")
 
 
-const WHATS_NEW := """手机触控修复（云端安卓按真实手指复测）：
+const WHATS_NEW := """8.78.0（手机实测后的小修）：
+· 宗门大殿建好后，底部卡片写「已建」，不再显示「免费」
+· 关面板、换页、点声音按钮时收起软键盘（原来去过天机页后点声音会弹键盘）
+
+8.77.0 手机触控修复（云端安卓按真实手指复测）：
 · 下拉框（画质、帧率、丹方、律令等）点开后选项点不动、也关不掉：已修好
 · 面板内容现在能用手指上下滑动（滑动时不会误点到按钮）；音量、字体大小旁加了「减 / 加」按钮
 · 顶部时辰点一下可打开祈福页（原来手机上点不动）

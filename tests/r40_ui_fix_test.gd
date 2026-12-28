@@ -174,5 +174,20 @@ func run() -> void:
 	await process_frame
 	ok("touch_drag_scrolls_panel", ui.scroll.scroll_vertical > 150, str(ui.scroll.scroll_vertical))
 	ui.close()
+	# v118：唯一建筑已建 → 底部卡片写「已建」；放焦点不报错
+	ui.drop_text_focus()
+	var hud: GameHud = ui.hud
+	hud._cards_sig = ""
+	hud.tab = "sect"
+	hud.refresh()
+	await process_frame
+	var hcard: Button = hud.cards_box.find_child("card_hall", true, false)
+	if hcard != null and main.runtime.actions.count_building("hall") > 0:
+		var txt := ""
+		for l in hcard.find_children("*", "Label", true, false):
+			txt += (l as Label).text
+		ok("hall_card_built", txt.find("已建") >= 0 and txt.find("免费") < 0, txt)
+	else:
+		ok("hall_card_built_skip", true)
 	print("R40_UI_FIX_ALL_PASS" if fails == 0 else "R40_UI_FIX_FAILED %d" % fails)
 	quit(0 if fails == 0 else 1)

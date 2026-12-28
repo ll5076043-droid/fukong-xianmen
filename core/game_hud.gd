@@ -230,6 +230,7 @@ func _build_top() -> void:
 
 
 func _toggle_sound() -> void:
+	ui.drop_text_focus()
 	AppSettings.setv("muted", not AppSettings.get_b("muted"))
 	AudioKit.refresh()
 	refresh()
@@ -489,6 +490,7 @@ func _rebuild_cards() -> void:
 	var sig := tab + "|" + str(S["level"]) + "|" + str(landscape) + "|"
 	for k in kinds_in_tab(tab):
 		sig += "1" if rt.sim.can_pay(rt.sim.B[k].get("cost", {})) else "0"
+		sig += "u" if _built_unique(k) else ""
 	if tab == "sect":
 		var ni := next_isle()
 		sig += "|p%d" % rt.sim.isle_picks()
@@ -507,7 +509,11 @@ func _rebuild_cards() -> void:
 		var cost: Dictionary = d.get("cost", {})
 		var afford: bool = rt.sim.can_pay(cost)
 		var line2: String = ("%d 阶解锁" % int(d["lvl"])) if locked else ui.cost_text(cost)
-		var b := _card(k, str(d["name"]), cost, locked, afford, "%d 阶解锁" % int(d["lvl"]) if locked else "")
+		# v118：唯一建筑（宗门大殿等）已建时卡片写「已建」，不再显示「免费」
+		var built: bool = _built_unique(k)
+		if built:
+			line2 = "已建（唯一）"
+		var b := _card(k, str(d["name"]), cost, locked or built, afford, ("%d 阶解锁" % int(d["lvl"])) if locked else ("已建" if built else ""))
 		b.set_meta("kind", k)
 		b.set_meta("locked", locked)
 		b.set_meta("afford", afford)
@@ -517,6 +523,11 @@ func _rebuild_cards() -> void:
 
 
 ## R6 建造卡：缩略图 + 名字 + 费用（资源小图标 + 数字）。买不起 = 数字转橙；未解锁 = 暗框 + 锁字
+func _built_unique(k: String) -> bool:
+	var rt: GameRuntime = ui.runtime
+	return bool(rt.sim.B[k].get("unique", false)) and rt.actions.count_building(k) > 0
+
+
 func _card(k: String, title: String, cost: Dictionary, locked: bool, afford: bool, lock_txt: String) -> Button:
 	var b := Button.new()
 	b.name = "card_" + k
@@ -784,7 +795,7 @@ func top_height() -> float:
 
 ## 界面上会显示的所有固定汉字（测试用：检查字体子集里都有）
 static func fixed_text() -> String:
-	var s := "仙浮空门阶已暂停第日时音关开目标前往处理宗门有事待决等件生产修炼宗门景致收起展开解锁万秒急免费" + SHICHEN
+	var s := "仙浮空门阶已暂停第日时音关开目标前往处理宗门有事待决等件生产修炼宗门景致收起展开解锁万秒急免费已建唯一" + SHICHEN
 	for c in CHIPS:
 		s += c[1]
 	for k in WX:
