@@ -453,6 +453,35 @@ func xj_up() -> String:
 	return ""
 
 
+## v114：突破到某境界所需的宗门阶位（化神 4、渡劫 5，其余不限）
+static func realm_gate(realm: int) -> int:
+	return {4: 4, 5: 5}.get(realm, 0)
+
+
+## v114：炼器房炼制法宝（后期灵药 / 灵木的日常出口）。hu 护山法宝：守御 +30（10 日）；zhen 镇魔法宝：10 日内镇压魔劫胜算 +15%
+const FABAO := {"hu": {"n": "护山法宝", "d": "守御 +30，持续 10 日"}, "zhen": {"n": "镇魔法宝", "d": "10 日内镇压魔劫胜算 +15%"}}
+
+
+func fabao_cost(kind: String) -> Dictionary:
+	var k := float(S["level"]) * (1.0 + 0.5 * float(xj()))
+	var c := {"herb": floorf(120.0 * k), "wood": floorf(120.0 * k)}
+	if kind == "zhen":
+		c["pill"] = floorf(10.0 * k)
+	return c
+
+
+func fabao_block(kind: String) -> String:
+	if WorldExtended.JS_COMPAT:
+		return "旧版规则下不可用"
+	if not FABAO.has(kind):
+		return "没有这种法宝"
+	if cnt("forge") <= 0:
+		return "需先建炼器房"
+	if not can_pay(fabao_cost(kind)):
+		return "灵药或灵木不足"
+	return ""
+
+
 func _nx() -> Variant:
 	var l := int(S["level"]) + 1
 	return SECT[l] if l < SECT.size() else null
@@ -695,6 +724,10 @@ func sim_tick() -> void:
 		if rl >= REALM_TOP:
 			continue
 		d2["xp"] += 1.0 * (1.0 + boost) * (1.0 + d2["comp"] / 100.0) * S["_tideMul"] * RCULT[int(d2["rank"])]
+		# v114：化神要宗门 4 阶、渡劫要 5 阶（旧版规则不卡）
+		if d2["xp"] >= XP_NEED[rl] and not WorldExtended.JS_COMPAT and int(S["level"]) < realm_gate(rl + 1):
+			d2["xp"] = XP_NEED[rl]
+			continue
 		if d2["xp"] >= XP_NEED[rl]:
 			var pn: float = PILL_NEED[rl]
 			var qn: float = QI_NEED[rl]
@@ -830,7 +863,29 @@ func _ach_tests() -> Array:
 		["asc", bool(S["ascended"]), {}],
 		["u3", owned_regions() >= 3, {"stone": 1500.0, "rep": 200.0}],
 		["u6", owned_regions() >= 6, {"pill": 60.0, "rep": 600.0}],
-		["u9", owned_regions() >= 9, {"rep": 2000.0}]]
+		["u9", owned_regions() >= 9, {"rep": 2000.0}]] + _late_ach()
+
+
+## v114：飞升后的目标（旧版规则下没有）
+func _late_ach() -> Array:
+	if WorldExtended.JS_COMPAT:
+		return []
+	var w: Variant = S.get("_world")
+	var x: Dictionary = w.get("x", {}) if w is Dictionary and w.get("x") is Dictionary else {}
+	var rm: Dictionary = x.get("rm", {}) if x.get("rm") is Dictionary else {}
+	var mjn := int((rm.get("mj", {}) as Dictionary).get("n", 0)) if rm.get("mj") is Dictionary else 0
+	var fz := (rm.get("fz", {}) as Dictionary).size() if rm.get("fz") is Dictionary else 0
+	var rel: Array = x.get("deepRelic", []) if x.get("deepRelic") is Array else []
+	var has := func(k: int) -> bool: return rel.any(func(v: Variant) -> bool: return int(v) == k)
+	return [
+		["xj3", xj() >= 3, {"rep": 2000.0}],
+		["mj1", mjn >= 1, {"pill": 40.0}],
+		["fz1", fz >= 1, {"stone": 3000.0}],
+		["dp3", has.call(3), {"pill": 60.0}],
+		["dp6", has.call(6), {"rep": 4000.0}],
+		["xj9", xj() >= 9, {"rep": 6000.0}],
+		["dp9", has.call(9), {"rep": 8000.0}],
+		["tm", xj() >= 9 and rel.size() >= 9 and fz >= 1 + 9 / 3, {}]]
 
 
 ## v64 一统九州：我方占据的州数（九州世界存档里 own == "P"）
@@ -855,6 +910,8 @@ func check_ach() -> void:
 			ach[a[0]] = 1
 			if a[0] == "u9" and not S.has("unified"):
 				S["unified"] = {"d": int(S["day"]), "shown": false}
+			if a[0] == "tm" and not S.has("tianmen"):
+				S["tianmen"] = {"d": int(S["day"]), "shown": false}
 			for k in a[2]:
 				if k == "rep":
 					S["rep"] += a[2][k]

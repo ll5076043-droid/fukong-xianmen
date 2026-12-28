@@ -12,7 +12,7 @@ const TAB_OF := {
 	"hall": "sect", "dorm": "sect", "merit": "sect", "law": "sect", "lingguan": "sect", "shanmen": "sect", "bell": "sect", "ancestor": "sect", "tele": "sect", "shield": "sect", "pillar": "sect", "gate": "sect",
 	"tree": "view", "lamp": "view", "corridor": "view"}
 ## 目标卡：按这个顺序取第一项尚未达成的成就（复用 15 项成就，不新增奖励）
-const GOAL_ORDER := ["b10", "d8", "isl3", "orb10", "r2", "exp3", "u3", "bg1", "ax1", "df1", "zc1", "alc5", "shield", "u6", "df10", "r5", "asc", "u9"]
+const GOAL_ORDER := ["b10", "d8", "isl3", "orb10", "r2", "exp3", "u3", "bg1", "ax1", "df1", "zc1", "alc5", "shield", "u6", "df10", "r5", "asc", "u9", "mj1", "xj3", "fz1", "dp3", "dp6", "xj9", "dp9", "tm"]
 const SHICHEN := "子丑寅卯辰巳午未申酉戌亥"
 const WX := {"clear": "晴", "mist": "雾", "rain": "雨", "snow": "雪", "storm": "雷暴"}
 const SIDE := [["scene_switch", "州", "九州"], ["disciples", "弟", "弟子"], ["build", "营", "营造"], ["events", "事", "事件"], ["records", "鉴", "图鉴"], ["settings", "设", "设置"], ["menu", "单", "菜单"]]
@@ -326,6 +326,20 @@ func _progress(id: String, S: Dictionary, rt: GameRuntime) -> Vector2:
 		"u3": return Vector2(mini(rt.sim.owned_regions(), 3), 3)
 		"u6": return Vector2(mini(rt.sim.owned_regions(), 6), 6)
 		"u9": return Vector2(mini(rt.sim.owned_regions(), 9), 9)
+		# v114：飞升后
+		"xj3": return Vector2(mini(rt.sim.xj(), 3), 3)
+		"xj9": return Vector2(rt.sim.xj(), 9)
+		"mj1": return Vector2(mini(int(rt.realms.mj()["n"]), 1) if rt.realms != null else 0, 1)
+		"fz1": return Vector2(mini(rt.realms.branches().size(), 1) if rt.realms != null else 0, 1)
+		"dp3", "dp6", "dp9":
+			var k := int(id.substr(2))
+			return Vector2(1 if rt.world.has_relic(k) else 0, 1)
+		"tm":
+			var got := 0
+			for k2 in range(1, 10):
+				if rt.world.has_relic(k2): got += 1
+			var fzn: int = rt.realms.branches().size() if rt.realms != null else 0
+			return Vector2(mini(rt.sim.xj(), 9) + got + mini(fzn, 4), 22)
 	return Vector2(0, 1)
 
 

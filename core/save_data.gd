@@ -114,6 +114,8 @@ static func apply(d: Dictionary) -> Dictionary:
 		var gx: Dictionary = d["gx"]
 		if gx.has("isle_pick"): S["isle_pick"] = _int(gx["isle_pick"])
 		if gx.has("xj"): S["xj"] = clampi(_int(gx["xj"]), 0, 9)
+		if gx.has("zm_until"): S["zm_until"] = _num(gx["zm_until"])
+		if gx.get("tianmen") is Dictionary: S["tianmen"] = {"d": _int(gx["tianmen"].get("d")), "shown": bool(gx["tianmen"].get("shown", true))}
 		if gx.get("xt") is Array: S["xt"] = (gx["xt"] as Array).map(func(t: Variant) -> Array: return [int(t[0]), int(t[1]), int(t[2])])
 		if gx.get("grow") is Dictionary:
 			var g := {}
@@ -173,7 +175,7 @@ static func apply(d: Dictionary) -> Dictionary:
 	return S
 
 
-const GX_KEYS := ["isle_pick", "xt", "grow", "xj"]
+const GX_KEYS := ["isle_pick", "xt", "grow", "xj", "zm_until", "tianmen"]
 
 
 ## JS 的 save：只写持久字段（与 three.js 版完全同名同结构）。

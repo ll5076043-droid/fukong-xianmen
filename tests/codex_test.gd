@@ -13,7 +13,7 @@ func _init() -> void:
 	# ---- 1. 建筑图鉴：覆盖全部类型 ----
 	var cx: Dictionary = Codex.build(rt)
 	var B: Dictionary = rt.sim.B
-	check(Codex.ACH.size() == 18, "18 achievements defined")
+	check(Codex.ACH.size() == 26, "26 achievements defined")
 	check(cx["buildings"].size() == B.size(), "building catalog covers all types (%d)" % B.size())
 	var ids := {}
 	for b in cx["buildings"]:

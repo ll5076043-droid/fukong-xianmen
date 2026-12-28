@@ -439,6 +439,8 @@ func refresh_card() -> void:
 	follow_label.text = str(d.get("name", "弟子"))
 	var st: String = "外出" if d.get("away", false) else ("闭关 %.0f 秒" % float(d.get("secl", 0)) if float(d.get("secl", 0)) > 0 else str(Codex.JOBS.get(str(d.get("job", "")), str(d.get("job", "")))))
 	follow_info.text = "%s · %s · %s" % [RANKS[rk], REALMS[realm], st]
+	if realm < 5 and float(d.get("xp", 0)) >= float(SectSim.XP_NEED[realm]) and int(runtime.state["level"]) < SectSim.realm_gate(realm + 1) and not WorldExtended.JS_COMPAT:
+		follow_info.text += " · 宗门 %d 阶方可突破%s" % [SectSim.realm_gate(realm + 1), REALMS[realm + 1]]
 	var need: int = SectSim.XP_NEED[realm]
 	follow_xp.visible = true
 	follow_xp.max_value = maxf(1.0, float(need))

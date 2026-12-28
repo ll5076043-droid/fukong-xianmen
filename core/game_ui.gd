@@ -426,10 +426,10 @@ func _process_body(delta: float) -> void:
 		if page == "market": update_quote()
 		if page == "overview" and is_instance_valid(overview): overview.text = overview_text()
 		if page == "overview": _refresh_stats()
-		var un: Variant = runtime.state.get("unified")
-		if un is Dictionary and not bool(un.get("shown", false)):
-			un["shown"] = true
+		if runtime.take_popup("unified"):
 			show_unified()
+		if runtime.take_popup("tianmen"):
+			show_tianmen()
 ## v64 一统九州结局
 func unified_lines() -> Array:
 	var s := runtime.state
@@ -470,6 +470,42 @@ func show_unified() -> void:
 	dlg.canceled.connect(dlg.queue_free)
 	dlg.confirmed.connect(dlg.queue_free)
 	runtime.world.chron("天下归一：浮空仙门一统九州。", "war")
+## v114 飞升天门结局：九重仙阶、九件遗宝、分宗开满
+func tianmen_lines() -> Array:
+	var s := runtime.state
+	var R: Realms = runtime.realms
+	var lines: Array = ["飞升天门", ""]
+	lines.append("第 %d 日，九重仙阶尽头，天门洞开。" % DayClock.vd(s["tianmen"]["d"]))
+	lines.append("浮空仙门诸弟子踏云而上，名列仙籍。")
+	lines.append("")
+	lines.append("宗门 %d 阶 · 仙阶 %d 重 · 声望 %d" % [int(s["level"]), runtime.sim.xj(), int(s["rep"])])
+	if R != null:
+		lines.append("平定魔劫 %d 次 · 分宗 %d 座" % [int(R.mj()["n"]), R.branches().size()])
+	var names: Array = []
+	for k in range(1, WorldExpedition.DEEP.size()):
+		if runtime.world.has_relic(k): names.append(str(WorldExpedition.DEEP[k]["relic"]))
+	lines.append("遗宝：" + "、".join(PackedStringArray(names)))
+	lines.append("")
+	lines.append("天道已成，你可以继续经营宗门。")
+	return lines
+func show_tianmen() -> void:
+	AudioKit.sfx("breakthrough")
+	var dlg := AcceptDialog.new()
+	dlg.name = "TianmenDialog"
+	dlg.title = "飞升天门"
+	dlg.ok_button_text = "继续经营"
+	var body := Label.new()
+	body.text = "\n".join(tianmen_lines())
+	body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	body.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	body.custom_minimum_size = Vector2(300, 120)
+	dlg.add_child(body)
+	dlg.theme = root.theme
+	root.add_child(dlg)
+	_popup(dlg, Vector2i(560, 520))
+	dlg.canceled.connect(dlg.queue_free)
+	dlg.confirmed.connect(dlg.queue_free)
+	runtime.world.chron("天门洞开：浮空仙门九重仙阶圆满，举派名列仙籍。", "ev")
 func _unhandled_key_input(event: InputEvent) -> void:
 	if event.is_action_pressed("ui_cancel"):
 		if sheet.visible: close()
@@ -517,6 +553,15 @@ func overview_page() -> void:
 			var xc: Dictionary = sim.xj_cost()
 			var xwhy: String = sim.xj_block()
 			action("登第 %d 重仙阶 · 声望%d 灵石%d 木%d 药%d 丹%d%s" % [sim.xj() + 1, int(sim.xj_rep()), int(xc["stone"]), int(xc["wood"]), int(xc["herb"]), int(xc["pill"]), "" if xwhy == "" else "（" + xwhy + "）"], "xianjie", {}, xwhy == "", "确认登阶？仓储上限 +20%、全宗产出 +10%、镇压魔劫战力 +15%。")
+	# v114：炼器房炼制法宝
+	if not WorldExtended.JS_COMPAT and runtime.sim.cnt("forge") > 0:
+		for fk in ["hu", "zhen"]:
+			var fd: Dictionary = SectSim.FABAO[fk]
+			var fwhy: String = runtime.sim.fabao_block(fk)
+			var extra := ""
+			if fk == "zhen" and runtime.realms != null and runtime.realms.zhenmo_on():
+				extra = "（在效，余 %d 日）" % int(ceil(float(runtime.state.get("zm_until", 0.0)) - float(runtime.world.W["d"])))
+			action("炼制%s · %s · %s%s%s" % [str(fd["n"]), str(fd["d"]), cost_text(runtime.sim.fabao_cost(fk)), extra, "" if fwhy == "" else "（" + fwhy + "）"], "fabao", {"kind": fk}, fwhy == "")
 	layout_card()
 	isle_pick_card()
 	heading("峰脉拓展")
@@ -1282,7 +1327,8 @@ func expedition_page() -> void:
 		for k in range(1, w.deep_open() + 1):
 			var dp: Dictionary = WorldExpedition.DEEP[k]
 			var got: bool = w.has_relic(k)
-			action("深渊第 %d 层 · %s · 路资 %d%s" % [k, str(dp["boss"]), 1000 * k, "（遗宝已得）" if got else "（遗宝 " + str(dp["relic"]) + "）"], "exp_start", {"seeds": seeds, "deep": k}, not seeds.is_empty() and seeds.size() <= 3 and float(runtime.state["res"]["stone"]) >= 1000.0 * k, "深渊守护者强于寻常秘境（第 %d 层难度 ×%.1f），首通得遗宝：%s。出发？" % [k, 1.0 + 1.0 * k, str(dp["d"])])
+			var rs: Dictionary = runtime.state["res"]
+			action("深渊第 %d 层 · %s · 灵石%d 药%d 丹%d%s" % [k, str(dp["boss"]), 1000 * k, 100 * k, 10 * k, "（遗宝已得）" if got else "（遗宝 " + str(dp["relic"]) + "）"], "exp_start", {"seeds": seeds, "deep": k}, not seeds.is_empty() and seeds.size() <= 3 and float(rs["stone"]) >= 1000.0 * k and float(rs["herb"]) >= 100.0 * k and float(rs["pill"]) >= 10.0 * k, "深渊守护者强于寻常秘境（第 %d 层难度 ×%.1f），首通得遗宝：%s。出发？" % [k, 1.0 + 1.0 * k, str(dp["d"])])
 		action("困难模式："+("开" if w.ensure()["hard"] else "关"),"hard",{"value":not w.ensure()["hard"]},true,"困难模式中，远征败退可能有弟子陨落。确认切换？")
 		end_card()
 		end_card()
@@ -1556,11 +1602,13 @@ func _bad_color() -> Color:
 	return Color("ffb26b") if AppSettings.get_b("colorblind") else Color("edba8c")
 
 
-const WHATS_NEW := """点有名有姓的人物看详情、镜头跟着他：
-· 宗门里点长老、来访的宾客与使团（州中人物、各派首领）弹出人物卡：身份、性格、对本宗好感、此刻在做什么，镜头跟随
-· 云下看九州时，点官道上赶路的州中人物，同样弹卡跟随；回到宗门自动停止
-· 人物卡带「交谈」，直接进交谈页（弟子卡也加了交谈）
-· 上一版：魔劫三型、飞升弟子开分宗、仙阶深渊九层与遗宝"""
+const WHATS_NEW := """按优化方案调整后期：
+· 飞升后目标链：初平魔劫、仙阶三重、开第一座分宗、深渊三 / 六 / 九层、九重仙阶，终局「飞升天门」结局页
+· 炼器房可炼制法宝：护山法宝（守御 +30，10 日）、镇魔法宝（10 日内镇压魔劫胜算 +15%），消耗灵药灵木，后期不再长期顶格
+· 分宗与深渊补给也要灵药 / 灵丹
+· 凡间供奉的入库上限随仙阶提高（以前登阶后仍按旧上限截断）
+· 突破化神需宗门 4 阶、渡劫需 5 阶，弟子卡会提示
+· AI 对话最多等 18 秒，等不到先给本地回复；连续两次失败后 3 分钟内直接用本地规则；天机页显示用量和最近一次失败"""
 
 
 ## v103：州中人物（凡人四方势力的掌事、路过的武者、驻在此州的修士），各有性格与对本宗的好感；可当面交谈
@@ -1987,6 +2035,7 @@ func ai_page() -> void:
 	var has_key := bool(info.get("has", false))
 	stat_strip([["qi", "云端", "已就绪" if ai.is_ready() else "未就绪"], ["contract", "Key", "已设置" if has_key else "未设置"], ["events", "推演间隔", "%d 天" % int(ai.cfg.get("every", 10))]], "AiStats")
 	begin_card("状态", UiTheme.JADE if ai.is_ready() else UiTheme.OFF, "AiStatusCard", [["已就绪", UiTheme.JADE]] if ai.is_ready() else [["离线", UiTheme.OFF]], "qi")
+	if runtime.ai != null: lab(content, runtime.ai.status_line(), 16, UiTheme.TEXT)
 	lab(content, "密钥只保存在本机安全区域（或内存），不进存档、不进导出、不进日志。联网时只发送世界摘要与对话文本；世界规则始终由本机裁定，离线时游戏照常进行。", 16, UiTheme.DIM)
 	label("状态：%s\n地址：%s\n模型：%s\nKey：%s" % [
 		"已就绪" if ai.is_ready() else "未就绪（" + ai.offline_why() + "）",

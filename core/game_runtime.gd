@@ -112,6 +112,15 @@ func _process_body(delta: float) -> void:
 		var _e0 := Prof.t0()
 		state_changed.emit()
 		Prof.add("刷新通知", _e0)
+## v114：结局弹窗只弹一次。界面只问「要不要弹」，标记由运行时改（界面不直接写存档）
+func take_popup(key: String) -> bool:
+	var v: Variant = state.get(key)
+	if v is Dictionary and not bool(v.get("shown", false)):
+		v["shown"] = true
+		return true
+	return false
+
+
 func save_game() -> bool:
 	if world == null: return false
 	state["_world"] = world.serialize()

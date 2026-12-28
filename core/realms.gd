@@ -365,7 +365,7 @@ func build_palace(r: int) -> Dictionary:
 # ---------------- v111：飞升弟子下界开分宗 ----------------
 
 const FZ_MAX_LV := 3
-const FZ_COST := [{}, {"stone": 5000.0, "wood": 2000.0}, {"stone": 8000.0, "pill": 120.0}, {"stone": 14000.0, "pill": 220.0}]
+const FZ_COST := [{}, {"stone": 5000.0, "wood": 2000.0, "herb": 300.0}, {"stone": 8000.0, "pill": 120.0, "herb": 600.0}, {"stone": 14000.0, "pill": 220.0, "herb": 1200.0}]
 const FZ_REALM := 4               # 弟子几重境界起可下界开宗
 
 
@@ -407,7 +407,7 @@ func branch_block(r: int) -> String:
 	if branch_cands().is_empty():
 		return "需一名第 %d 重境界以上、在宗未闭关的弟子" % (FZ_REALM + 1)
 	if not rt.sim.can_pay(FZ_COST[1]):
-		return "灵石或灵木不足"
+		return "灵石、灵木或灵药不足"
 	return ""
 
 
@@ -526,6 +526,11 @@ func disciple_heart() -> float:
 	return tot
 
 
+## v114：镇魔法宝是否在效
+func zhenmo_on() -> bool:
+	return float(rt.state.get("zm_until", 0.0)) > float(w().W["d"])
+
+
 func ally_power() -> float:
 	var tot := 0.0
 	for i in w().W["fac"].size():
@@ -537,7 +542,7 @@ func ally_power() -> float:
 
 func suppress_chance() -> float:
 	var r := mojie_at()
-	var bonus := 1.0 + 0.15 * float(rt.sim.xj()) + 0.1 * float(deep_relic(6))
+	var bonus := 1.0 + 0.15 * float(rt.sim.xj()) + 0.1 * float(deep_relic(6)) + (0.15 if zhenmo_on() else 0.0)
 	var bl := branch_lvl(r) if r >= 0 else 0
 	bonus += 0.1 * float(bl)
 	var n := float(mj()["n"])
@@ -926,7 +931,8 @@ func pay_tribute() -> void:
 			continue
 		total += int(t["stone"])
 	total += branch_daily()
-	var cap := 2000 + 2500 * int(S["level"]) - int(S["res"]["stone"])
+	# v114：与仓储上限一致（原来没乘仙阶加成，登阶后供奉仍按旧上限截断）
+	var cap := int(rt.sim.res_cap("stone")) - int(S["res"]["stone"])
 	var raw := total
 	total = clampi(total, 0, maxi(0, cap))
 	# v107：库满装不下的供奉折成声望（5 灵石 1 点），不再白白浪费

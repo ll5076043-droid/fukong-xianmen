@@ -42,7 +42,12 @@ func exp_start(seeds: Array, deep := 0) -> Dictionary:
 	if party.is_empty(): return {"err": "请至少选择一名在宗、未闭关的弟子"}
 	var fare := 60 if deep <= 0 else 1000 * deep
 	if S["res"]["stone"] < fare: return {"err": "需要 " + str(fare) + " 灵石作为路资"}
+	# v114：深渊要带灵药灵丹做补给
+	if deep > 0 and (S["res"]["herb"] < 100 * deep or S["res"]["pill"] < 10 * deep): return {"err": "深渊补给不足：需灵药 " + str(100 * deep) + "、灵丹 " + str(10 * deep)}
 	act("player.res", {"res": "stone", "amt": -fare}, "player")
+	if deep > 0:
+		S["res"]["herb"] -= 100 * deep
+		S["res"]["pill"] -= 10 * deep
 	var ids := []
 	for d in party:
 		d["away"] = true

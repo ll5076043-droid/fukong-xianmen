@@ -1,7 +1,7 @@
 #!/bin/bash
 # 任务5-1：Gradle/AGP 构建入口（保留 build.sh）。
 # 内部走 tools/export.sh：Godot 导出 → Gradle 打包 → zipalign → 签名 → 全部 APK 断言
-# （包名 / versionCode≥21 / targetSdk35 / 仅 INTERNET+VIBRATE / 证书 SHA-256 / ≤30MB）。
+# （包名 / versionCode≥21 / targetSdk35 / 仅 INTERNET+VIBRATE / 证书 SHA-256 / ≤640MB，v98 起放宽）。
 # 产物：output/fukong-xianmen-v<versionCode>.apk
 set -e
 cd "$(dirname "$0")"

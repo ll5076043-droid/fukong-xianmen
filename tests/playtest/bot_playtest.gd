@@ -46,6 +46,8 @@ func run() -> void:
 	var idle := 0
 	var evs := 0
 	var deep_runs := 0
+	var deep_stat := {}
+	var fabao := 0
 	var upg := 0
 	var sieges := 0
 	var unified_logged := false
@@ -145,9 +147,17 @@ func run() -> void:
 							ou = rt.world.exp_choose("fight")
 							if bool(ou.get("done", false)): break
 						deep_runs += 1
+						var dsk := str(dk)
+						deep_stat[dsk] = [int(deep_stat.get(dsk, [0, 0])[0]) + 1, int(deep_stat.get(dsk, [0, 0])[1]) + (1 if bool(ou.get("cleared", false)) else 0)]
 						if bool(ou.get("cleared", false)):
 							L("t=%5dm 深渊第 %d 层通关，遗宝 %s" % [sec/60, dk, str(ou.get("relic", ""))])
 						acted = true
+			# v114：灵药快满时炼法宝（魔劫在时炼镇魔，否则护山）
+			if not acted and float(rt.state["res"]["herb"]) >= rt.sim.res_cap("herb") * 0.9:
+				var fk := "zhen" if rt.realms != null and rt.realms.mojie_at() >= 0 else "hu"
+				if bool(cmds.run("fabao", {"kind": fk}).get("ok", false)):
+					fabao += 1
+					acted = true
 			if rt.realms != null and not acted:
 				for r in 9:
 					if bool(cmds.run("palace", {"r": r}).get("ok", false)):
@@ -187,7 +197,7 @@ func run() -> void:
 		var rg: Dictionary = rt.world.W["regions"][r]
 		L("SUMMARY reg %d %s own=%s war=%s dis=%s pros=%s" % [r, rt.world.defs["REG"][r]["name"], str(rg["own"]), str(rg["war"]), str(rg["dis"]), str(rg["pros"])])
 	L("SUMMARY wars=%d palaces=%s wood_bought=%d xj=%d mj=%s" % [rt.world.W["wars"].size(), str(rt.realms.palaces() if rt.realms else {}), int(rt.state["stats"].get("bought", 0)), rt.sim.xj(), str(rt.realms.mj() if rt.realms else {})])
-	L("SUMMARY late: branches=%s deep_runs=%d relics=%s" % [str(rt.realms.branches() if rt.realms else {}), deep_runs, str(rt.world.deep_relics())])
+	L("SUMMARY late: branches=%s deep_runs=%d relics=%s deep_stat(tries,clears)=%s fabao=%d ach=%s tianmen=%s" % [str(rt.realms.branches() if rt.realms else {}), deep_runs, str(rt.world.deep_relics()), str(deep_stat), fabao, str(rt.state["ach"].keys()), str(rt.state.get("tianmen", "no"))])
 	L("SUMMARY world: wars=%d missions=%d day=%d" % [rt.world.W["wars"].size(), rt.world.W["missions"].size(), int(rt.state["day"])])
 	var f := FileAccess.open("/tmp/bot_play.txt", FileAccess.WRITE); f.store_string("\n".join(log_lines)); f.close()
 	print("BOT_DONE")

@@ -64,6 +64,11 @@ var stats: Dictionary = {}
 var busy: Dictionary = {}
 var _chat_id := -1
 var _inflight := 0
+## v114：熔断——连续两次限流 / 网关超时 / 连不上，3 分钟内直接走离线规则
+var _fail_streak := 0
+var _trip_until := 0
+const TRIP_MS := 180000
+const FAST_TIMEOUT := 18
 
 static func clip(t: Variant, n: int) -> String:
 	var s := str(t if t != null else "")
@@ -337,25 +342,33 @@ func _chat(messages: Array, opts: Dictionary = {}) -> Dictionary:
 		if not bool(cfg.get("enabled", false)): return {"ok": false, "err": "云端天道未启用", "code": "off"}
 		var budget := _budget()
 		if not budget.is_empty(): return {"ok": false, "err": budget, "code": "budget"}
+		if Time.get_ticks_msec() < _trip_until:
+			return {"ok": false, "err": "云端暂不可用（刚才连续失败），约 %d 秒内先用本地回复" % int(ceil((_trip_until - Time.get_ticks_msec()) / 1000.0)), "code": "trip"}
+	var fast: bool = bool(opts.get("fast", false))
 	var stream: bool = bool(cfg.get("stream", true)) and opts.get("stream", true) != false
 	var rq := build_req(messages, opts, stream)
 	var t0 := Time.get_ticks_msec()
 	# v110：同一时刻只发一个请求（实测天道、史官、来访润色同时发出，服务商回 429 并发上限；_chat_id 也只记得一个）
 	var wq := 0
-	while _inflight > 0 and wq < 240 and transport.is_inside_tree():
+	# 对话（fast）最多排队 8 秒，等不到就先给离线回复，不让宗主干等
+	while _inflight > 0 and wq < (32 if fast else 240) and transport.is_inside_tree():
 		await transport.get_tree().create_timer(0.25).timeout
 		wq += 1
+	if fast and _inflight > 0:
+		return {"ok": false, "err": "云端正忙（天道或史官在用），先用本地回复", "code": "busy"}
 	_inflight += 1
+	var to_ms := mini(int(cfg.timeout), FAST_TIMEOUT) * 1000 if fast else int(cfg.timeout) * 1000
 	var r: Array = []
 	var tries := 0
 	while true:
-		var id := transport.request(str(rq.url), rq.body, int(cfg.timeout) * 1000, rq.headers)
+		var id := transport.request(str(rq.url), rq.body, to_ms, rq.headers)
 		_chat_id = id
 		r = await transport.wait(id)
 		var st0 := int(r[0])
 		# v110：429 限流、502/503/504 网关超时（实测 MegaSeek 15 秒 deadline exceeded）退避重试两次
 		# 网关超时本身就等了十几秒，只再试一次；429 回得快，可试两次
-		if st0 in [429, 502, 503, 504] and tries < (2 if st0 == 429 else 1) and transport.is_inside_tree():
+		var max_try := (1 if st0 == 429 else 0) if fast else (2 if st0 == 429 else 1)
+		if st0 in [429, 502, 503, 504] and tries < max_try and transport.is_inside_tree():
 			tries += 1
 			await transport.get_tree().create_timer(2.0 if tries == 1 else 5.0).timeout
 			continue
@@ -363,6 +376,14 @@ func _chat(messages: Array, opts: Dictionary = {}) -> Dictionary:
 	_inflight -= 1
 	var status := int(r[0]); var body := str(r[1]); var error := str(r[2])
 	if status == -3: return {"ok": false, "err": "已取消", "code": "cancel"}
+	if not test:
+		if status in [429, 502, 503, 504] or status <= 0:
+			_fail_streak += 1
+			if _fail_streak >= 2:
+				_trip_until = Time.get_ticks_msec() + TRIP_MS
+				_fail_streak = 0
+		elif status >= 200 and status < 300:
+			_fail_streak = 0
 	if status == 400 and stream:
 		# Provider rejected the streaming request: retry once without streaming.
 		var o2 := opts.duplicate(); o2["stream"] = false
@@ -372,8 +393,9 @@ func _chat(messages: Array, opts: Dictionary = {}) -> Dictionary:
 		var o3 := opts.duplicate(); o3["noExtra"] = true
 		return await _chat(messages, o3)
 	if status < 200 or status >= 300:
-		_stats_fail()
-		return {"ok": false, "err": _human_err(status, error, body), "code": str(status), "status": status}
+		var he := _human_err(status, error, body)
+		_stats_fail("%s（%.0f 秒）" % [he, (Time.get_ticks_msec() - t0) / 1000.0])
+		return {"ok": false, "err": he, "code": str(status), "status": status}
 	var k := kind_of()
 	var text := ""
 	var usage := {"in": 0, "out": 0}
@@ -407,9 +429,22 @@ func _chat(messages: Array, opts: Dictionary = {}) -> Dictionary:
 	return {"ok": true, "text": text, "usage": {"in": tin, "out": tout}, "ms": Time.get_ticks_msec() - t0,
 		"stream": stream, "model": model if not model.is_empty() else str(cfg["model"])}
 
-func _stats_fail() -> void:
+func _stats_fail(msg := "") -> void:
 	_roll_stats()
 	stats["fail"] = int(stats.get("fail", 0)) + 1
+	if msg != "":
+		stats["lastErr"] = Time.get_time_string_from_system().substr(0, 5) + " " + msg
+
+
+## v114：设置页显示的用量与最近一次失败
+func status_line() -> String:
+	_roll_stats()
+	var t := "今日调用 %d / %d 次 · token %d / %d · 失败 %d 次" % [int(stats.get("calls", 0)), int(cfg.get("dailyCalls", 0)), int(stats.get("tin", 0)) + int(stats.get("tout", 0)), int(cfg.get("dailyTokens", 0)), int(stats.get("fail", 0))]
+	if str(stats.get("lastErr", "")) != "":
+		t += "\n最近一次失败：" + str(stats["lastErr"])
+	if Time.get_ticks_msec() < _trip_until:
+		t += "\n云端连续失败，约 %d 秒内先用本地规则" % int(ceil((_trip_until - Time.get_ticks_msec()) / 1000.0))
+	return t
 
 ## Call and parse one JSON object; retry once with a stricter instruction.
 func call_json(messages: Array, opts: Dictionary, check: Callable = Callable()) -> Dictionary:
@@ -1400,7 +1435,7 @@ func say(id: String, text: String) -> Dictionary:
 	var msgs := [{"role": "system", "content": npc_prompt(n, m, text)}]
 	msgs.append_array(npc_hist(m))
 	msgs.append({"role": "user", "content": "宗主说：「" + text + "」"})
-	var r: Dictionary = await call_json(msgs, {"maxTokens": 350},
+	var r: Dictionary = await call_json(msgs, {"maxTokens": 350, "fast": true},
 		func(o: Variant) -> bool: return o is Dictionary and (o.get("reply") is String or o.get("say") is String))
 	if transport.chunk.is_connected(listener): transport.chunk.disconnect(listener)
 	busy.erase("npc"); busy_changed.emit("npc", "")

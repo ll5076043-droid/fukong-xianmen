@@ -260,3 +260,11 @@ Plan/done:
 - sect.npc_points()/npc_pos(key): elders (elder:<i>), MainlandLife.guest_pts (realm npc id / envoy f<i>), trav_pts (road travelers, only while mview.viewing). pick_at returns {"kind":"npc","key"}.
 - SectInteract.start_follow_npc / npc_card / talk_followed; follow card reuses FollowBar (CardTalk button; roster/xp/promote hidden for npcs); auto stop when target gone.
 - Test tests/r38_npc_follow_test.gd (gtest), shots tests/r38_shots.gd.
+
+## v114 (2026-12-28) — owner 050bb038 "按照你的优化方案" (my review of owner plan v112)
+- G1: Realms.pay_tribute cap = sim.res_cap("stone"); SectSim.FABAO hu/zhen (cmd fabao, needs forge; zm_until saved in gx); FZ_COST + herb; deep supplies herb 100k + pill 10k.
+- G2: ach xj3 mj1 fz1 dp3 dp6 xj9 dp9 tm (SectSim._late_ach, not JS_COMPAT), GOAL_ORDER extended, S.tianmen + GameUI.show_tianmen.
+- G3: SectSim.realm_gate 化神 4阶 / 渡劫 5阶 (not JS_COMPAT); disciple card hint.
+- A1: AiController fast opts for npc chat (18 s, queue ≤8 s, fewer retries), breaker (_fail_streak ≥2 → 3 min trip), status_line on AI page, lastErr recorded.
+- C3: GameRuntime.take_popup; G5: bot deep_stat per layer; R1: README rewritten, 36 reports/handoffs → docs/archive (dup v22 removed); build.sh comment.
+- Not done (by my review): texture exclusion (glbkit materials reference glb2/3/4 textures), quality tiers, balance.json, file splits, G4.

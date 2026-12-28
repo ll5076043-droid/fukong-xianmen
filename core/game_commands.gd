@@ -131,6 +131,17 @@ func run(id: String, p: Dictionary = {}) -> Dictionary:
 		"xianjie":
 			var xw: String = runtime.sim.xj_up()
 			return result(xw == "", xw if xw != "" else "登上第 %d 重仙阶：仓储上限 +20%%、全宗产出 +10%%" % runtime.sim.xj())
+		"fabao":
+			var fk := str(p.get("kind", ""))
+			var fw: String = runtime.sim.fabao_block(fk)
+			if fw != "": return result(false, fw)
+			runtime.sim.pay(runtime.sim.fabao_cost(fk))
+			if fk == "hu":
+				w.act("player.buff", {"k": "def", "amt": 30, "days": 10}, "rules")
+			else:
+				runtime.state["zm_until"] = maxf(float(runtime.state.get("zm_until", 0.0)), float(w.W["d"])) + 10.0
+			runtime.state["stats"]["fabao"] = int(runtime.state["stats"].get("fabao", 0)) + 1
+			return result(true, "炼成%s：%s" % [str(SectSim.FABAO[fk]["n"]), str(SectSim.FABAO[fk]["d"])])
 		"branch", "branch_up":
 			if runtime.realms == null: return result(false, "旧版规则下不可用")
 			var rb: Dictionary = runtime.realms.found_branch(int(p["r"])) if id == "branch" else runtime.realms.upgrade_branch(int(p["r"]))
