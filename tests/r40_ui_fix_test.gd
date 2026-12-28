@@ -113,5 +113,51 @@ func run() -> void:
 		ok("rain_night_darker", sky.env.ambient_light_energy < clear_amb * 0.8, "%.2f vs %.2f" % [sky.env.ambient_light_energy, clear_amb])
 	else:
 		ok("sky_found", false)
+	# v117：TouchFix 手指滑动面板、拖滑条
+	var tf: TouchFix = ui.get_node("TouchFix")
+	ok("touchfix_present", tf != null)
+	ui.open_page("settings")
+	await process_frame
+	await process_frame
+	var vol: HSlider = null
+	for c in ui.content.find_children("*", "HSlider", true, false):
+		vol = c
+		break
+	var vr := vol.get_global_rect()
+	var tp := InputEventScreenTouch.new()
+	tp.index = 0
+	tp.pressed = true
+	tp.position = Vector2(vr.position.x + vr.size.x * 0.25, vr.get_center().y)
+	tf._input(tp)
+	var tr := InputEventScreenTouch.new()
+	tr.index = 0
+	tr.position = tp.position
+	tf._input(tr)
+	ok("touch_sets_slider", absf(vol.value - 0.25) < 0.06, str(vol.value))
+	vol.value = 0.8
+	ui.open_page("guide")
+	await process_frame
+	await process_frame
+	ui.scroll.scroll_vertical = 0
+	var sr := ui.scroll.get_global_rect()
+	var p0 := sr.get_center() + Vector2(0, sr.size.y * 0.3)
+	var t1 := InputEventScreenTouch.new()
+	t1.index = 0
+	t1.pressed = true
+	t1.position = p0
+	tf._input(t1)
+	for i in 12:
+		var dg := InputEventScreenDrag.new()
+		dg.index = 0
+		dg.position = p0 - Vector2(0, (i + 1) * 25)
+		dg.relative = Vector2(0, -25)
+		tf._input(dg)
+	var t2 := InputEventScreenTouch.new()
+	t2.index = 0
+	t2.position = p0 - Vector2(0, 300)
+	tf._input(t2)
+	await process_frame
+	ok("touch_drag_scrolls_panel", ui.scroll.scroll_vertical > 150, str(ui.scroll.scroll_vertical))
+	ui.close()
 	print("R40_UI_FIX_ALL_PASS" if fails == 0 else "R40_UI_FIX_FAILED %d" % fails)
 	quit(0 if fails == 0 else 1)

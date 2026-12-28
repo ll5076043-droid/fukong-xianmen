@@ -77,6 +77,11 @@ func _ready() -> void:
 	root = Control.new()
 	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	# v117：手指拖动面板滚动、拖音量滑条（见 TouchFix）
+	var tf := TouchFix.new()
+	tf.name = "TouchFix"
+	tf.ui_root = root
+	add_child(tf)
 	var theme := UiTheme.build(AppSettings.get_f("font_scale"), AppSettings.get_b("colorblind"))
 	root.theme = theme
 	add_child(root)
