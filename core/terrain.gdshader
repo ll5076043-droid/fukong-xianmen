@@ -121,11 +121,13 @@ void fragment() {
 				+ vec3(nz.x, nz.y, nz.z * sign(n.z)) * w.z + n * 0.4);
 			float depth = clamp(-v_p.y / 30.0, 0.0, 1.0);
 			rock_col *= mix(vec3(1.0), vec3(0.55, 0.57, 0.65), depth);
+			// 重制 M1：崖壁分层的顶点色（顶缘苔土、岩缝暗、底岩冷）也作用到岩石贴图上
+			rock_col *= mix(vec3(1.0), clamp(vc / max(dot(vc, vec3(0.3333)), 0.05), vec3(0.6), vec3(1.5)), 0.5);
 		}
 		albedo = mix(rock_col, ground_col, tb);
 		vec3 wn = normalize(mix(rock_wn, ground_wn, tb));
 		float vl = dot(vc, vec3(0.3, 0.59, 0.11));
-		albedo *= mix(1.0, clamp(vl / 0.42, 0.7, 1.25), 0.45);
+		albedo *= mix(1.0, clamp(vl / 0.42, 0.55, 1.3), mix(0.75, 0.45, tb));
 		rough = mix(0.9, mix(0.86, 0.95, path), tb);
 		vec3 vn = normalize((VIEW_MATRIX * vec4(mix(n, wn, clamp(bump * 3.5, 0.0, 1.0)), 0.0)).xyz);
 		NORMAL = vn;

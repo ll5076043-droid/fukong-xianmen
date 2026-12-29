@@ -116,6 +116,8 @@ static func build_into(st: SurfaceTool, tiles: Array, seed: float, depth_scale :
 			boundary[k] = true
 	# 外沿边与相邻关系
 	var nb := {}
+	var edir := {}   # 重制 M1：每条外沿边的朝外方向（取相邻空格方向，不再用整岛中心，凹岸/内孔/分岛不翻面）
+	var vout := {}
 	for t in tiles:
 		var edges := [[Vector2i(0, -1), Vector2i(t.x, t.y), Vector2i(t.x + 1, t.y)], [Vector2i(0, 1), Vector2i(t.x, t.y + 1), Vector2i(t.x + 1, t.y + 1)],
 			[Vector2i(-1, 0), Vector2i(t.x, t.y), Vector2i(t.x, t.y + 1)], [Vector2i(1, 0), Vector2i(t.x + 1, t.y), Vector2i(t.x + 1, t.y + 1)]]
@@ -127,6 +129,13 @@ static func build_into(st: SurfaceTool, tiles: Array, seed: float, depth_scale :
 					nb[e[2]] = []
 				nb[e[1]].append(e[2])
 				nb[e[2]].append(e[1])
+				var ek: Vector2i = e[1]
+				var em: Vector2i = e[2]
+				var key := [ek, em] if (ek.x < em.x or (ek.x == em.x and ek.y < em.y)) else [em, ek]
+				var dv := Vector2(e[0])
+				edir[key] = dv
+				vout[ek] = (vout.get(ek, Vector2.ZERO) as Vector2) + dv
+				vout[em] = (vout.get(em, Vector2.ZERO) as Vector2) + dv
 	# 到外沿的距离（顶点网格 BFS）
 	var dist := {}
 	var q: Array = []
@@ -173,6 +182,7 @@ static func build_into(st: SurfaceTool, tiles: Array, seed: float, depth_scale :
 	var top := {}
 	var bot := {}
 	var ledge := {}
+	var layers := {}
 	for k in verts:
 		var p: Vector2 = pos[k]
 		var d := float(dist.get(k, 0))
@@ -182,8 +192,30 @@ static func build_into(st: SurfaceTool, tiles: Array, seed: float, depth_scale :
 			# 同一顶点只算一次崖肩；交错的长短岩柱不改变上沿或岛底的接缝。
 			var strata := vnoise(p.x * 0.32, p.y * 0.32, seed + 17.0)
 			bot[k] = -(1.45 + n1 * 1.45 + strata * strata * 2.8) * depth_scale
-			var lip := p + (p - cen).normalized() * (0.16 + 0.38 * strata)
+			var vo: Vector2 = vout.get(k, p - cen)
+			if vo.length_squared() < 1e-6:
+				vo = p - cen
+			var lip := p + vo.normalized() * (0.16 + 0.38 * strata)
 			ledge[k] = Vector3(lip.x, lerpf(top[k], bot[k], 0.24 + n1 * 0.25), lip.y)
+			# 重制 M1：崖壁分层（土沿→岩肩→岩缝内收→底岩内收），每层按顶点算，相邻边共享，不开缝
+			var vn := vo.normalized()
+			var t0: float = top[k]
+			var b0: float = bot[k]
+			var n3 := vnoise(p.x * 0.7, p.y * 0.7, seed + 23.0)
+			var lay: Array = []
+			lay.append(Vector3(p.x, t0, p.y))
+			var q1 := p + vn * (0.10 + 0.10 * n3)
+			lay.append(Vector3(q1.x, t0 - 0.28 - 0.12 * n1, q1.y))
+			var q2 := p + vn * (0.35 + 0.75 * strata)
+			lay.append(Vector3(q2.x, lerpf(t0, b0, 0.26 + 0.08 * n3), q2.y))
+			var q3 := p + vn * (0.0 + 0.2 * n3)
+			lay.append(Vector3(q3.x, lerpf(t0, b0, 0.50 + 0.06 * n1), q3.y))
+			var q4 := p + vn * (0.25 + 0.45 * strata * n3)
+			lay.append(Vector3(q4.x, lerpf(t0, b0, 0.66), q4.y))
+			var q5 := p - vn * (0.3 + 0.3 * n1)
+			lay.append(Vector3(q5.x, lerpf(t0, b0, 0.84), q5.y))
+			lay.append(Vector3(p.x, b0, p.y))
+			layers[k] = lay
 		else:
 			top[k] = (n1 - 0.5) * 0.18 * minf(1.0, d / 2.0)
 			# v101：岛底改成浅的圆透镜（不再是倒挂的长锥），最深处约为岛宽的三分之一以内
@@ -256,9 +288,25 @@ static func build_into(st: SurfaceTool, tiles: Array, seed: float, depth_scale :
 			var a2: Vector3 = ledge[k]
 			var b2: Vector3 = ledge[m]
 			var mid := (a1 + b1) * 0.5
-			var out := Vector3(mid.x - cen.x, 0, mid.z - cen.y).normalized()
-			quad(st, a1, b1, b2, a2, out, earth.lerp(rock_hi, 0.4))
-			quad(st, a2, b2, b3, a3, out + Vector3.DOWN * 0.3, rockc.call((a2.y + a3.y) * 0.5, mid.x, mid.z))
+			var ed: Vector2 = edir.get(key, Vector2(mid.x - cen.x, mid.z - cen.y))
+			var out := Vector3(ed.x, 0, ed.y).normalized()
+			var la: Array = layers[k]
+			var lb: Array = layers[m]
+			for li in la.size() - 1:
+				var pa: Vector3 = la[li]
+				var pb: Vector3 = lb[li]
+				var qa: Vector3 = la[li + 1]
+				var qb: Vector3 = lb[li + 1]
+				var ym := (pa.y + qa.y) * 0.5
+				var col: Color
+				match li:
+					0: col = grass_a.lerp(earth, 0.35).darkened(0.1)   # 顶缘：草皮压土
+					1: col = grass_a.lerp(rock_hi, 0.55).darkened(0.15)   # 岩肩：苔面（朝上，读作草地，不要亮土色）
+					3: col = (rockc.call(ym, mid.x, mid.z) as Color).darkened(0.32)
+					5: col = (rockc.call(ym, mid.x, mid.z) as Color).lerp(Color(0.30, 0.34, 0.42), 0.35)
+					_: col = rockc.call(ym, mid.x, mid.z)
+				var w := out + Vector3.DOWN * (0.3 if li >= 4 else 0.0)
+				quad(st, pa, pb, qb, qa, w, col)
 			rim.append(a1)
 	# v101：岛底垂下几根短石笋（仙岛常见的悬石），只在岛底内圈
 	var hang := 0

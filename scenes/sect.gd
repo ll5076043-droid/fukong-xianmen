@@ -101,6 +101,11 @@ func _finish_setup() -> void:
 	var cam:=Orbit.new()
 	cam.target=Vector3(0,ground(0,0)+1,2)
 	cam.dist=60
+	# 重制 M1-F：默认镜头按主殿位置、占地和屏幕宽高比求距离，让主殿连台基约占画面宽度三成（原来固定 60，主殿只占一成）
+	var hv := default_view(get_viewport().get_visible_rect().size)
+	if not hv.is_empty():
+		cam.target=hv["target"]
+		cam.dist=float(hv["dist"])
 	cam.max_d=360
 	cam.bound=175.0   # v89：能飞到四周石柱峰（原来 100）
 	cam.tilt=true
@@ -121,6 +126,23 @@ func _finish_setup() -> void:
 	interact.ui=ui
 	add_child(interact)
 	_ready_done=true
+## 重制 M1-F：主殿默认构图。返回 {target, dist}；没有主殿返回空。
+const VIEW_FRAC := 0.32
+func default_view(vp: Vector2) -> Dictionary:
+	if runtime == null:
+		return {}
+	for b in runtime.state["buildings"]:
+		if str(b["type"]) != "hall":
+			continue
+		var sz := float(runtime.sim.B["hall"]["s"])
+		var x := (float(b["x"]) + (sz - 1.0) * 0.5) * 2.0
+		var z := (float(b["z"]) + (sz - 1.0) * 0.5) * 2.0
+		var w := sz * VAR_W * (1.0 + 0.08 * (float(b["lvl"]) - 1.0)) * 1.6   # 殿身 + 台基 + 殿前摆件
+		var aspect := clampf(vp.x / maxf(1.0, vp.y), 0.3, 2.5)
+		var hfov := 2.0 * atan(tan(deg_to_rad(25.0)) * aspect)
+		var d := w / (VIEW_FRAC * 2.0 * tan(hfov * 0.5))
+		return {"target": Vector3(x, ground(x, z) + 1.0, z + 1.0), "dist": clampf(d, 22.0, 60.0)}
+	return {}
 ## v31 性能：增量刷新。地形 / 建筑 / 灵光 / 弟子各自判断是否变化，只重建变了的部分（原来任何一项变化都整体重建）。
 var _terrain_key := 0
 var _bld_key := 0
