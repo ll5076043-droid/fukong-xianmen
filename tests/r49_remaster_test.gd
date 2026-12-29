@@ -1,0 +1,96 @@
+extends SceneTree
+## 重制 M1–M3：主殿三档轮廓、建造预览与实体同模、默认构图、崖松、门前石道、溪流随建筑改道。
+var fails := 0
+
+
+func ok(name: String, c: bool, info := "") -> void:
+	if c:
+		print("PASS ", name)
+	else:
+		fails += 1
+		print("FAIL ", name, " ", info)
+
+
+func _init() -> void:
+	run.call_deferred()
+
+
+func run() -> void:
+	# 1 主殿三档：中阶比初建高（两重屋顶），高阶比中阶宽（侧廊）
+	var a0 := ArchGen.mesh("hall", 0).get_aabb()
+	var a1 := ArchGen.mesh("hall", 1).get_aabb()
+	var a2 := ArchGen.mesh("hall", 2).get_aabb()
+	ok("hall_tier1_taller", a1.size.y > a0.size.y + 0.3, "%s %s" % [a0.size, a1.size])
+	var f1 := ArchGen.mesh("hall", 1).get_faces().size()
+	var f2 := ArchGen.mesh("hall", 2).get_faces().size()
+	ok("hall_tier2_wider", a2.size.x >= a1.size.x and f2 > f1 * 1.15, "%s %s %d %d" % [a1.size, a2.size, f1, f2])
+	ok("hall_fits_footprint", a2.size.z <= 4.6 and a0.size.x <= 4.4, "%s %s" % [a0.size, a2.size])
+	for lvl in range(1, 10):
+		if load("res://scenes/sect.gd").variant_of("hall", lvl, 1) != "":
+			ok("hall_no_glb_lvl%d" % lvl, false)
+	ok("hall_no_glb", true)
+	SaveData.dir = "/tmp/r49-rm/"
+	DirAccess.make_dir_recursive_absolute(SaveData.dir)
+	for f in DirAccess.get_files_at(SaveData.dir):
+		DirAccess.remove_absolute(SaveData.dir.path_join(f))
+	var main: Node = load("res://main.gd").new()
+	root.add_child(main)
+	for i in 4:
+		await process_frame
+	main.go("sect")
+	for i in 6:
+		await process_frame
+	var sect: Node = main._cur
+	var hall: Dictionary = {}
+	for b in main.runtime.state["buildings"]:
+		if str(b["type"]) == "hall":
+			hall = b
+	ok("has_hall", not hall.is_empty())
+	var ent: MeshInstance3D = sect._bld_nodes[int(hall["id"])][0]
+	var pv: Dictionary = sect.mesh_for("hall", int(hall["lvl"]))
+	ok("preview_same_mesh", pv["mesh"] == ent.mesh)
+	# 2 默认构图：竖屏主殿约占画面三成
+	var dv: Dictionary = sect.default_view(Vector2(540, 1170))
+	ok("default_view_dist", float(dv.get("dist", 0)) > 22.0 and float(dv.get("dist", 0)) < 40.0, str(dv))
+	# 3 门前石道：门前有路、殿后不铺满石板
+	var c := Vector3((float(hall["x"]) + 0.5) * 2.0, 0, (float(hall["z"]) + 0.5) * 2.0)
+	var fw := Basis(Vector3.UP, deg_to_rad(float(hall.get("rot", 0)) * 90.0)) * Vector3.BACK
+	var front: Vector3 = c + fw * 4.0
+	var back: Vector3 = c - fw * 2.2
+	var pmax := 0.0
+	for k in 12:
+		var q: Vector3 = c + fw * (2.5 + k * 0.5)
+		pmax = maxf(pmax, sect.path_at(q.x, q.z))
+	ok("path_in_front", pmax > 0.5, "%s %s %f" % [hall, c, pmax])
+	ok("no_slab_behind", sect.path_at(back.x, back.z) < 0.5, str(sect.path_at(back.x, back.z)))
+	# 4 崖松：有几株，且都在岛上、树根贴地
+	var props: SectProps = sect.props
+	ok("cliff_pines", props.pine_pos.size() >= 2, str(props.pine_pos.size()))
+	var rooted := true
+	for pp in props.pine_pos:
+		var p: Vector3 = pp[0]
+		if absf(p.y - (sect.ground(p.x, p.z) - 0.05)) > 0.3:
+			rooted = false
+	ok("pines_rooted", rooted)
+	# 5 溪流：存在，且不穿建筑；在溪上盖房后重算，不再经过该格
+	ok("stream_exists", props.stream_tiles.size() >= 5 and props.stream.mesh != null, str(props.stream_tiles.size()))
+	var occ := {}
+	for b in main.runtime.state["buildings"]:
+		var s := int(main.runtime.sim.B[b["type"]]["s"])
+		for i in s:
+			for j in s:
+				occ[Vector2i(int(b["x"]) + i, int(b["z"]) + j)] = 1
+	var clear := true
+	for t in props.stream_tiles:
+		if occ.has(t):
+			clear = false
+	ok("stream_avoids_buildings", clear)
+	if props.stream_tiles.size() >= 5:
+		var mid: Vector2i = props.stream_tiles[props.stream_tiles.size() / 2]
+		main.runtime.state["buildings"].append({"id": 9901, "type": "field", "x": mid.x, "z": mid.y, "lvl": 1, "rot": 0})
+		sect.refresh_state()
+		for i in 3:
+			await process_frame
+		ok("stream_reroutes", not props.stream_tiles.has(mid), str(props.stream_tiles))
+	print("R49_REMASTER_ALL_PASS" if fails == 0 else "R49_REMASTER_FAILED %d" % fails)
+	quit(0 if fails == 0 else 1)

@@ -426,50 +426,146 @@ static func hall_unit(c: Vector3, sx: float, sz: float, wall_h: float, tile: Col
 
 
 # ------------------------------------------------------------------ 各建筑 ----
-## 宗门大殿（2 格）：三层台基、双层屋顶金顶
-static func _k_hall(tier: int) -> void:
-	platform(Vector3.ZERO, 1.75, 0.22, 1.35)
-	platform(Vector3(0, 0.22, -0.05), 1.5, 0.18, 1.12)
-	var y := 0.4
-	# 四柱三开间，留出中门与两侧格窗；斗拱落在柱头上，避免穿过瓦面。
-	walls(Vector3(0, y, -0.05), 1.15, 0.95, 0.75, C_WALL, C_RED, true, 4)
-	# 上层留暖金，下层青瓦压住明度，金边勾出两层飞边。
-	var lacquer := Color(0.075, 0.24, 0.24)
-	roof(Vector3(0, y + 0.95, -0.05), 1.48, 1.06, 0.38, 2.0, Color(0.105, 0.34, 0.32), 0.23, lacquer, 6, 8, true)
-	for i in 4:
-		var bx := lerpf(-1.15, 1.15, i / 3.0)
-		cyl(Vector3(bx, y, 0.70), 0.085, 0.085, C_STONE_D, 8, 0.067)
-		box(Vector3(bx, y + 0.72, 0.72), 0.08, 0.065, 0.09, C_RED_D)
-		box(Vector3(bx, y + 0.785, 0.74), 0.14, 0.025, 0.11, C_GOLD)
-		box(Vector3(bx, y + 0.81, 0.75), 0.17, 0.065, 0.14, C_BAND)
-	# 双扇门、铜钉和横向窗格。
-	box(Vector3(0, y, 0.656), 0.009, 0.645, 0.009, C_LATTICE)
-	for side in [-1.0, 1.0]:
-		box(Vector3(side * 0.05, y + 0.29, 0.664), 0.014, 0.054, 0.012, C_GOLD)
-		for row in 2:
-			box(Vector3(side * 0.6325, y + 0.40 + row * 0.13, 0.652), 0.20, 0.013, 0.007, C_WOOD_L)
-	walls(Vector3(0, y + 1.22, -0.05), 0.82, 0.42, 0.5, C_RED, C_RED, false)
-	roof(Vector3(0, y + 1.64, -0.05), 1.18, 0.8, 0.62, 1.2, C_TILE_Y.darkened(0.17), 0.32, lacquer, 6, 8, true)
-	box(Vector3(0, y + 1.3, 0.47), 0.2, 0.2, 0.02, C_BAND)
-	box(Vector3(0, y + 1.33, 0.49), 0.16, 0.14, 0.01, C_GOLD)
-	# 屋脊宝珠：三层收分，与中轴对齐，在远景也形成清楚的金色焦点。
-	cyl(Vector3(0, y + 2.30, -0.05), 0.075, 0.09, C_GOLD, 8, 0.055)
-	cyl(Vector3(0, y + 2.39, -0.05), 0.055, 0.10, C_TILE_Y, 8, 0.025)
-	cyl(Vector3(0, y + 2.49, -0.05), 0.024, 0.12, C_GOLD, 6, 0.0)
+## 宗门大殿（2 格）。重制 M1-C：主殿按「台基—柱网—门窗—屋顶」四个模块重做，三档轮廓明显不同：
+## 初建：两层青石台基 + 五开间 + 单层歇山青黑瓦；中阶：加石栏、两重屋顶；高阶：三层台基、两重屋顶、东西侧廊、正脊宝珠。
+## 配色：青黑瓦、深栗柱、淡灰青石、少量暗金，不用整块亮白台面。
+const HALL_TILE := Color(0.19, 0.23, 0.27)
+const HALL_COL := Color(0.36, 0.14, 0.10)
+const HALL_STONE := Color(0.47, 0.49, 0.48)
+const HALL_STONE_D := Color(0.36, 0.38, 0.37)
+const HALL_WALL := Color(0.80, 0.74, 0.62)
+const HALL_GOLD := Color(0.62, 0.48, 0.22)
+
+static func _hall_base(levels: int) -> float:
+	var y := 0.0
+	var sx := 1.62
+	var sz := 1.22
+	for l in levels:
+		var h := 0.16 if l == 0 else 0.13
+		# 每层台基：主体 + 压沿条石 + 底部暗色勒脚
+		box(Vector3(0, y, 0), sx, h, sz, HALL_STONE_D if l == 0 else HALL_STONE)
+		box(Vector3(0, y + h - 0.035, 0), sx + 0.03, 0.04, sz + 0.03, HALL_STONE.lightened(0.06))
+		y += h
+		sx -= 0.13
+		sz -= 0.1
+	# 正面踏跺对正门轴：中间御路石 + 两侧台阶，最下一级落地
+	var steps := maxi(3, levels * 2 + 1)
+	for i in steps:
+		var t := float(i) / steps
+		var hh := y * (1.0 - t)
+		var zz := 1.22 + 0.10 * (steps - i)
+		box(Vector3(0, 0, zz - 0.05), 0.5, hh, 0.05, HALL_STONE.darkened(0.03 * (i % 2)))
+	box(Vector3(0, 0, 1.22 + 0.05 * steps), 0.12, y * 0.55, 0.05 * steps, HALL_STONE_D)
 	for s in [-1.0, 1.0]:
-		cyl(Vector3(s * 0.9, 0.4, 1.12), 0.09, 0.22, C_BRONZE, 8, 0.12)
-		cyl(Vector3(s * 0.9, 0.62, 1.12), 0.12, 0.06, C_BRONZE, 8, 0.05)
-	if tier >= 1:
-		# 灯笼挂在下边内侧，挂点用相对台基的高度。
-		for x in [-1.04, -0.45, 0.45, 1.04]:
-			var hook := Vector3(x, y + 0.87, 0.91)
-			box(hook - Vector3.UP * 0.10, 0.006, 0.11, 0.006, C_WOOD)
-			cyl(hook - Vector3.UP * 0.24, 0.062, 0.14, Color(1.0, 0.27, 0.09), 8, 0.062, true)
-			for drop in [0.11, 0.25]:
-				cyl(hook - Vector3.UP * drop, 0.052, 0.018, C_GOLD, 6)
-			box(hook - Vector3.UP * 0.32, 0.012, 0.07, 0.012, C_RED_D)
+		box(Vector3(s * 0.56, 0, 1.22 + 0.05 * steps), 0.05, y + 0.02, 0.05 * steps + 0.02, HALL_STONE_D)
+	return y
+
+
+static func _hall_body(y: float, sx: float, sz: float, h: float, bays: int) -> void:
+	# 殿身：槛墙 + 隔扇门窗 + 柱网（柱础落在台面，柱头接额梁）
+	box(Vector3(0, y, -0.02), sx * 0.96, h, sz * 0.92, HALL_WALL)
+	box(Vector3(0, y, -0.02), sx * 0.97, h * 0.2, sz * 0.93, HALL_STONE_D)
+	var cols := bays + 1
+	for i in cols:
+		var x := lerpf(-sx, sx, float(i) / bays)
+		for z in [sz, -sz]:
+			cyl(Vector3(x, y, z), 0.085, 0.05, HALL_STONE_D, 8, 0.07)
+			cyl(Vector3(x, y + 0.05, z), 0.058, h - 0.05, HALL_COL, 8)
+	for z in [-sz * 0.33, sz * 0.33]:
+		for x in [sx, -sx]:
+			cyl(Vector3(x, y, z), 0.085, 0.05, HALL_STONE_D, 8, 0.07)
+			cyl(Vector3(x, y + 0.05, z), 0.058, h - 0.05, HALL_COL, 8)
+	# 额梁 + 平板梁 + 斗拱（每柱头一组，屋下读得出结构）
+	box(Vector3(0, y + h - 0.13, 0), sx + 0.03, 0.1, sz + 0.03, HALL_COL.darkened(0.15))
+	box(Vector3(0, y + h - 0.03, 0), sx + 0.05, 0.03, sz + 0.05, Color(0.16, 0.30, 0.30))
+	for i in cols:
+		var x := lerpf(-sx, sx, float(i) / bays)
+		for z in [sz + 0.03, -sz - 0.03]:
+			box(Vector3(x, y + h, z), 0.06, 0.05, 0.06, HALL_COL)
+			box(Vector3(x, y + h + 0.05, z), 0.12, 0.035, 0.08, HALL_GOLD.darkened(0.25))
+	# 正面：中三间隔扇门，梢间槛窗；门缝、横披、门钉
+	var bw := 2.0 * sx / bays
+	for i in bays:
+		var cx := -sx + bw * (i + 0.5)
+		var zf := sz * 0.93
+		var mid := absi(i - bays / 2) <= 1
+		var top := h * (0.78 if mid else 0.72)
+		var bot := 0.0 if mid else h * 0.2
+		box(Vector3(cx, y + bot, zf), bw * 0.44, top - bot, 0.02, Color(0.42, 0.16, 0.10))
+		# 格心：竖棂
+		for k in 4:
+			var lx := cx + (k - 1.5) * bw * 0.2
+			box(Vector3(lx, y + bot + (top - bot) * 0.35, zf + 0.015), 0.007, (top - bot) * 0.55, 0.008, HALL_COL.darkened(0.35))
+		box(Vector3(cx, y + bot + (top - bot) * 0.35, zf + 0.016), bw * 0.42, 0.007, 0.008, HALL_COL.darkened(0.35))
+		box(Vector3(cx, y + top + 0.02, zf), bw * 0.46, 0.06, 0.022, HALL_COL.darkened(0.1))
+		if i == bays / 2:
+			box(Vector3(cx, y, zf + 0.02), 0.006, top, 0.006, Color(0.1, 0.05, 0.03))
+			for sd in [-1.0, 1.0]:
+				box(Vector3(cx + sd * 0.05, y + top * 0.45, zf + 0.024), 0.012, 0.04, 0.01, HALL_GOLD)
+	# 匾额槽（只留底板，不写假字）
+	box(Vector3(0, y + h - 0.02, sz + 0.06), 0.26, 0.16, 0.02, Color(0.12, 0.22, 0.24))
+	box(Vector3(0, y + h + 0.0, sz + 0.075), 0.22, 0.12, 0.008, HALL_GOLD.darkened(0.1))
+
+
+static func _hall_rail(y: float, sx: float, sz: float) -> void:
+	# 台基石栏：望柱 + 栏板，正面中段留口
+	var n := 9
+	for i in n:
+		var x := lerpf(-sx, sx, float(i) / (n - 1))
+		if absf(x) < 0.55:
+			continue
+		cyl(Vector3(x, y, sz), 0.03, 0.2, HALL_STONE.lightened(0.04), 6)
+		if i < n - 1 and absf(lerpf(-sx, sx, float(i + 1) / (n - 1))) >= 0.55:
+			box(Vector3(x + sx / (n - 1), y, sz), sx / (n - 1) - 0.03, 0.12, 0.012, HALL_STONE)
+	for s in [-1.0, 1.0]:
+		for k in 5:
+			var z := lerpf(-sz, sz, k / 4.0)
+			cyl(Vector3(s * sx, y, z), 0.03, 0.2, HALL_STONE.lightened(0.04), 6)
+		box(Vector3(s * sx, y, 0), 0.012, 0.12, sz, HALL_STONE)
+
+
+static func _k_hall(tier: int) -> void:
+	# 主殿撑满 2 格占地（原 GLB 殿宽约 3.8 米），整体放大 1.12
+	set_xf(Transform3D(Basis().scaled(Vector3.ONE * (1.12 if tier < 2 else 1.08)), Vector3.ZERO))   # 高阶带侧廊，略收一点免得出占地
+	var levels := 2 if tier < 2 else 3
+	var y := _hall_base(levels)
+	var sx := 1.12 if tier < 2 else 0.92
+	var sz := 0.72
+	var h := 0.92
+	_hall_body(y, sx, sz, h, 5)
+	if tier == 0:
+		# 初建：单层歇山，出挑深、翼角起翘
+		roof(Vector3(0, y + h + 0.06, -0.02), sx + 0.46, sz + 0.42, 0.62, 1.15, HALL_TILE, 0.26, Color(0.14, 0.26, 0.27), 7, 9, false)
+	else:
+		_hall_rail(y, sx + 0.3, sz + 0.28)
+		# 两重屋顶：下层一圈腰顶 + 上层殿身收进 + 上顶
+		roof(Vector3(0, y + h + 0.04, -0.02), sx + 0.5, sz + 0.44, 0.34, sx * 2.0 + 0.3, HALL_TILE, 0.22, Color(0.14, 0.26, 0.27), 4, 9, true)
+		var y2 := y + h + 0.2
+		box(Vector3(0, y2, -0.02), sx * 0.78, 0.36, sz * 0.7, HALL_WALL.darkened(0.05))
+		for i in 6:
+			var x := lerpf(-sx * 0.78, sx * 0.78, i / 5.0)
+			cyl(Vector3(x, y2, sz * 0.7), 0.045, 0.36, HALL_COL, 6)
+		box(Vector3(0, y2 + 0.28, 0), sx * 0.8, 0.08, sz * 0.72, Color(0.16, 0.30, 0.30))
+		roof(Vector3(0, y2 + 0.36, -0.02), sx + 0.3, sz + 0.34, 0.66, 1.0, HALL_TILE, 0.3, Color(0.14, 0.26, 0.27), 7, 9, true)
 	if tier >= 2:
-		ring(Vector3(0, 0.41, 0.95), 0.3, 0.05, C_QI, 20)
+		# 东西侧廊：低一级的连廊，单坡顶贴主殿山墙，扩大主次层次
+		for s in [-1.0, 1.0]:
+			var cx: float = s * (sx + 0.52)
+			box(Vector3(cx, y - 0.13, 0.05), 0.34, 0.13, 0.5, HALL_STONE)
+			for k in 3:
+				cyl(Vector3(cx + s * 0.26, y, lerpf(-0.42, 0.42, k / 2.0)), 0.04, 0.6, HALL_COL, 6)
+			box(Vector3(cx, y, 0.05), 0.32, 0.6, 0.04, HALL_WALL)
+			roof(Vector3(cx, y + 0.6, 0.05), 0.38, 0.56, 0.24, 0.4, HALL_TILE, 0.14, Color(0.14, 0.26, 0.27), 4, 6, false)
+		# 正脊宝珠（暗金，不发光）
+		var top := y + h + 0.2 + 0.36 + 0.66
+		cyl(Vector3(0, top, -0.02), 0.06, 0.08, HALL_GOLD, 8, 0.045)
+		cyl(Vector3(0, top + 0.08, -0.02), 0.045, 0.09, HALL_GOLD.lightened(0.1), 8, 0.02)
+	# 灯笼挂屋下（中阶以上）（夜里暖窗之外的少量暖点）
+	if tier >= 1:
+		for x in [-0.8, 0.8]:
+			var hook := Vector3(x, y + h - 0.08, sz + 0.34)
+			box(hook - Vector3.UP * 0.08, 0.006, 0.09, 0.006, C_WOOD)
+			cyl(hook - Vector3.UP * 0.22, 0.055, 0.13, Color(1.0, 0.30, 0.10), 8, 0.055, true)
 
 
 ## 弟子舍：一进小院，二阶后起二层

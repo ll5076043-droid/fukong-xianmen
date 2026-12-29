@@ -36,6 +36,8 @@ var elders: SectElders  # v61 三位长老
 var props: SectProps
 var _rims: Array = []
 var _cens: Array = []
+var fall_pt := Vector3.INF   # 重制 M3：主峰瀑布崖口（溪流终点）
+var fall_out := Vector3.ZERO
 var _bridge_pts: Array = []
 signal raid_resolved(text: String, good: bool)
 const MODELS := {"hall":"hall_main","field":"spirit_field","wood":"willow_tree","mine":"spirit_stone","dorm":"hall_small","tree":"pine_tree","lamp":"stone_lantern","array":"sword_platform","train":"sword_platform","pond":"lotus","alchemy":"alchemy_furnace","forge":"alchemy_furnace","library":"library_pavilion","shield":"gate_paifang","pillar":"spirit_stone","gate":"gate_paifang","market":"hall_small","beast":"beast_qilin","mystic":"cave_mansion","tele":"sword_platform","resonance":"incense_burner","corridor":"hall_small","crystal":"spirit_stone","shanmen":"gate_paifang","bell":"bell_tower","lingguan":"library_pavilion","arena":"sword_platform","merit":"hall_small","chuangong":"library_pavilion","law":"hall_small","ancestor":"pagoda","cave":"cave_mansion"}
@@ -137,7 +139,7 @@ func default_view(vp: Vector2) -> Dictionary:
 		var sz := float(runtime.sim.B["hall"]["s"])
 		var x := (float(b["x"]) + (sz - 1.0) * 0.5) * 2.0
 		var z := (float(b["z"]) + (sz - 1.0) * 0.5) * 2.0
-		var w := sz * VAR_W * (1.0 + 0.08 * (float(b["lvl"]) - 1.0)) * 1.6   # 殿身 + 台基 + 殿前摆件
+		var w := sz * VAR_W * (1.0 + 0.08 * (float(b["lvl"]) - 1.0)) * 1.05   # 殿身连台基
 		var aspect := clampf(vp.x / maxf(1.0, vp.y), 0.3, 2.5)
 		var hfov := 2.0 * atan(tan(deg_to_rad(25.0)) * aspect)
 		var d := w / (VIEW_FRAC * 2.0 * tan(hfov * 0.5))
@@ -582,6 +584,8 @@ func _build_islands(data: Dictionary) -> void:
 				bp = p
 		var out := Vector3(bp.x - c.x, 0, bp.z - c.z).normalized()
 		_live.add_child(SectDeco.waterfall(bp, out, SEA_Y))
+		fall_pt = bp
+		fall_out = out
 
 
 ## v29 召唤浮岛：新买的一座浮岛从云海升起（2.6 秒），升到位后再接上灵桥并并入岛网格
@@ -860,7 +864,8 @@ static func variant_of(kind: String, lvl: int, id: int) -> String:
 	var g := ""
 	if kind == "hall":
 		var t := ArchGen.tier_of(lvl)
-		g = "g_temple" if t == 0 else ("g_imperial" if t == 1 else "vn_palace-hall")   # v96：大殿各档都用写实殿宇
+		# 重制 M1-C：主殿改用自制分模块殿宇（ArchGen._k_hall 三档），建造预览 mesh_for 与落地实体同一路径
+		return ""
 	elif VARIANTS.has(kind):
 		var v: Array = VARIANTS[kind]
 		g = v[absi(id) % v.size()]
@@ -958,10 +963,23 @@ func _build_path_mask() -> void:
 		if b["type"] == "hall":
 			hall_c = c
 		centers.append([c, s])
-		# 占地一圈：几个圆盖住方形
+		if b["type"] == "hall":
+			# 重制 M1-D：主殿自带石台基，不再垫一整块方石板；改为门前石道——门口舒展、往外收窄并顺势转折
+			var fw := Basis(Vector3.UP, deg_to_rad(float(b.get("rot", 0)) * 90.0))
+			var n := 14
+			for i in n:
+				var t := float(i) / float(n - 1)
+				var along := s + 0.4 + t * 6.5
+				var bend := sin(t * PI * 0.9) * 1.1
+				var q: Vector3 = c + fw * Vector3(bend, 0, along)
+				_stamp(_path_img, q.x, q.z, lerpf(1.7, 0.75, sqrt(t)), 0.9)
+			continue
+		# 占地一圈：几个圆盖住方形；半径按编号略有出入，边缘不成规则方块
+		var bid := int(b["id"])
 		for ox in [-0.5, 0.5]:
 			for oz in [-0.5, 0.5]:
-				_stamp(_path_img, c.x + ox * s * 1.2, c.z + oz * s * 1.2, s * 0.95, 0.95)
+				var jr := 0.82 + 0.3 * fposmod(sin(float(bid) * 12.9898 + ox * 7.1 + oz * 3.7) * 43758.5453, 1.0)
+				_stamp(_path_img, c.x + ox * s * 1.2, c.z + oz * s * 1.2, s * 0.95 * jr, 0.95)
 	if hall_c != Vector3.INF:
 		for e in centers:
 			var c: Vector3 = e[0]

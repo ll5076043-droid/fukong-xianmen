@@ -86,9 +86,10 @@ func run() -> void:
 	for id in 6:
 		vs3[SectView.variant_of("dorm", 1, id)] = true
 	ok("dorm_variety", vs3.size() == 6, str(vs3.keys()))
-	ok("hall_low", SectView.variant_of("hall", 1, 0) == "g_temple")   # v96
-	ok("hall_mid", SectView.variant_of("hall", 3, 0) == "g_imperial")
-	ok("hall_high", SectView.variant_of("hall", 6, 0) == "vn_palace-hall")
+	# 重制 M1-C：主殿改用自制分模块殿宇（ArchGen），各档都不走 GLB 轮换
+	ok("hall_low", SectView.variant_of("hall", 1, 0) == "")
+	ok("hall_mid", SectView.variant_of("hall", 3, 0) == "")
+	ok("hall_high", SectView.variant_of("hall", 6, 0) == "")
 	ok("lib_proc", SectView.variant_of("library", 3, 0) == "sh_academy_age3")   # v98：一级起即第 2 款，3 级为第 3 款
 	ok("lib_age", SectView.variant_of("library", 3, 1) == "g_estate" and SectView.variant_of("library", 9, 0) == "sh_academy_age5")
 	ok("field_proc", SectView.variant_of("field", 5, 1) == "x_field")   # v98：灵田也用实景模型
