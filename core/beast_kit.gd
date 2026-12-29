@@ -3,7 +3,7 @@ extends RefCounted
 ## v119 妖兽模型库（主人 2026-12-29：妖兽建模太差、种类太少）。
 ## Sketchfab 带骨架动画的模型，署名见 models/CREDITS.txt：
 ##   狼妖 raid_wolf（dennish2010，5 个动作）、火鸦 raid_crow（alexanders823，振翅）、
-##   石甲兽 raid_golem（Phons，9 个动作；贴图已离线去色成石色，原为卡通亮蓝）、山魈 raid_ape（toro_ardido，43 个动作）、黑蛟 raid_jiao（MAXDESIGN）。
+##   石甲兽 raid_golem（Phons，9 个动作；贴图已离线去色成石色，原为卡通亮蓝）、山魈 raid_ape（toro_ardido，43 个动作）、黑蛟 raid_jiao（MAXDESIGN；原自发光白身贴图已离线改成受光底色并压暗）。
 ## make() 返回一个外壳节点：外壳的 +Z 是正前方、原点在脚下，模型已按 size 米缩放。
 ## 模型缺的动作（扑咬、受击、倒地）由 SectDefense 用外壳里的 Body 节点做程序动作补上。
 
@@ -16,7 +16,7 @@ const KINDS := {
 		"run": "Walk", "idle": "Idle", "atk": "Attack1", "hit": "Defence1", "die": "", "fly": false, "nm": "石甲兽"},
 	"ape": {"path": "res://models/beasts/raid_ape.glb", "size": 2.4, "axis": "h", "yaw": 0.0, "hide": [],
 		"run": "RUN (GORILLA)", "idle": "IDLE 1", "atk": "ATTACK SWIPE", "hit": "damage 1", "die": "DEATH", "fly": false, "nm": "山魈"},
-	"jiao": {"path": "res://models/beasts/raid_jiao.glb", "size": 14.0, "tint": Color(0.2, 0.22, 0.27), "axis": "l", "yaw": 45.0, "hide": [],
+	"jiao": {"path": "res://models/beasts/raid_jiao.glb", "size": 14.0, "axis": "l", "yaw": 45.0, "hide": [],
 		"run": "Take 001", "idle": "Take 001", "atk": "Take 001", "hit": "", "die": "", "fly": true, "nm": "黑蛟"},
 }
 const LOOP_ROLES := ["run", "idle", "atk"]
@@ -88,25 +88,13 @@ static func make(kind: String, rim: Color, rim_amt := 0.55) -> Dictionary:
 	fitn.rotation_degrees.y = float(k["yaw"])
 	fitn.scale = Vector3.ONE * float(f["s"])
 	fitn.position = Basis(Vector3.UP, deg_to_rad(float(k["yaw"]))) * (f["off"] as Vector3)
-	var ov := overlay(rim, rim_amt)
+	var ov := overlay(rim, rim_amt).duplicate() as ShaderMaterial   # 每只一份，受击泛白互不影响
 	var mis: Array = []
 	for mi in model.find_children("*", "MeshInstance3D", true, false):
 		var m := mi as MeshInstance3D
 		if not m.visible or m.is_queued_for_deletion():
 			continue
 		m.material_overlay = ov
-		if k.has("tint"):
-			for si in m.mesh.get_surface_count():
-				var sm := m.mesh.surface_get_material(si)
-				if sm is BaseMaterial3D:
-					var dm := (sm as BaseMaterial3D).duplicate() as BaseMaterial3D
-					# 黑蛟原模型的颜色贴图挂在自发光上（白身绿鳞），改成受光的底色再压暗成黑蛟
-					if dm.emission_enabled and dm.emission_texture != null and dm.albedo_texture == null:
-						dm.albedo_texture = dm.emission_texture
-						dm.albedo_color = Color.WHITE
-						dm.emission_enabled = false
-					dm.albedo_color = dm.albedo_color * (k["tint"] as Color)
-					m.set_surface_override_material(si, dm)
 		mis.append(m)
 	var aps := model.find_children("*", "AnimationPlayer", true, false)
 	var ap: AnimationPlayer = aps[0] if not aps.is_empty() else null
@@ -116,7 +104,7 @@ static func make(kind: String, rim: Color, rim_amt := 0.55) -> Dictionary:
 			if c != "" and ap.has_animation(c):
 				ap.get_animation(c).loop_mode = Animation.LOOP_LINEAR
 		ap.playback_default_blend_time = 0.18
-	return {"node": shell, "body": body, "ap": ap, "mis": mis, "kind": kind}
+	return {"node": shell, "body": body, "ap": ap, "mis": mis, "kind": kind, "ov": ov}
 
 
 ## 播放某个角色的动作；没有这个动作返回 false（调用方用程序动作补）
@@ -135,7 +123,7 @@ static func has_role(kind: String, role: String) -> bool:
 	return str(KINDS[kind].get(role, "")) != ""
 
 
-## 叠加材质：边缘灵光（妖气颜色）+ 受击泛白（实例参数 hit，和旧灵兽着色器同名）
+## 叠加材质：边缘灵光（妖气颜色）+ 受击泛白（参数 hit；用实例参数在无渲染测试里会报错）
 static func overlay(rim: Color, amt: float) -> ShaderMaterial:
 	var key := "%s_%.2f" % [rim.to_html(false), amt]
 	if not _overlay.has(key):

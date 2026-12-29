@@ -1,8 +1,8 @@
 shader_type spatial;
-// v119 妖兽叠加层：边缘妖气 + 受击泛白（实例参数 hit）
+// v119 妖兽叠加层：边缘妖气 + 受击泛白（hit，每只妖兽一份材质）
 render_mode unshaded, blend_add, depth_draw_never, cull_back, shadows_disabled;
 
-instance uniform float hit = 0.0;
+uniform float hit = 0.0;
 uniform vec4 rim_col : source_color = vec4(0.6, 0.45, 1.0, 1.0);
 uniform float rim_amt = 0.55;
 

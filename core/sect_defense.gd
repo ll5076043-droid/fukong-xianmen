@@ -227,7 +227,7 @@ func _spawn(is_boss: bool) -> void:
 	BeastKit.play(kind, ap, "run")
 	var hp := roundf((320.0 if is_boss else 34.0) * (1.0 + 0.32 * (_lvl() - 1)) * (1.0 + wave * 0.18))
 	var bar := _hp_bar(node, is_boss)
-	var e := {"node": node, "ap": ap, "mis": mis, "boss": is_boss, "kind": kind, "body": bk["body"], "jolt": 0.0, "sc": sc, "hp": hp, "mh": hp, "stage": 0, "t": 0.0,
+	var e := {"node": node, "ap": ap, "mis": mis, "boss": is_boss, "kind": kind, "body": bk["body"], "ov": bk["ov"], "jolt": 0.0, "sc": sc, "hp": hp, "mh": hp, "stage": 0, "t": 0.0,
 		"sp": (1.5 if is_boss else 2.3 + rng.randf() * 0.8) * (1.0 + wave * 0.06), "dmg": 20.0 if is_boss else 4.0 + _lvl(),
 		"atk": 0.0, "st": 0.0, "from": from, "land": land, "off": (rng.randf() - 0.5) * 1.6, "kb": Vector3.ZERO, "flash": 0.0,
 		"dead": 0.0, "bar": bar, "clip": ""}
@@ -825,8 +825,10 @@ func _tick_beast(e: Dictionary, dt: float, t: Vector3) -> void:
 	var flash := float(e["flash"])
 	if flash > 0.0:
 		e["flash"] = flash - dt
-	for mi in e["mis"]:
-		(mi as GeometryInstance3D).set_instance_shader_parameter("hit", clampf(flash / 0.12, 0.0, 1.0))
+	var hv := clampf(flash / 0.12, 0.0, 1.0)
+	if absf(hv - float(e.get("hv", -1.0))) > 0.001:
+		e["hv"] = hv
+		(e["ov"] as ShaderMaterial).set_shader_parameter("hit", hv)
 	var fill: Node3D = (e["bar"] as Node3D).get_node("Fill")
 	fill.scale.x = maxf(0.001, float(e["hp"]) / float(e["mh"]))
 	if e.has("react"):
