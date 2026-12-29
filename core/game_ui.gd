@@ -187,6 +187,11 @@ func _ready() -> void:
 		_show_offline_summary(runtime.offline_summary)
 	apply_settings(false)
 	AudioKit.ensure(root)
+## v118：云机实测离线收益出现「+24.2999999999986」，统一保留一位小数
+static func fmt_num(v: float) -> String:
+	return str(int(roundf(v))) if absf(v - roundf(v)) < 0.05 else ("%.1f" % v)
+
+
 func _show_offline_summary(s: Dictionary) -> void:
 	var lines: Array = []
 	lines.append("你离开了约 %d 小时，离线推进 %s（上限 %s）：" % [int(s.get("away_hours", 0)), DayClock.dur(float(s.get("days", 0))), DayClock.dur(float(OfflineSettle.MAX_DAYS))])
@@ -195,7 +200,7 @@ func _show_offline_summary(s: Dictionary) -> void:
 		var parts: Array = []
 		for k in rd:
 			var v: float = float(rd[k])
-			var sv: String = str(int(roundf(v))) if absf(v - roundf(v)) < 0.01 else str(v)
+			var sv: String = fmt_num(v)
 			parts.append("%s %s%s" % [RES.get(k, k), "+" if v > 0 else "", sv])
 		lines.append("宗门收益：" + "、".join(parts))
 	if absf(float(s.get("rep_delta", 0.0))) >= 0.01:
@@ -1630,6 +1635,7 @@ func _bad_color() -> Color:
 
 
 const WHATS_NEW := """8.78.0（手机实测后的小修）：
+· 离线收益数字不再出现一长串小数
 · 宗门大殿建好后，底部卡片写「已建」，不再显示「免费」
 · 关面板、换页、点声音按钮时收起软键盘（原来去过天机页后点声音会弹键盘）
 

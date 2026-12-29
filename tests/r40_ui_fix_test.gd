@@ -189,5 +189,6 @@ func run() -> void:
 		ok("hall_card_built", txt.find("已建") >= 0 and txt.find("免费") < 0, txt)
 	else:
 		ok("hall_card_built_skip", true)
+	ok("offline_num_fmt", GameUI.fmt_num(24.2999999999986) == "24.3" and GameUI.fmt_num(121.5) == "121.5" and GameUI.fmt_num(3.0) == "3", GameUI.fmt_num(24.2999999999986))
 	print("R40_UI_FIX_ALL_PASS" if fails == 0 else "R40_UI_FIX_FAILED %d" % fails)
 	quit(0 if fails == 0 else 1)
