@@ -82,6 +82,8 @@ func _process_body(delta: float) -> void:
 		var _s0 := Prof.t0()
 		sim.step()
 		Prof.add("宗门结算", _s0)
+		if not WorldExtended.JS_COMPAT and state.has("steward"):
+			Steward.tick(self)   # v122 执事代管（在线才跑；离线结算不代管）
 		dirty = true
 	var expired := false
 	for orb in sim.orb_payloads:
@@ -119,6 +121,14 @@ func take_popup(key: String) -> bool:
 		v["shown"] = true
 		return true
 	return false
+
+
+var _cmds: GameCommands = null
+## 执事代管用的命令入口（与界面同一套规则，费用、成就一致）
+func commands() -> GameCommands:
+	if _cmds == null or _cmds.runtime != self:
+		_cmds = GameCommands.new(self)
+	return _cmds
 
 
 func save_game() -> bool:

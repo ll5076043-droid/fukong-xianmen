@@ -125,6 +125,13 @@ func _clock_input(e: InputEvent) -> void:
 		ui.open_page("pray")
 
 
+func _brand_input(e: InputEvent) -> void:
+	if e is InputEventMouseButton and (e as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT and not e.pressed:
+		if ui != null and ui.runtime != null and Steward.any_on(ui.runtime.state):
+			AudioKit.sfx("open")
+			ui.open_page("operations")
+
+
 func _lbl(parent: Node, text: String, size: int, col := C_TEXT) -> Label:
 	var l := Label.new()
 	l.text = text
@@ -188,6 +195,9 @@ func _build_top() -> void:
 	seal.name = "BrandSeal"
 	brand = _lbl(r1, "", 21, C_GOLD)
 	brand.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	# v122：开着执事代管时，点「代管中」打开宗门事务页的开关
+	brand.mouse_filter = Control.MOUSE_FILTER_STOP
+	brand.gui_input.connect(_brand_input)
 	clock_label = _lbl(r1, "", 19, C_TEXT)
 	# v59：点时辰天象 = 祈天
 	clock_label.name = "hud_clock"
@@ -620,7 +630,7 @@ func refresh() -> void:
 		return
 	var rt: GameRuntime = ui.runtime
 	var S: Dictionary = rt.state
-	brand.text = " 浮空仙门 · %d 阶" % int(S["level"]) + ("" if rt.running else " · 已暂停")
+	brand.text = " 浮空仙门 · %d 阶" % int(S["level"]) + ("" if rt.running else " · 已暂停") + (" · 代管中" if Steward.any_on(S) else "")
 	clock_label.text = "第%d日 %s · %s " % [DayClock.sect_day(S), shichen(DayClock.sect_frac(S)), WX.get(S["wx"], S["wx"])]
 	var muted := AppSettings.get_b("muted")
 	sound_btn.text = "关" if muted else "开"

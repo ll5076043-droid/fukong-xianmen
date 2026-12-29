@@ -1028,6 +1028,41 @@ func operations_page() -> void:
 	action("发动天衍共鸣 · 灵机 %d%%" % runtime.state["edict"]["charge"],"pulse",{},runtime.state["edict"]["charge"]>=100)
 	action("举行门内大比", "competition",{},runtime.state["disciples"].size()>=2)
 	end_card()
+	# v122 执事代管：三条规则各自开关，默认全关；储备线以下不晋升
+	var sw := Steward.st(runtime.state)
+	var inner := content   # 丹房卡还开着：执事代管卡放在它后面、与它同级
+	if not _content_stack.is_empty():
+		content = _content_stack.back()
+	begin_card("执事代管", UiTheme.GOLD_DIM, "StewardCard", [["代管中" if Steward.any_on(runtime.state) else "未开", UiTheme.DIM]])
+	lab(content, "只在游戏开着时代管，离线不代管；不花钱买东西、不派遣、不建造。每次动作都记进编年史。", 17, UiTheme.DIM)
+	for r in Steward.RULES:
+		var cb := CheckBox.new()
+		cb.name = "steward_" + r
+		cb.text = str(Steward.RULE_NAMES[r]) + {"edict": "（灵机满时按当前律令发动）", "promote": "（付完费用后不低于储备线才晋升）", "recipe": "（灵丹满了换聚灵炼丹，回落一半换回）"}[r]
+		cb.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		cb.button_pressed = Steward.is_on(runtime.state, r)
+		var rr: String = r
+		cb.toggled.connect(func(on: bool) -> void: execute("steward", {"rule": rr, "on": on}); render())
+		content.add_child(cb)
+	for k in ["stone", "pill"]:
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 10)
+		content.add_child(row)
+		var nm: String = "灵石" if k == "stone" else "灵丹"
+		var lb := lab(row, "储备线 · %s %d" % [nm, int(sw["res"][k])], 18)
+		lb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var stp: int = 100 if k == "stone" else 5
+		for dd in [-1, 1]:
+			var b := Button.new()
+			b.text = "减" if dd < 0 else "加"
+			b.name = "steward_%s_%s" % [k, "dec" if dd < 0 else "inc"]
+			b.custom_minimum_size = Vector2(88, UiTheme.TAP)
+			var kk: String = k
+			var delta: int = stp * dd
+			b.pressed.connect(func() -> void: execute("steward", {"reserve": kk, "v": int(Steward.st(runtime.state)["res"][kk]) + delta}); render())
+			row.add_child(b)
+	end_card()
+	content = inner
 	end_card()
 	begin_card("宗门探险 · 选一至三名弟子", UiTheme.ACCENT_WORLD, "ExploreCard", [["进行中", UiTheme.JADE]] if runtime.state["exp"] != null else [], "explore")
 	team_select()
@@ -1724,7 +1759,13 @@ func _bad_color() -> Color:
 	return Color("ffb26b") if AppSettings.get_b("colorblind") else Color("edba8c")
 
 
-const WHATS_NEW := """8.81.0 稳定性：
+const WHATS_NEW := """8.82.0 执事代管（事务页，默认全关）：
+· 律令自动发动：灵机满时按当前律令发动
+· 自动晋升弟子：付完费用后灵石、灵丹不低于储备线才晋升（默认灵石 1000、灵丹 20，可调）
+· 丹方自动切换：灵丹满了换聚灵炼丹，回落一半换回
+· 只在游戏开着时代管，每次动作记进编年史；顶栏显示「代管中」，点它直达开关
+
+8.81.0 稳定性：
 · 主存档变成空文件或损坏时，会自动从备份恢复并告诉你用的是哪份备份、几时的进度（原来空文件会直接开新局）
 · 写存档更稳：写坏了不会覆盖好存档，坏文件也不会挤掉好备份
 · 拖音量、字体滑条更顺，停手后才保存；拖字体滑条不再中途失灵

@@ -122,6 +122,18 @@ static func apply(d: Dictionary) -> Dictionary:
 			for k in gx["grow"]:
 				g[str(k)] = _int(gx["grow"][k])
 			S["grow"] = g
+		# v122 执事代管：只收认识的规则名和非负储备线；坏数据当作全关
+		if gx.get("steward") is Dictionary:
+			var sw: Dictionary = gx["steward"]
+			var on := {}
+			if sw.get("on") is Dictionary:
+				for r in ["edict", "promote", "recipe"]:
+					on[r] = bool(sw["on"].get(r, false))
+			var rs := {"stone": 1000, "pill": 20}
+			if sw.get("res") is Dictionary:
+				for k in rs:
+					rs[k] = maxi(0, _int(sw["res"].get(k), rs[k]))
+			S["steward"] = {"on": on, "res": rs, "base": clampi(_int(sw.get("base"), -1), -1, 2)}
 	if d.get("unified") is Dictionary:
 		S["unified"] = {"d": _int(d["unified"].get("d")), "shown": bool(d["unified"].get("shown", true))}
 	else:
@@ -175,7 +187,7 @@ static func apply(d: Dictionary) -> Dictionary:
 	return S
 
 
-const GX_KEYS := ["isle_pick", "xt", "grow", "xj", "zm_until", "tianmen"]
+const GX_KEYS := ["isle_pick", "xt", "grow", "xj", "zm_until", "tianmen", "steward"]
 
 
 ## JS 的 save：只写持久字段（与 three.js 版完全同名同结构）。

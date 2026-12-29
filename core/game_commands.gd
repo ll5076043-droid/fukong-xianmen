@@ -200,6 +200,17 @@ func run(id: String, p: Dictionary = {}) -> Dictionary:
 		"edict":
 			if not p["mode"] in ["growth", "insight", "ward"]: return result(false)
 			s["edict"]["mode"] = p["mode"]
+		"steward":
+			if p.has("rule"):
+				if not str(p["rule"]) in Steward.RULES: return result(false)
+				Steward.set_rule(s, str(p["rule"]), bool(p.get("on", false)))
+				return result(true, "%s：%s" % [Steward.RULE_NAMES[str(p["rule"])], "开" if bool(p.get("on", false)) else "关"])
+			if p.has("reserve"):
+				var k := str(p["reserve"])
+				if not Steward.DEF_RESERVE.has(k): return result(false)
+				Steward.set_reserve(s, k, int(p.get("v", 0)))
+				return result(true, "储备线已改")
+			return result(false)
 		"pulse":
 			if s["edict"]["charge"] < 100: return result(false, "灵机尚未圆满")
 			s["edict"].merge({"charge": 0, "buff": s["edict"]["mode"], "buffT": 30, "pulses": s["edict"]["pulses"] + 1}, true)
