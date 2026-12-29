@@ -5,6 +5,9 @@ config/icon="res://icon.svg"
 
 config/name="浮空仙门 Godot 样机"
 run/main_scene="res://main.tscn"
+boot_splash/bg_color=Color(0.93, 0.9, 0.82, 1)
+boot_splash/image="res://art/ui/splash.png"
+boot_splash/stretch_mode=4
 config/features=PackedStringArray("4.7", "Mobile")
 
 [display]

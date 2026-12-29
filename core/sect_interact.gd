@@ -421,8 +421,8 @@ func refresh_card() -> void:
 		follow_promote.visible = false
 		follow_roster.visible = false
 		follow_talk_btn.visible = follow_talk != ""
-		follow_por.texture = null
-		follow_por.visible = false
+		follow_por.texture = ArtKit.face(follow_npc)   # v120 长老、势力首领有立绘头像
+		follow_por.visible = follow_por.texture != null
 		return
 	follow_por.visible = true
 	follow_roster.visible = true

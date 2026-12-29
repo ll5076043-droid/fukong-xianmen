@@ -27,7 +27,7 @@ func _ready() -> void:
 	ui = GameUI.new()
 	ui.bind(runtime)
 	add_child(ui)
-	ui.scene_requested.connect(go)
+	ui.scene_requested.connect(go_ui)
 	ui.changed.connect(_sync_scene)
 	go("map" if "--scene=map" in args else "sect")
 	if GameUI.should_onboard():
@@ -38,6 +38,14 @@ func _ready() -> void:
 	Engine.max_fps = AppSettings.engine_fps()
 	if "--stats" in args:
 		_run_stats()
+
+
+## v120 界面点出的切换（宗门 <-> 九州、观摩浮岛）走云海转场；测试直接调 go() 仍立即换
+func go_ui(which: String) -> void:
+	if which.begins_with("dive:") or which == _which:
+		go(which)
+		return
+	CloudWipe.run(self, func() -> void: go(which))
 
 
 func go(which: String) -> void:
@@ -120,7 +128,7 @@ func _go_visit(r: int) -> void:
 	add_child(_cur)
 	_cur.leave_requested.connect(func() -> void:
 		ui.is_map = true
-		go("map"))
+		go_ui("map"))
 	print("SCENE visit built_ms=%d" % (Time.get_ticks_msec() - t0))
 	ErrorLog.push("scene", "visit %d 建好 %d ms" % [r, Time.get_ticks_msec() - t0])
 

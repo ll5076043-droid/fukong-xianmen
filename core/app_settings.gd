@@ -4,7 +4,7 @@ extends RefCounted
 ## 键：volume 音量 / quality 画质 / vibrate 振动 / font_scale 字体 / colorblind 色弱友好。
 
 const PATH := "user://settings.json"
-const KEYS := ["volume", "quality", "vibrate", "font_scale", "colorblind", "muted", "fps", "perf_hud", "qchars", "onboard", "consent", "style", "shake"]
+const KEYS := ["volume", "quality", "vibrate", "font_scale", "colorblind", "muted", "fps", "perf_hud", "qchars", "onboard", "consent", "style", "shake", "cg_on", "cg_seen"]
 const QUALITIES := ["low", "medium", "high"]
 const STYLES := ["classic", "ink", "qinglv", "gold"]   # R5b 画风，与 PostFx.STYLES 同序
 
@@ -13,7 +13,7 @@ static var _loaded := false
 
 
 static func defaults() -> Dictionary:
-	return {"volume": 0.8, "quality": "high", "vibrate": true, "font_scale": 1.0, "colorblind": false, "muted": false, "fps": 60, "perf_hud": false, "qchars": false, "onboard": 0, "consent": 0, "style": "classic", "shake": true}
+	return {"volume": 0.8, "quality": "high", "vibrate": true, "font_scale": 1.0, "colorblind": false, "muted": false, "fps": 60, "perf_hud": false, "qchars": false, "onboard": 0, "consent": 0, "style": "classic", "shake": true, "cg_on": true, "cg_seen": ""}
 
 
 ## 标准机型：原生分辨率 + 2× MSAA，保留 60 帧上限。
@@ -50,6 +50,8 @@ static func load_settings() -> void:
 	_d["consent"] = int(_d.get("consent", 0))
 	_d["style"] = str(_d.get("style", "classic")) if str(_d.get("style", "")) in STYLES else "classic"
 	_d["shake"] = bool(_d.get("shake", true))
+	_d["cg_on"] = bool(_d.get("cg_on", true))
+	_d["cg_seen"] = str(_d.get("cg_seen", ""))
 
 
 static func _persist() -> void:
@@ -76,12 +78,14 @@ static func setv(k: String, v: Variant) -> void:
 			v = str(v) if str(v) in QUALITIES else "high"
 		"style":
 			v = str(v) if str(v) in STYLES else "classic"
-		"vibrate", "colorblind", "muted", "perf_hud", "qchars", "shake":
+		"vibrate", "colorblind", "muted", "perf_hud", "qchars", "shake", "cg_on":
 			v = bool(v)
 		"fps":
 			v = 30 if int(v) == 30 else 60
 		"onboard", "consent":
 			v = int(v)
+		"cg_seen":
+			v = str(v)
 	_d[k] = v
 	_persist()
 

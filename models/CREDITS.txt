@@ -96,3 +96,5 @@
   “Golden Fields: Wheat 3D for Game” 作者 Doran  https://sketchfab.com/3d-models/golden-fields-wheat-3d-for-game-5b7f34b35b9b483080c3e93907f5f52e
   “Chinese Archway” 作者 Sora  https://sketchfab.com/3d-models/chinese-archway-2c7b9af31ed3444b9398535e9503a0e8
   飞升台另用 v97 的 Stone Portal（hirairmak）、Stone Dragon Pillar 02（zhengzhangxun）、Crystal Cluster 2（chrismartin1337）
+
+v120 美术（立绘 art/lh、插画 art/cg、启动图、云海转场与突破光轮 art/ui/fx、弟子头像）：宗主用 AI 绘图生成并提供，本游戏非商用。

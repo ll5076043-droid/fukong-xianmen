@@ -43,6 +43,7 @@ var confirmation: ConfirmationDialog
 var pending: Callable
 var is_map := false
 var last_sect_event := -1
+var _cgw := {}   # v120 关键时刻插画：上一秒各项是否成立，只在由否变是时弹
 var contract_offers: Dictionary = {}
 var talk_target := ""
 var talk_text := ""
@@ -460,6 +461,7 @@ func _process_body(delta: float) -> void:
 			show_unified()
 		if runtime.take_popup("tianmen"):
 			show_tianmen()
+		_cg_watch()
 ## v64 一统九州结局
 func unified_lines() -> Array:
 	var s := runtime.state
@@ -518,7 +520,33 @@ func tianmen_lines() -> Array:
 	lines.append("")
 	lines.append("天道已成，你可以继续经营宗门。")
 	return lines
+## v120 关键时刻插画：守山之战开打、出发探秘境、首位弟子结丹 / 入渡劫境、魔劫降世、天骄大比开榜时，第一次各弹一张
+func _cg_watch() -> void:
+	if not CgShow.can_auto():
+		return
+	var cur := {}
+	cur["shouchao"] = bool(runtime.get_meta("defend_active", false))
+	cur["mijing"] = runtime.state.get("exp") != null
+	var mr := 0
+	for d in runtime.state.get("disciples", []):
+		mr = maxi(mr, int(d.get("realm", 0)))
+	cur["tupo"] = mr >= 2
+	cur["dujie"] = mr >= 5
+	if runtime.realms != null:
+		cur["mojie"] = runtime.realms.mojie_at() >= 0
+	if runtime.world != null and runtime.world.has_method("ensure"):
+		var x: Dictionary = runtime.world.ensure()
+		cur["dabi"] = x.get("tour") is Dictionary and bool(x["tour"].get("open", false))
+	var prev := _cgw
+	_cgw = cur
+	for k in cur:
+		if bool(cur[k]) and prev.has(k) and not bool(prev[k]):
+			if CgShow.first_time(self, str(k), root.theme):
+				return
+
+
 func show_tianmen() -> void:
+	CgShow.first_time(self, "feisheng", root.theme)
 	AudioKit.sfx("breakthrough")
 	var dlg := AcceptDialog.new()
 	dlg.name = "TianmenDialog"
@@ -648,6 +676,7 @@ const GUIDE_ROWS := [["view", "单指拖动", "平移视野，松手有惯性；
 
 func guide_page() -> void:
 	heading("开宗须知")
+	_lihui_card("zongzhu", "浮空仙门 · 宗主", "云海初开，山门新立。门下弟子、长老与九州八方，都等你定夺。")
 	for r in GUIDE_ROWS:
 		var c := card(content, UiTheme.GOLD_DIM, "Guide_" + str(r[0]))
 		var h := HBoxContainer.new()
@@ -665,7 +694,8 @@ func guide_page() -> void:
 	var go := button(content, "开始修行", func():
 		AppSettings.setv("onboard", ONBOARD_VER)
 		AppSettings.setv("consent", CONSENT_VER)
-		close(), "guide_start")
+		close()
+		CgShow.first_time(self, "kaizong", root.theme), "guide_start")
 	go.add_theme_stylebox_override("normal", UiTheme.tab_box(true))
 	go.add_theme_color_override("font_color", Color("1a130c"))
 
@@ -1486,6 +1516,49 @@ func records_page() -> void:
 		begin_card("第 %d 年（第 %d–%d 日）" % [yn, (yn - 1) * Codex.YEAR_DAYS + 1, yn * Codex.YEAR_DAYS], UiTheme.GOLD_DIM, "Year_" + str(yn), [], "records")
 		for e in y["entries"]: lab(content, "第 %d 日 · %s" % [DayClock.vd(e.get("d", 0)), str(e.get("t", ""))], 17)
 		end_card()
+	_cg_gallery()
+
+
+## v120 画卷：看过的关键时刻插画可在此重看
+func _cg_gallery() -> void:
+	var seen := ArtKit.cg_seen()
+	heading("画卷（%d / %d）" % [seen.size(), ArtKit.CG_ORDER.size()])
+	begin_card("", UiTheme.GOLD_DIM, "CgGallery")
+	var g := choice_grid(content, 2)
+	for k in ArtKit.CG_ORDER:
+		var info: Array = ArtKit.CG[k]
+		var ok: bool = k in seen
+		var b := button(g, str(info[1]) if ok else "未解锁", func() -> void: CgShow.show_cg(self, str(k), root.theme), "cg_" + str(k))
+		b.disabled = not ok
+	lab(content, "每张插画在对应时刻第一次发生时展开一次；「设置 → 画风」可关掉自动展开。", 16, UiTheme.DIM)
+	end_card()
+
+
+## 立绘卡：左立绘、右名字与一句介绍
+func _lihui_card(id: String, nm: String, intro: String) -> void:
+	var t := ArtKit.lihui(id)
+	if t == null:
+		return
+	var c := card(content, UiTheme.GOLD_DIM, "Lihui_" + id)
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 12)
+	c.add_child(h)
+	var tr := TextureRect.new()
+	tr.name = "LihuiImage"
+	tr.texture = t
+	tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	tr.custom_minimum_size = Vector2(170, 280)
+	tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	h.add_child(tr)
+	var v := VBoxContainer.new()
+	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	v.alignment = BoxContainer.ALIGNMENT_CENTER
+	h.add_child(v)
+	lab(v, nm, 22, UiTheme.GOLD)
+	lab(v, intro, 17, UiTheme.TEXT)
+
+
 func save_page() -> void:
 	heading("存档 · 本地保存与旧版 JSON 互通")
 	begin_card("当前进度", UiTheme.GOLD_DIM, "SaveNowCard", [], "records")
@@ -1634,7 +1707,13 @@ func _bad_color() -> Color:
 	return Color("ffb26b") if AppSettings.get_b("colorblind") else Color("edba8c")
 
 
-const WHATS_NEW := """8.79.0 妖兽重做：
+const WHATS_NEW := """8.80.0 美术：
+· 宗门与九州之间切换时，云海涌过来盖住再散开
+· 开宗、境界突破、渡劫、兽潮、魔劫、秘境、天骄大比、飞升天门，第一次发生时展开一张插画（展开时暂停，点按继续）；记录页「画卷」可重看，设置里可关
+· 交谈时显示人物立绘（长老、胡三娘、八方首领），点长老或首领的人物卡有头像
+· 弟子头像、启动图换新
+
+8.79.0 妖兽重做：
 · 守山之战的妖兽换成会动的新模型：狼妖、火鸦（2 阶起）、石甲兽（3 阶起）混编来袭
 · 妖王按宗门阶数换样：赤焰狼（1～2 阶）、山魈（3～4 阶）、石甲兽王（5 阶起）
 · 妖兽袭山的黑蛟换成会游动的蛟龙
@@ -1828,6 +1907,12 @@ func settings_page() -> void:
 	shk.button_pressed = AppSettings.get_b("shake")
 	shk.toggled.connect(func(on: bool): AppSettings.setv("shake", on))
 	content.add_child(shk)
+	var cgb := CheckBox.new()
+	cgb.name = "cg_cb"
+	cgb.text = "关键时刻插画（开宗、突破、兽潮、魔劫等第一次发生时展开）"
+	cgb.button_pressed = AppSettings.get_b("cg_on")
+	cgb.toggled.connect(func(on: bool): AppSettings.setv("cg_on", on))
+	content.add_child(cgb)
 	end_card()
 	begin_card("阅读", UiTheme.GOLD_DIM, "ReadCard")
 	var fs_lb := _stepper("字体大小", "font_scale", 0.85, 1.3, 0.05, func() -> void: apply_settings())
@@ -2372,6 +2457,16 @@ func talk_page() -> void:
 	var m := ai.mem(talk_target)
 	var who_title := plain(str(n["name"])) if n is Dictionary else "交谈对象"
 	begin_card(who_title, UiTheme.JADE, "TalkWho", [["印象 %d" % int(m.get("imp", 0)), UiTheme.GOLD_DIM]], "ally")
+	var lh := ArtKit.lihui(talk_target)
+	if lh != null:
+		var tr := TextureRect.new()
+		tr.name = "TalkLihui"
+		tr.texture = lh
+		tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		tr.custom_minimum_size = Vector2(0, 360)
+		tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		content.add_child(tr)
 	choose(content, names, ids.find(talk_target), func(i):
 		talk_target = str(ids[i])
 		talk_status = ""
