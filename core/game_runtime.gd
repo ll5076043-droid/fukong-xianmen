@@ -9,6 +9,7 @@ var world: WorldSystem
 var note := ""
 var seconds := 0.0
 var autosave := 0.0
+var _auto_ms := 0
 var running := true
 var ai: AiController
 var realms: Realms
@@ -63,6 +64,7 @@ func start(seed := 2024, supplied: Dictionary = {}) -> void:
 	ai_gen += 1
 	seconds = 0
 	autosave = 0
+	_auto_ms = 0
 	offline_summary = {}
 	if saved_at > 0:
 		offline_summary = OfflineSettle.settle(self, saved_at)
@@ -103,9 +105,15 @@ func _process_body(delta: float) -> void:
 		realms.frame(float(world.W["d"]) - d_before)
 	Prof.add("九州世界", _w0)
 	if ai != null: ai.tick()
+	# v122 云机实测：低帧率时引擎会压小每帧 delta，按 delta 累计的 30 秒要好几分钟才到，期间一直没自动存档。
+	# 改成两者取先：累计 30 游戏秒，或距上次自动存档已过 30 秒真实时间。
 	autosave += delta
-	if autosave >= 30:
+	var now_ms := Time.get_ticks_msec()
+	if _auto_ms == 0:
+		_auto_ms = now_ms
+	if autosave >= 30 or now_ms - _auto_ms >= 30000:
 		autosave = 0
+		_auto_ms = now_ms
 		var _v0 := Prof.t0()
 		save_game()
 		Prof.add("自动存档", _v0)

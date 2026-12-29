@@ -188,11 +188,34 @@ func _ready() -> void:
 	close()  # v27：开局直接看场景，菜单收起
 	if runtime != null and not runtime.offline_summary.is_empty():
 		_show_offline_summary(runtime.offline_summary)
+	# v122 云机实测：读档时的存档提示（主档损坏、已从备份恢复等）原来从没显示给玩家
+	if runtime != null and runtime.note != "":
+		show_save_note(runtime.note)
+		runtime.note = ""
 	apply_settings(false)
 	AudioKit.ensure(root)
 ## v118：云机实测离线收益出现「+24.2999999999986」，统一保留一位小数
 static func fmt_num(v: float) -> String:
 	return str(int(roundf(v))) if absf(v - roundf(v)) < 0.05 else ("%.1f" % v)
+
+
+func show_save_note(t: String) -> void:
+	ErrorLog.push("save", t)
+	var dlg := AcceptDialog.new()
+	dlg.name = "SaveNote"
+	dlg.title = "存档提示"
+	dlg.ok_button_text = "知道了"
+	var body := Label.new()
+	body.name = "SaveNoteText"
+	body.text = t + "\n\n坏掉的原存档没有删除，另存在游戏目录里；这条提示也记在「设置 → 错误日志」。"
+	body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	body.custom_minimum_size = Vector2(300, 80)
+	dlg.add_child(body)
+	dlg.theme = root.theme
+	root.add_child(dlg)
+	_popup(dlg, Vector2i(560, 320))
+	dlg.canceled.connect(dlg.queue_free)
+	dlg.confirmed.connect(dlg.queue_free)
 
 
 func _show_offline_summary(s: Dictionary) -> void:
@@ -1759,7 +1782,11 @@ func _bad_color() -> Color:
 	return Color("ffb26b") if AppSettings.get_b("colorblind") else Color("edba8c")
 
 
-const WHATS_NEW := """8.82.0 执事代管（事务页，默认全关）：
+const WHATS_NEW := """8.83.0 存档（云端安卓机实测后修）：
+· 读档时如果主存档坏了、用了备份，现在会弹窗告诉你（原来提示从没显示），也记进错误日志
+· 帧率很低时自动存档原来要好几分钟才存一次，现在至少每 30 秒存一次
+
+8.82.0 执事代管（事务页，默认全关）：
 · 律令自动发动：灵机满时按当前律令发动
 · 自动晋升弟子：付完费用后灵石、灵丹不低于储备线才晋升（默认灵石 1000、灵丹 20，可调）
 · 丹方自动切换：灵丹满了换聚灵炼丹，回落一半换回
