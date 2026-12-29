@@ -155,8 +155,10 @@ func _notification(what: int) -> void:
 		elif runtime.get_meta("defend_active", false):
 			if ui.hud != null: ui.hud.show_toast("守山进行中：点底部「撤阵」可放弃")
 		else: ui.open_page("overview")
-	if what in [NOTIFICATION_WM_CLOSE_REQUEST, NOTIFICATION_APPLICATION_PAUSED] and runtime != null:
-		runtime.save_game()
+	if what in [NOTIFICATION_WM_CLOSE_REQUEST, NOTIFICATION_APPLICATION_PAUSED]:
+		AppSettings.flush()   # 拖滑条还没落盘的设置
+		if runtime != null:
+			runtime.save_game()
 
 
 func _sync_scene() -> void:

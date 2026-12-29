@@ -88,6 +88,8 @@ gtest r38_npc_follow  tests/r38_npc_follow_test.gd  R38_NPC_ALL_PASS
 gtest r39_light  tests/r39_light_test.gd  R39_LIGHT_ALL_PASS
 gtest r40_ui_fix  tests/r40_ui_fix_test.gd  R40_UI_FIX_ALL_PASS
 gtest r42_art     tests/r42_art_test.gd     R42_ART_ALL_PASS
+gtest r43_save    tests/r43_save_test.gd    R43_SAVE_ALL_PASS
+gtest r44_touch   tests/r44_touch_settings_test.gd   R44_TOUCH_SETTINGS_ALL_PASS
 gtest r32_isles       tests/r32_isles_test.gd       R32_ISLES_ALL_PASS
 gtest r25_mount       tests/r25_mount_test.gd       R25_MOUNT_ALL_PASS
 gtest r27_hd          tests/r27_hd_test.gd          R27_HD_ALL_PASS

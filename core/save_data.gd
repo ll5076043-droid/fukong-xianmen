@@ -216,14 +216,65 @@ static func _read(name: String) -> String:
 	return FileAccess.get_file_as_string(_p(name))
 
 
+static func _exists(name: String) -> bool:
+	return FileAccess.file_exists(_p(name))
+
+
+## 先写临时文件、核对长度，再改名替换（同目录 rename 原子）；任何一步失败都不碰原文件、删掉临时文件、返回 false。
+## fail_next 仅供测试模拟写盘失败。
+static var fail_next := false
+
+
 static func _write(name: String, text: String) -> bool:
 	var tmp := _p(name) + ".tmp"
+	if fail_next:
+		fail_next = false
+		return false
 	var f := FileAccess.open(tmp, FileAccess.WRITE)
 	if f == null:
 		return false
 	f.store_string(text)
+	var err := f.get_error()
 	f.close()
-	return DirAccess.rename_absolute(tmp, _p(name)) == OK
+	var want := text.to_utf8_buffer().size()
+	var r := FileAccess.open(tmp, FileAccess.READ)
+	var got := -1
+	if r != null:
+		got = r.get_length()
+		r.close()
+	if err != OK or got != want:
+		DirAccess.remove_absolute(tmp)
+		return false
+	if DirAccess.rename_absolute(tmp, _p(name)) != OK:
+		DirAccess.remove_absolute(tmp)
+		return false
+	_stamp[name] = _sig(name)
+	return true
+
+
+## 本局写过且之后没被改动过的文件（修改时间 + 大小都对得上）不用再整份解析校验——备份轮换原来每次要解析两份 JSON。
+static var _stamp: Dictionary = {}
+
+
+static func _sig(name: String) -> String:
+	var p := _p(name)
+	if not FileAccess.file_exists(p):
+		return ""
+	var f := FileAccess.open(p, FileAccess.READ)
+	var n := f.get_length() if f != null else -1
+	return "%d:%d" % [FileAccess.get_modified_time(p), n]
+
+
+static func _good(name: String, raw: String) -> bool:
+	if raw.is_empty():
+		return false
+	if _stamp.get(name, "") == _sig(name) and str(_stamp.get(name + "#ok", "")) == _stamp.get(name, ""):
+		return true
+	var ok := diagnose(raw) == ""
+	if ok:
+		_stamp[name] = _sig(name)
+		_stamp[name + "#ok"] = _stamp[name]
+	return ok
 
 ## ---- 多存档位（4c）：独立文件、与主存档完全同格式；槽1 即主存档。 ----
 static func slot_key(n: int) -> String:
@@ -260,37 +311,81 @@ static func slot_info(n: int) -> Dictionary:
 
 
 static var _last_bak := 0
+const BROKEN_KEEP := 5
 
 
+## 为什么读不了：""=可用；empty 空文件；json 不是合法 JSON；new 版本比本游戏新；bad 结构或版本不对
+static func diagnose(raw: String) -> String:
+	if raw.strip_edges().is_empty():
+		return "empty"
+	var j := JSON.new()
+	if j.parse(raw) != OK:
+		return "json"
+	if typeof(j.data) == TYPE_DICTIONARY and _int(j.data.get("v"), 0) > SAVE_VER:
+		return "new"
+	return "" if migrate(j.data) != null else "bad"
+
+
+## 自动存档：每 5 分钟（或强制）先轮换备份——有效的 bak1 挪到 bak2，有效的主档复制成 bak1——再写主档。
+## 无效的文件不进备份，免得把坏数据轮换进去、挤掉好备份。返回主档是否写成。
 static func save(S: Dictionary, app_ver: String, force_bak := false) -> bool:
 	var js := JSON.stringify(serialize(S, app_ver))
 	var now := Time.get_ticks_msec()
 	if force_bak or now - _last_bak > 300000:
 		_last_bak = now
 		var o := _read(SAVE_KEY + ".bak1")
-		if not o.is_empty():
-			_write(SAVE_KEY + ".bak2", o)
+		if _good(SAVE_KEY + ".bak1", o):
+			_copy_ok(SAVE_KEY + ".bak2", o)
 		var cur := _read(SAVE_KEY)
-		if not cur.is_empty() and parse(cur) != null:
-			_write(SAVE_KEY + ".bak1", cur)
-	return _write(SAVE_KEY, js)
+		if _good(SAVE_KEY, cur):
+			_copy_ok(SAVE_KEY + ".bak1", cur)
+	return _copy_ok(SAVE_KEY, js)
 
 
-## 返回 {"state": Dictionary 或 null, "note": String}
-static func load_game() -> Dictionary:
-	var raw := _read(SAVE_KEY)
-	if raw.is_empty():
-		return {"state": null, "note": "", "savedAt": 0}
-	var d: Variant = parse(raw)
-	if d != null:
-		_write(SAVE_KEY + ".bak1", raw)
-		return {"state": apply(d), "note": "", "savedAt": int(d.get("savedAt", 0))}
+## 写入已知有效的内容，并记下这份文件可信
+static func _copy_ok(name: String, text: String) -> bool:
+	if not _write(name, text):
+		return false
+	_stamp[name + "#ok"] = _stamp.get(name, "")
+	return true
+
+
+static func _local_time(ms: int) -> String:
+	if ms <= 0:
+		return "时间未知"
+	var bias := int(Time.get_time_zone_from_system().get("bias", 0))
+	return Time.get_datetime_string_from_unix_time(floori(ms / 1000.0) + bias * 60, true).substr(0, 16)
+
+
+static func _keep_broken(raw: String) -> void:
 	_write(SAVE_KEY + ".broken-%d" % int(Time.get_unix_time_from_system() * 1000.0), raw)
-	var bk_raw := _read(SAVE_KEY + ".bak1")
-	var bk: Variant = parse(bk_raw)
-	if bk == null:
-		bk_raw = _read(SAVE_KEY + ".bak2")
-		bk = parse(bk_raw)
-	if bk != null:
-		return {"state": apply(bk), "note": "主存档损坏，已从备份恢复（原数据已另存）", "savedAt": int(bk.get("savedAt", 0))}
-	return {"state": null, "note": "主存档无法读取，原数据已另存，已开新局", "savedAt": 0}
+	var olds: Array = Array(DirAccess.get_files_at(dir)).filter(func(n: String) -> bool: return n.begins_with(SAVE_KEY + ".broken-"))
+	olds.sort()
+	while olds.size() > BROKEN_KEEP:
+		DirAccess.remove_absolute(dir.path_join(str(olds.pop_front())))
+
+
+## 返回 {"state": Dictionary 或 null, "note": String, "savedAt": int, "from": main|bak1|bak2|""}
+## 没有主档文件 = 首次启动（或主档被玩家/系统删掉）：开新局，不自动拿旧备份顶上。
+## 主档在但读不了（零字节、JSON 损坏、结构不对、来自更新版本）：原文件另存 .broken-*，依次试 bak1、bak2。
+static func load_game() -> Dictionary:
+	if not _exists(SAVE_KEY):
+		return {"state": null, "note": "", "savedAt": 0, "from": ""}
+	var raw := _read(SAVE_KEY)
+	var why := diagnose(raw)
+	if why == "":
+		var d: Variant = parse(raw)
+		_stamp[SAVE_KEY] = _sig(SAVE_KEY)
+		_stamp[SAVE_KEY + "#ok"] = _stamp[SAVE_KEY]
+		_copy_ok(SAVE_KEY + ".bak1", raw)
+		return {"state": apply(d), "note": "", "savedAt": int(d.get("savedAt", 0)), "from": "main"}
+	_keep_broken(raw)
+	var what: String = {"empty": "是空文件", "json": "内容损坏", "new": "来自更新版本的游戏", "bad": "格式不对"}.get(why, "无法读取")
+	for k in ["bak1", "bak2"]:
+		var b_raw := _read(SAVE_KEY + "." + k)
+		if diagnose(b_raw) == "":
+			var bk: Variant = parse(b_raw)
+			var at := int(bk.get("savedAt", 0))
+			var when := _local_time(at)
+			return {"state": apply(bk), "note": "主存档损坏（%s），已从备份%s恢复（%s 的进度），原数据已另存" % [what, "一" if k == "bak1" else "二", when], "savedAt": at, "from": k}
+	return {"state": null, "note": "主存档无法读取（%s）且没有可用备份，原数据已另存，已开新局" % what, "savedAt": 0, "from": ""}

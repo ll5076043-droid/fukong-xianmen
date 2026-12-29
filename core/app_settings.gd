@@ -10,6 +10,10 @@ const STYLES := ["classic", "ink", "qinglv", "gold"]   # R5b 画风，与 PostFx
 
 static var _d: Dictionary = {}
 static var _loaded := false
+static var _dirty := false       # 拖滑条时只改内存，停手后（或离开设置页 / 切后台 / 退出）再写盘
+static var _dirty_at := 0
+static var writes := 0           # 写盘次数（测试用）
+static var path := PATH          # 测试可改到临时文件
 
 
 static func defaults() -> Dictionary:
@@ -29,9 +33,9 @@ static func load_settings() -> void:
 	_d = defaults()
 	if OS.has_feature("android"):
 		_d["quality"] = initial_quality(OS.get_model_name())
-	if FileAccess.file_exists(PATH):
+	if FileAccess.file_exists(path):
 		var j := JSON.new()
-		if j.parse(FileAccess.get_file_as_string(PATH)) == OK and typeof(j.data) == TYPE_DICTIONARY:
+		if j.parse(FileAccess.get_file_as_string(path)) == OK and typeof(j.data) == TYPE_DICTIONARY:
 			for k in KEYS:
 				if j.data.has(k):
 					_d[k] = j.data[k]
@@ -54,10 +58,32 @@ static func load_settings() -> void:
 	_d["cg_seen"] = str(_d.get("cg_seen", ""))
 
 
+## 先写临时文件再改名替换；写失败时保留旧文件，下次改动再试
 static func _persist() -> void:
-	var f := FileAccess.open(PATH, FileAccess.WRITE)
-	if f != null:
-		f.store_string(JSON.stringify(_d))
+	writes += 1
+	var tmp := path + ".tmp"
+	var f := FileAccess.open(tmp, FileAccess.WRITE)
+	if f == null:
+		return
+	f.store_string(JSON.stringify(_d))
+	var err := f.get_error()
+	f.close()
+	if err != OK or DirAccess.rename_absolute(ProjectSettings.globalize_path(tmp), ProjectSettings.globalize_path(path)) != OK:
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(tmp))
+		return
+	_dirty = false
+
+
+## 有未写盘的改动就写
+static func flush() -> void:
+	if _dirty:
+		_persist()
+
+
+## 最后一次改动过去 ms 毫秒才写（界面每帧调用）
+static func flush_if_idle(ms := 500) -> void:
+	if _dirty and Time.get_ticks_msec() - _dirty_at >= ms:
+		_persist()
 
 
 static func getv(k: String) -> Variant:
@@ -66,7 +92,8 @@ static func getv(k: String) -> Variant:
 	return _d.get(k, defaults().get(k))
 
 
-static func setv(k: String, v: Variant) -> void:
+## persist=false：只改内存并记脏（拖滑条用），由 flush / flush_if_idle 合并写盘
+static func setv(k: String, v: Variant, persist := true) -> void:
 	if not _loaded:
 		load_settings()
 	match k:
@@ -87,7 +114,11 @@ static func setv(k: String, v: Variant) -> void:
 		"cg_seen":
 			v = str(v)
 	_d[k] = v
-	_persist()
+	if persist:
+		_persist()
+	else:
+		_dirty = true
+		_dirty_at = Time.get_ticks_msec()
 
 
 static func get_f(k: String) -> float:

@@ -43,6 +43,8 @@ var confirmation: ConfirmationDialog
 var pending: Callable
 var is_map := false
 var last_sect_event := -1
+var _font_pending := false   # 拖字体滑条：停手 0.6 秒后才整页重排（原来每格都重建整页、连拖动中的滑条一起销毁）
+var _font_at := 0
 var _cgw := {}   # v120 关键时刻插画：上一秒各项是否成立，只在由否变是时弹
 var contract_offers: Dictionary = {}
 var talk_target := ""
@@ -347,6 +349,8 @@ func close() -> void:
 		AppSettings.setv("onboard", ONBOARD_VER)
 		AppSettings.setv("consent", CONSENT_VER)
 	drop_text_focus()
+	_apply_font_now()
+	AppSettings.flush()
 	sheet.hide()
 	page = ""
 	if hud != null: hud.refresh()
@@ -365,6 +369,9 @@ func drop_text_focus() -> void:
 
 
 func open_page(key: String) -> void:
+	if page == "settings" and key != "settings":
+		_apply_font_now()
+		AppSettings.flush()
 	page = key
 	var was_open := sheet.visible
 	sheet.show()
@@ -445,6 +452,9 @@ func _process(delta: float) -> void:
 
 
 func _process_body(delta: float) -> void:
+	AppSettings.flush_if_idle()
+	if _font_pending and Time.get_ticks_msec() - _font_at >= 600:
+		_apply_font_now()
 	clock += delta
 	if clock >= 1:
 		clock = 0
@@ -1685,6 +1695,13 @@ func _on_export_file(path: String) -> void:
 	var r := ShareKit.save_file(path, runtime.export_game())
 	status.text = ("已写入 " + path) if bool(r.get("ok", false)) else str(r.get("err", "写入失败"))
 
+func _apply_font_now() -> void:
+	if not _font_pending:
+		return
+	_font_pending = false
+	apply_settings(page == "settings")
+
+
 func apply_settings(refresh := true) -> void:
 	if root != null and root.theme != null:
 		root.theme.default_font_size = int(round(22.0 * AppSettings.get_f("font_scale")))
@@ -1707,7 +1724,13 @@ func _bad_color() -> Color:
 	return Color("ffb26b") if AppSettings.get_b("colorblind") else Color("edba8c")
 
 
-const WHATS_NEW := """8.80.0 美术：
+const WHATS_NEW := """8.81.0 稳定性：
+· 主存档变成空文件或损坏时，会自动从备份恢复并告诉你用的是哪份备份、几时的进度（原来空文件会直接开新局）
+· 写存档更稳：写坏了不会覆盖好存档，坏文件也不会挤掉好备份
+· 拖音量、字体滑条更顺，停手后才保存；拖字体滑条不再中途失灵
+· 手指按下时的查找只看界面，省一点耗时
+
+8.80.0 美术：
 · 宗门与九州之间切换时，云海涌过来盖住再散开
 · 开宗、境界突破、渡劫、兽潮、魔劫、秘境、天骄大比、飞升天门，第一次发生时展开一张插画（展开时暂停，点按继续）；记录页「画卷」可重看，设置里可关
 · 交谈时显示人物立绘（长老、胡三娘、八方首领），点长老或首领的人物卡有头像
@@ -1843,7 +1866,7 @@ func settings_page() -> void:
 	vol.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	vol.custom_minimum_size = Vector2(0, 36)
 	vol.value_changed.connect(func(v: float) -> void:
-		AppSettings.setv("volume", v)
+		AppSettings.setv("volume", v, false)   # 即时试听，停手后合并写盘
 		AudioKit.refresh()
 		if is_instance_valid(vol_lb):
 			vol_lb.text = "音量（%d%%）" % int(round(v * 100.0)))
@@ -1925,8 +1948,11 @@ func settings_page() -> void:
 	fs.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	fs.custom_minimum_size = Vector2(0, 36)
 	fs.value_changed.connect(func(v: float) -> void:
-		AppSettings.setv("font_scale", v)
-		apply_settings())
+		AppSettings.setv("font_scale", v, false)
+		if is_instance_valid(fs_lb):
+			fs_lb.text = "字体大小（%d%%）" % int(round(v * 100.0))
+		_font_pending = true
+		_font_at = Time.get_ticks_msec())
 	content.add_child(fs)
 	var cbx := CheckBox.new()
 	cbx.text = "色弱友好配色（高对比白字 + 蓝/橙状态色）"
