@@ -8,20 +8,22 @@ signal resolved(text: String, good: bool)
 var runtime: GameRuntime
 var commands: GameCommands
 var ground_of: Callable
-var dragon: MeshInstance3D
+var dragon: Node3D
+var _ap: AnimationPlayer
 var _uid := -1
 var _start := Vector3.ZERO
 var _end := Vector3.ZERO
-var _fit: Transform3D
 
 
 func _ready() -> void:
-	_fit = Prefab.fit("beast_jiao_dragon", 11.0, true)
-	dragon = MeshInstance3D.new()
+	# v119：黑蛟换成 BeastKit 带骨架游动动画的蛟龙（原来是不会动的静态模型）
+	var bk := BeastKit.make("jiao", Color(0.55, 0.35, 1.0), 0.6)
+	dragon = bk["node"]
 	dragon.name = "Dragon"
-	dragon.mesh = Prefab.get_mesh("beast_jiao_dragon")
 	dragon.visible = false
 	add_child(dragon)
+	_ap = bk["ap"]
+	BeastKit.play("jiao", _ap, "run")
 
 
 func current() -> Dictionary:
@@ -67,9 +69,8 @@ func step(delta: float) -> void:
 	fwd.y = 0.0
 	fwd = fwd.normalized()
 	dragon.visible = true
-	# 模型长轴是 +X（头部在 +X 端），looking_at 只把 -Z 对准飞行方向，
-	# 所以再绕 Y 偏航 +90°，把 +X 转到 -Z，让黑蛟头朝前飞。
-	dragon.transform = Transform3D(Basis.looking_at(fwd, Vector3.UP), p) * Transform3D(Basis(Vector3.UP, deg_to_rad(90.0)), Vector3.ZERO) * _fit
+	# BeastKit 外壳 +Z 朝前；looking_at 让 -Z 对准方向，所以反向看
+	dragon.transform = Transform3D(Basis.looking_at(-fwd, Vector3.UP), p)
 	if k >= 1.0:
 		var r: Dictionary = commands.raid_arrive(e)
 		resolved.emit(str(r.get("txt", "")), bool(r.get("ok", false)))

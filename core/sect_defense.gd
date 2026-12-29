@@ -5,7 +5,7 @@ extends Node3D
 ##   玩家：点灵兽附近落下金剑（剑气）；底部技能 天雷（30 灵气，8 秒）、万剑归宗（80 灵气，20 秒）、
 ##   护山阵（需护山阵柱或护山大阵，25 秒：震退灵兽、山门回血 15%）、撤阵（放弃）。
 ##   弟子自动御剑出剑（境界越高越快越狠），护山阵柱每 1.8 秒放电。最后一波（宗门 2 阶起）有妖王赤焰狼。
-## 画面：Quaternius 狼（CC0，带奔跑 / 扑咬 / 受击 / 倒地动作）+ 自写灵兽着色器（毛发明暗、灵纹发光、受击泛白），
+## 画面：v119 起用 BeastKit 的 Sketchfab 骨架动画妖兽（狼妖、火鸦、石甲兽，妖王赤焰狼、山魈、石甲兽王），边缘妖气 + 受击泛白叠加层，
 ##   GPU 粒子拖尾、天雷焦痕贴花、重击命中停顿、震屏。
 ## 随机数用自己的，不碰游戏随机数。
 
@@ -17,7 +17,12 @@ const SKILLS := [
 	{"id": "array", "nm": "护山阵", "qi": 0, "cd": 25.0},
 	{"id": "flee", "nm": "撤阵", "qi": 0, "cd": 0.0},
 ]
-const WOLF := "res://models/beasts/wolf.glb"
+const WOLF := "res://models/beasts/wolf.glb"   # 旧 Quaternius 狼，v119 起守山战不再用
+## v119：各类妖兽的妖气颜色（边缘光）与妖王名
+const RIM := {"wolf": Color(0.63, 0.48, 1.0), "wolf_boss": Color(1.0, 0.45, 0.18), "crow": Color(1.0, 0.5, 0.15),
+	"golem": Color(0.3, 0.7, 0.9), "golem_boss": Color(0.35, 0.8, 1.0), "ape_boss": Color(1.0, 0.3, 0.2)}
+const LUNGE := {"wolf": 0.45, "crow": 0.25}
+const BOSS_NM := {"wolf": "赤焰狼", "ape": "山魈", "golem": "石甲兽王"}
 const WOLF_LEN := 1.85          # 模型原始身长（米）
 const TILE := 2.0
 
@@ -50,8 +55,6 @@ var _hitstop := 0.0
 var _shake := 0.0
 var _edge: Array = []             # 主峰边缘格子的世界坐标
 var _center := Vector3.ZERO
-var _wolf_scene: PackedScene
-var _beast_mat: Array = []        # [普通, 妖王] 按原材料名的覆盖材质表
 var _trail_mat: ParticleProcessMaterial
 var _trail_mesh: QuadMesh
 var _scorch: Texture2D
@@ -202,49 +205,6 @@ func _toast(t: String) -> void:
 		_tip.modulate.a = 1.0
 
 
-func _wolf() -> Node3D:
-	if _wolf_scene == null:
-		_wolf_scene = load(WOLF)
-	var n: Node3D = _wolf_scene.instantiate()
-	return n
-
-
-func _mats(is_boss: bool) -> Dictionary:
-	if _beast_mat.is_empty():
-		var sh: Shader = load("res://core/beast.gdshader")
-		for bi in 2:
-			var d := {}
-			for nm in ["Main", "Main_Light", "Eyes_Black", "Nose"]:
-				var m := ShaderMaterial.new()
-				m.shader = sh
-				var base := {"Main": Color(0.24, 0.27, 0.34), "Main_Light": Color(0.62, 0.62, 0.66), "Eyes_Black": Color(0.05, 0.05, 0.06), "Nose": Color(0.08, 0.07, 0.07)}[nm] as Color
-				if bi == 1:
-					base = {"Main": Color(0.36, 0.12, 0.10), "Main_Light": Color(0.62, 0.38, 0.28), "Eyes_Black": Color(0.05, 0.03, 0.02), "Nose": Color(0.1, 0.05, 0.04)}[nm]
-				m.set_shader_parameter("base_col", base)
-				m.set_shader_parameter("rune_col", Color(1.0, 0.45, 0.15) if bi == 1 else Color(0.35, 0.9, 1.0))
-				m.set_shader_parameter("rune_on", 0.0 if nm in ["Eyes_Black", "Nose"] else 1.0)
-				m.set_shader_parameter("eye_glow", 1.0 if nm == "Eyes_Black" else 0.0)
-				m.set_shader_parameter("fur_noise", _fur_noise())
-				d[nm] = m
-			_beast_mat.append(d)
-	return _beast_mat[1 if is_boss else 0]
-
-
-var _noise_tex: NoiseTexture2D
-func _fur_noise() -> NoiseTexture2D:
-	if _noise_tex == null:
-		_noise_tex = NoiseTexture2D.new()
-		var fn := FastNoiseLite.new()
-		fn.frequency = 0.09
-		fn.fractal_octaves = 3
-		_noise_tex.noise = fn
-		_noise_tex.width = 128
-		_noise_tex.height = 128
-		_noise_tex.seamless = true
-		_noise_tex.generate_mipmaps = true
-	return _noise_tex
-
-
 func _spawn(is_boss: bool) -> void:
 	if _edge.is_empty():
 		return
@@ -255,28 +215,19 @@ func _spawn(is_boss: bool) -> void:
 	land.y = sect.ground(land.x, land.z)
 	var from := land + out * 9.0 + Vector3(0, -9.0, 0)
 	var sc := (2.2 if is_boss else 0.75 + rng.randf() * 0.15)
-	var node := _wolf()
+	# v119：妖兽分种（只换模样，血量、速度、伤害和以前一样）
+	var kind := pick_kind(is_boss)
+	var bk := BeastKit.make(kind, RIM.get(kind + ("_boss" if is_boss else ""), RIM["wolf"]), (0.85 if is_boss else 0.55) * (0.6 if kind == "golem" else 1.0))
+	var node: Node3D = bk["node"]
 	add_child(node)
 	node.scale = Vector3.ONE * sc
 	node.global_position = from
-	var mats := _mats(is_boss)
-	var mis: Array = []
-	for mi in node.find_children("*", "MeshInstance3D", true, false):
-		var m := mi as MeshInstance3D
-		for s in m.mesh.get_surface_count():
-			var src := m.mesh.surface_get_material(s)
-			var nm := src.resource_name if src != null else "Main"
-			m.set_surface_override_material(s, mats.get(nm, mats["Main"]))
-		mis.append(m)
-	var ap: AnimationPlayer = node.find_children("*", "AnimationPlayer", true, false)[0]
-	for an in ap.get_animation_list():
-		if an.ends_with("Gallop") or an.ends_with("Walk") or an.ends_with("Idle") or an.ends_with("Attack"):
-			ap.get_animation(an).loop_mode = Animation.LOOP_LINEAR
-	ap.playback_default_blend_time = 0.15
-	_play(ap, "Gallop_Jump")
+	var mis: Array = bk["mis"]
+	var ap: AnimationPlayer = bk["ap"]
+	BeastKit.play(kind, ap, "run")
 	var hp := roundf((320.0 if is_boss else 34.0) * (1.0 + 0.32 * (_lvl() - 1)) * (1.0 + wave * 0.18))
 	var bar := _hp_bar(node, is_boss)
-	var e := {"node": node, "ap": ap, "mis": mis, "boss": is_boss, "sc": sc, "hp": hp, "mh": hp, "stage": 0, "t": 0.0,
+	var e := {"node": node, "ap": ap, "mis": mis, "boss": is_boss, "kind": kind, "body": bk["body"], "jolt": 0.0, "sc": sc, "hp": hp, "mh": hp, "stage": 0, "t": 0.0,
 		"sp": (1.5 if is_boss else 2.3 + rng.randf() * 0.8) * (1.0 + wave * 0.06), "dmg": 20.0 if is_boss else 4.0 + _lvl(),
 		"atk": 0.0, "st": 0.0, "from": from, "land": land, "off": (rng.randf() - 0.5) * 1.6, "kb": Vector3.ZERO, "flash": 0.0,
 		"dead": 0.0, "bar": bar, "clip": ""}
@@ -289,7 +240,7 @@ func _spawn(is_boss: bool) -> void:
 		if vfx != null:
 			vfx.shock(land, 1.3, 1.1)
 		AudioKit.sfx("breakthrough")
-		_toast("妖王 · 赤焰狼")
+		_toast("妖王 · " + BOSS_NM.get(kind, "赤焰狼"))
 		frame_boss(land)
 
 
@@ -308,10 +259,21 @@ func frame_boss(land: Vector3) -> Dictionary:
 	return {"mid": mid, "d": d, "yaw": yaw}
 
 
-func _play(ap: AnimationPlayer, clip: String) -> void:
-	var full := "AnimalArmature|" + clip
-	if ap.has_animation(full) and ap.current_animation != full:
-		ap.play(full)
+func _play(e: Dictionary, role: String) -> bool:
+	return BeastKit.play(str(e["kind"]), e["ap"], role)
+
+
+## v119：普通妖兽按宗门阶数混编（1 阶只有狼妖，2 阶起有火鸦，3 阶起有石甲兽）；妖王按阶数换模样
+func pick_kind(is_boss: bool) -> String:
+	var lv := _lvl()
+	if is_boss:
+		return "wolf" if lv < 3 else ("ape" if lv < 5 else "golem")
+	var r := rng.randf()
+	if lv >= 3 and r < 0.2:
+		return "golem"
+	if lv >= 2 and r < 0.45:
+		return "crow"
+	return "wolf"
 
 
 func _hp_bar(node: Node3D, is_boss: bool) -> Node3D:
@@ -360,14 +322,18 @@ func hurt(e: Dictionary, dmg: float, col := Color(1.0, 0.91, 0.63), big := false
 	if float(e["hp"]) <= 0.0:
 		_die(e)
 	elif rng.randf() < 0.3 and int(e["stage"]) >= 1:
-		_play(e["ap"], "Idle_HitReact_Left" if rng.randf() < 0.5 else "Idle_HitReact_Right")
-		e["react"] = 0.35
+		e["jolt"] = 0.3
+		if _play(e, "hit"):
+			e["react"] = 0.35
 
 
 func _die(e: Dictionary) -> void:
 	kills += 1
 	e["dead"] = 0.0001
-	_play(e["ap"], "Death")
+	if not _play(e, "die"):
+		var ap: AnimationPlayer = e["ap"]
+		if ap != null:
+			ap.speed_scale = 0.35
 	(e["bar"] as Node3D).visible = false
 	var p: Vector3 = (e["node"] as Node3D).global_position + Vector3(0, 0.5 * float(e["sc"]), 0)
 	if vfx != null:
@@ -842,8 +808,17 @@ func step(dt: float) -> void:
 func _tick_beast(e: Dictionary, dt: float, t: Vector3) -> void:
 	var g: Node3D = e["node"]
 	e["t"] = float(e["t"]) + dt
+	var body: Node3D = e["body"]
+	var kind := str(e["kind"])
+	var fly: bool = BeastKit.KINDS[kind]["fly"]
 	if float(e["dead"]) > 0.0:
 		e["dead"] = float(e["dead"]) + dt
+		var dk := minf(1.0, float(e["dead"]) / 0.55)
+		if not BeastKit.has_role(kind, "die"):
+			# 没有倒地动作：侧翻倒下（火鸦直接坠地）
+			body.rotation.z = lerpf(body.rotation.z, PI * 0.5, dk)
+			if fly:
+				body.position.y = maxf(0.0, body.position.y - dt * 6.0)
 		if float(e["dead"]) > 0.9:
 			g.position.y -= dt * 0.8
 		return
@@ -879,10 +854,10 @@ func _tick_beast(e: Dictionary, dt: float, t: Vector3) -> void:
 	if kb.length_squared() > 0.01:
 		g.global_position += kb * dt
 		e["kb"] = kb * exp(-dt * 4.0)
-	var clip := "Idle"
+	var clip := "idle"
 	if float(e["st"]) > 0.0:
 		e["st"] = float(e["st"]) - dt
-		clip = "Idle_HitReact_Left"
+		clip = "hit" if BeastKit.has_role(kind, "hit") else "idle"
 	else:
 		var pos := g.global_position
 		var dx := t.x - pos.x
@@ -894,10 +869,10 @@ func _tick_beast(e: Dictionary, dt: float, t: Vector3) -> void:
 			var mv := float(e["sp"]) * dt
 			g.global_position += Vector3(sin(ang), 0, cos(ang)) * mv
 			g.rotation.y = lerp_angle(g.rotation.y, ang, minf(1.0, dt * 8.0))
-			clip = "Gallop"
+			clip = "run"
 		else:
 			g.rotation.y = lerp_angle(g.rotation.y, atan2(dx, dz), minf(1.0, dt * 8.0))
-			clip = "Attack"
+			clip = "atk"
 			e["atk"] = float(e["atk"]) - dt
 			if float(e["atk"]) <= 0.0:
 				e["atk"] = 1.6 if e["boss"] else 1.2
@@ -912,7 +887,27 @@ func _tick_beast(e: Dictionary, dt: float, t: Vector3) -> void:
 	g.global_position = Vector3(gp.x, sect.ground(gp.x, gp.z), gp.z)
 	if not e.has("react") and str(e["clip"]) != clip:
 		e["clip"] = clip
-		_play(e["ap"], clip)
+		_play(e, clip)
+	_pose(e, body, clip, fly, dt)
+
+
+## v119 程序动作：飞的悬在半空上下起伏、扑咬前冲（火鸦俯冲）、受击后仰
+func _pose(e: Dictionary, body: Node3D, clip: String, fly: bool, dt: float) -> void:
+	var t := float(e["t"])
+	var lunge := 0.0
+	if clip == "atk":
+		var per := 1.6 if e["boss"] else 1.2
+		var ph := 1.0 - clampf(float(e["atk"]) / per, 0.0, 1.0)
+		lunge = pow(maxf(0.0, sin(ph * PI)), 2.0)
+	var jolt := float(e["jolt"])
+	if jolt > 0.0:
+		e["jolt"] = maxf(0.0, jolt - dt)
+	var y := 0.0
+	if fly:
+		y = 1.9 + sin(t * 2.6 + float(e["off"]) * 5.0) * 0.25 - lunge * 1.3
+	var z := lunge * float(LUNGE.get(str(e["kind"]), 0.0)) - jolt * 0.9
+	body.position = body.position.lerp(Vector3(0, y, z), minf(1.0, dt * 12.0))
+	body.rotation.x = lerpf(body.rotation.x, -jolt * 0.8 + (lunge * 0.35 if fly else 0.0), minf(1.0, dt * 12.0))
 
 
 ## 弟子御剑：主峰上的弟子按境界定出剑间隔和伤害；角色转向灵兽、做出剑动作

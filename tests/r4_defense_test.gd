@@ -45,16 +45,21 @@ func boot(scen: String) -> Node:
 
 func run() -> void:
 	# ---- 素材 ----
-	var wolf: PackedScene = load(SectDefense.WOLF)
-	ok("wolf_asset", wolf != null)
-	var w: Node = wolf.instantiate()
-	var ap: AnimationPlayer = w.find_children("*", "AnimationPlayer", true, false)[0]
-	for c in ["Gallop", "Gallop_Jump", "Attack", "Death", "Idle", "Idle_HitReact_Left"]:
-		ok("wolf_clip_" + c, ap.has_animation("AnimalArmature|" + c))
-	w.free()
-	ok("beast_shader", load("res://core/beast.gdshader") is Shader)
+	# v119：BeastKit 妖兽（Sketchfab 骨骼动画）
 	var cred := FileAccess.get_file_as_string("res://models/CREDITS.txt")
-	ok("credits_wolf", cred.contains("Ultimate Animated Animal") and cred.contains("wolf.glb"))
+	for kind in BeastKit.KINDS:
+		var bk := BeastKit.make(kind, Color.WHITE)
+		var ap: AnimationPlayer = bk["ap"]
+		var roles_ok := ap != null
+		for role in ["run", "idle", "atk", "hit", "die"]:
+			var c := str(BeastKit.KINDS[kind][role])
+			if c != "" and not ap.has_animation(c):
+				roles_ok = false
+		ok("beast_clips_" + kind, roles_ok)
+		ok("beast_overlay_" + kind, not (bk["mis"] as Array).is_empty() and ((bk["mis"] as Array)[0] as MeshInstance3D).material_overlay is ShaderMaterial)
+		ok("credits_" + kind, cred.contains("raid_%s.glb" % kind))
+		(bk["node"] as Node).free()
+	ok("beast_overlay_shader", load("res://core/beast_overlay.gdshader") is Shader)
 
 	var main: Node = await boot("res://tests/scen/s2_full.json")
 	var rt: GameRuntime = main.runtime
@@ -110,8 +115,26 @@ func run() -> void:
 				land_ok = false
 	ok("on_ground", land_ok)
 	var ap0: AnimationPlayer = e0["ap"]
-	ok("wolf_anim_playing", ap0.is_playing() and ap0.current_animation.begins_with("AnimalArmature|"), ap0.current_animation)
-	ok("wolf_material", ((e0["mis"] as Array)[0] as MeshInstance3D).get_surface_override_material(0) is ShaderMaterial)
+	ok("beast_anim_playing", ap0.is_playing(), ap0.current_animation)
+	ok("beast_material", ((e0["mis"] as Array)[0] as MeshInstance3D).material_overlay is ShaderMaterial)
+	ok("beast_kind", BeastKit.KINDS.has(str(e0["kind"])))
+	# v119：按宗门阶数混编，妖王按阶数换模样（只换模样）
+	var lv0 := int(rt.state["level"])
+	rt.state["level"] = 1
+	var kinds1 := {}
+	for q in 40:
+		kinds1[df.pick_kind(false)] = true
+	ok("kinds_lv1_wolf_only", kinds1.keys() == ["wolf"], str(kinds1.keys()))
+	ok("boss_lv1_wolf", df.pick_kind(true) == "wolf")
+	rt.state["level"] = 4
+	var kinds4 := {}
+	for q in 200:
+		kinds4[df.pick_kind(false)] = true
+	ok("kinds_lv4_mixed", kinds4.has("wolf") and kinds4.has("crow") and kinds4.has("golem"), str(kinds4.keys()))
+	ok("boss_lv4_ape", df.pick_kind(true) == "ape")
+	rt.state["level"] = 6
+	ok("boss_lv6_golem", df.pick_kind(true) == "golem")
+	rt.state["level"] = lv0
 	ok("hp_scaled", float(e0["mh"]) >= 34.0)
 
 	# ---- 弟子御剑 ----
