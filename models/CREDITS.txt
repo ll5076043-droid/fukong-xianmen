@@ -5,12 +5,12 @@
   https://www.ncei.noaa.gov/products/etopo-global-relief-model
   河道按水流汇集自行计算，思路参考 redblobgames/mapgen4（Apache-2.0）与 fabio-t/terrain-generator（Apache-2.0）
 
-【v119 妖兽（Sketchfab，带骨骼动画；本游戏非商用）】
+【v119 妖兽（Sketchfab，会动的模型；本游戏非商用）】
 · 狼妖 raid_wolf.glb：“Wolf with Animations” 作者 dennish2010（CC BY-NC-SA 4.0）
   https://sketchfab.com/3d-models/f3769a474a714ebbbaca0d97f9b0a5a0
 · 火鸦 raid_crow.glb：“Crow” 作者 Alexei Ostapenko（alexanders823，CC BY 4.0）
   https://sketchfab.com/3d-models/d5a9b0df4da3493688b63ce42c8a83e2
-· 石甲兽 raid_golem.glb：“Drugdör The Golem Animated” 作者 Phons（CC BY 4.0）
+· 石甲兽 raid_golem.glb：“Drugdor The Golem Animated” 作者 Phons（CC BY 4.0）
   https://sketchfab.com/3d-models/19c1855bdb2c4cdc89da2cfb64da48cf
 · 山魈 raid_ape.glb：“bigfoot v1” 作者 toro_ardido_modelos_3d（CC BY 4.0）
   https://sketchfab.com/3d-models/8ffa5ed7a2a849389e3c7d709f3c6604
