@@ -7,7 +7,7 @@ extends RefCounted
 
 const KINDS := ["hall", "dorm", "market", "corridor", "merit", "law", "library", "lingguan", "chuangong", "ancestor",
 	"bell", "shanmen", "gate", "shield", "pillar", "array", "train", "arena", "tele", "mine", "alchemy", "forge",
-	"mystic", "resonance", "cave", "crystal", "beast", "dorm0", "dorm1", "dorm2", "market0", "market1", "market2", "alchemy0", "alchemy1", "alchemy2", "forge0", "forge1", "forge2", "library0", "library1", "library2", "train0", "train1", "train2"]
+	"mystic", "resonance", "cave", "crystal", "beast", "dorm0", "dorm1", "dorm2", "market0", "market1", "market2", "alchemy0", "alchemy1", "alchemy2", "forge0", "forge1", "forge2", "library0", "library1", "library2", "train0", "train1", "train2", "bell0", "bell1", "bell2", "lingguan0", "lingguan1", "lingguan2", "chuangong0", "chuangong1", "chuangong2", "merit0", "merit1", "merit2", "law0", "law1", "law2", "ancestor0", "ancestor1", "ancestor2", "beast0", "beast1", "beast2", "cave0", "cave1", "cave2", "mine0", "mine1", "mine2", "shanmen0", "shanmen1", "shanmen2"]
 
 # 配色
 const C_STONE := Color(0.72, 0.69, 0.63)
@@ -1073,6 +1073,704 @@ static func _k_train2(tier: int) -> void:
 		box(q, 0.05, 0.3, 0.12, C_WOOD)
 		for k in 3:
 			cyl(q + Vector3(0.0, 0.3, -0.06 + k * 0.06), 0.022, 0.1, Color(0.45, 0.3, 0.18), 6)
+
+
+## ===== 重制 M2 其余十类：每类三款（<kind>0..2，按编号轮换），每款三档 =====
+const HF := Color(0.14, 0.26, 0.27)
+const RED_WALL := Color(0.58, 0.2, 0.15)
+const DARK_WALL := Color(0.3, 0.29, 0.28)
+
+
+## 共用：一进殿身（墙 + 前檐柱 + 槅扇 + 屋顶），返回屋脊高度。L<0 取歇山默认，L=0 攒尖。
+static func _hb(c: Vector3, sx: float, sz: float, h: float, wall := HALL_WALL, L := -1.0, tile := HALL_TILE, cols := 4, rh := 0.24) -> float:
+	box(c, sx, h, sz, wall)
+	box(c, sx + 0.01, 0.06, sz + 0.01, HALL_STONE_D)
+	for i in cols:
+		cyl(c + Vector3(lerpf(-sx, sx, i / float(cols - 1)), 0, sz + 0.012), 0.026, h, HALL_COL, 6)
+	box(c + Vector3(0, 0.05, sz + 0.006), sx * 0.62, h * 0.74, 0.008, C_LATTICE)
+	var ll := sx * 0.9 if L < 0.0 else L
+	roof(c + Vector3(0, h, 0), sx + 0.16, sz + 0.15, rh, ll, tile, 0.14, HF, 4, 5)
+	return c.y + h + rh
+
+
+## 共用：碑（底座 + 碑身 + 碑首）
+static func _stele(c: Vector3, k := 1.0) -> void:
+	box(c, 0.06 * k, 0.04 * k, 0.04 * k, HALL_STONE_D)
+	box(c + Vector3(0, 0.04 * k, 0), 0.045 * k, 0.24 * k, 0.014 * k, HALL_STONE)
+	box(c + Vector3(0, 0.28 * k, 0), 0.05 * k, 0.04 * k, 0.018 * k, HALL_STONE_D)
+
+
+## 共用：四柱方亭（攒尖）
+static func _pav(c: Vector3, r: float, h: float, tile := HALL_TILE) -> void:
+	for i in 4:
+		var a := TAU * i / 4.0 + PI / 4.0
+		cyl(c + Vector3(cos(a) * r, 0, sin(a) * r), 0.018, h, HALL_COL, 5)
+	roof(c + Vector3(0, h, 0), r + 0.08, r + 0.08, r * 0.7, 0.0, tile, 0.1, HF, 3, 4)
+
+
+## 共用：灵晶簇
+static func _crystals(c: Vector3, k: float, n := 5) -> void:
+	for i in n:
+		var a := TAU * i / float(n) + 0.4
+		var p := c + Vector3(cos(a) * 0.06 * k, 0, sin(a) * 0.06 * k) * float(i % 2)
+		cyl(p, 0.035 * k, (0.16 + 0.06 * (i % 3)) * k, C_QI, 5, 0.0, true)
+
+
+# ---------- 钟楼 ----------
+## 0 钟楼：石台基 + 拱门洞 + 上层木楼挂钟；中阶加平座栏；高阶重檐。
+static func _k_bell0(tier: int) -> void:
+	platform(Vector3.ZERO, 0.7, 0.06, 0.7, HALL_STONE, false)
+	box(Vector3(0, 0.06, 0), 0.5, 0.5, 0.5, HALL_STONE)
+	box(Vector3(0, 0.06, 0.502), 0.12, 0.28, 0.01, Color(0.12, 0.1, 0.08))
+	box(Vector3(0, 0.56, 0), 0.54, 0.04, 0.54, HALL_STONE_D)
+	var u := Vector3(0, 0.6, 0)
+	for sx in [-1.0, 1.0]:
+		for sz in [-1.0, 1.0]:
+			cyl(u + Vector3(sx * 0.36, 0, sz * 0.36), 0.026, 0.4, HALL_COL, 6)
+	cyl(u + Vector3(0, 0.12, 0), 0.12, 0.22, C_BRONZE, 10, 0.08)
+	box(u + Vector3(0, 0.34, 0), 0.36, 0.02, 0.02, C_WOOD)
+	roof(u + Vector3(0, 0.4, 0), 0.52, 0.52, 0.26, 0.0 if tier < 2 else 0.3, HALL_TILE, 0.16, HF, 4, 5)
+	if tier >= 1:
+		for i in 9:
+			var x := lerpf(-0.42, 0.42, i / 8.0)
+			cyl(u + Vector3(x, 0, 0.42), 0.008, 0.08, C_WOOD, 4)
+			cyl(u + Vector3(x, 0, -0.42), 0.008, 0.08, C_WOOD, 4)
+		lanterns(u, 0.36, 0.36, 0.3, 2)
+	if tier >= 2:
+		box(u + Vector3(0, 0.66, 0), 0.24, 0.16, 0.24, C_WOOD_L)
+		roof(u + Vector3(0, 0.82, 0), 0.36, 0.36, 0.2, 0.0, HALL_TILE, 0.14, HF, 3, 4)
+
+
+## 1 鼓楼：两层楼阁，二层敞开架大鼓；中阶加台阶两侧石灯；高阶三层。
+static func _k_bell1(tier: int) -> void:
+	platform(Vector3.ZERO, 0.74, 0.1, 0.74, HALL_STONE, true)
+	var y := _hb(Vector3(0, 0.1, 0), 0.5, 0.46, 0.4, RED_WALL, 0.4)
+	var u := Vector3(0, 0.62, 0)
+	box(u, 0.42, 0.03, 0.4, C_WOOD)
+	for sx in [-1.0, 1.0]:
+		for sz in [-1.0, 1.0]:
+			cyl(u + Vector3(sx * 0.34, 0, sz * 0.32), 0.022, 0.36, HALL_COL, 5)
+	cyl(u + Vector3(0, 0.08, 0), 0.04, 0.2, C_WOOD, 6)
+	var drum := Basis(Vector3.RIGHT, PI / 2.0)
+	set_xf(Transform3D(drum, u + Vector3(0, 0.22, -0.08)))
+	cyl(Vector3.ZERO, 0.14, 0.16, RED_WALL.darkened(0.2), 12)
+	cyl(Vector3(0, 0.16, 0), 0.14, 0.004, Color(0.86, 0.8, 0.64), 12)
+	set_xf(Transform3D.IDENTITY)
+	roof(u + Vector3(0, 0.36, 0), 0.5, 0.48, 0.24, 0.3, HALL_TILE, 0.16, HF, 4, 5)
+	if tier >= 1:
+		for sx in [-1.0, 1.0]:
+			box(Vector3(sx * 0.62, 0.1, 0.62), 0.05, 0.22, 0.05, HALL_STONE)
+			box(Vector3(sx * 0.62, 0.32, 0.62), 0.04, 0.06, 0.04, C_FIRE, true)
+	if tier >= 2:
+		box(u + Vector3(0, 0.6, 0), 0.24, 0.2, 0.24, C_WOOD_L)
+		roof(u + Vector3(0, 0.8, 0), 0.36, 0.36, 0.2, 0.0, HALL_TILE, 0.14, HF, 3, 4)
+
+
+## 2 钟亭：六角重檐亭立于高台，亭中挂大钟；中阶台加栏；高阶亭顶加宝珠。
+static func _k_bell2(tier: int) -> void:
+	platform(Vector3.ZERO, 0.66, 0.24, 0.66, HALL_STONE, true)
+	var c := Vector3(0, 0.24, 0)
+	for i in 6:
+		var a := TAU * i / 6.0
+		cyl(c + Vector3(cos(a) * 0.4, 0, sin(a) * 0.4), 0.025, 0.5, HALL_COL, 6)
+	cyl(c + Vector3(0, 0.14, 0), 0.15, 0.28, C_BRONZE, 12, 0.1)
+	cyl(c + Vector3(0, 0.14, 0), 0.16, 0.02, C_BRONZE.darkened(0.2), 12)
+	cyl(c + Vector3(0, 0.5, 0), 0.5, 0.04, C_WOOD, 6)
+	cyl(c + Vector3(0, 0.54, 0), 0.58, 0.22, HALL_TILE, 6, 0.18)
+	cyl(c + Vector3(0, 0.72, 0), 0.22, 0.1, C_WOOD, 6)
+	cyl(c + Vector3(0, 0.82, 0), 0.32, 0.2, HALL_TILE, 6, 0.03)
+	if tier >= 1:
+		for i in 12:
+			var a := TAU * i / 12.0
+			cyl(Vector3(cos(a) * 0.62, 0.24, sin(a) * 0.62), 0.012, 0.1, HALL_STONE_D, 4)
+		lanterns(c, 0.4, 0.0, 0.42, 2)
+	if tier >= 2:
+		sphere(c + Vector3(0, 1.06, 0), 0.05, HALL_GOLD, Vector3(1, 1.4, 1), 4, 6)
+
+
+# ---------- 灵官殿 ----------
+## 0 红墙殿 + 前出抱厦；中阶两侧配廊；高阶重檐。
+static func _k_lingguan0(tier: int) -> void:
+	platform(Vector3.ZERO, 0.9, 0.12, 0.84, HALL_STONE, true)
+	var c := Vector3(0, 0.12, -0.15)
+	box(c, 0.66, 0.46, 0.4, RED_WALL)
+	for i in 6:
+		cyl(c + Vector3(lerpf(-0.64, 0.64, i / 5.0), 0, 0.41), 0.028, 0.46, HALL_COL, 6)
+	roof(c + Vector3(0, 0.46, 0), 0.82, 0.56, 0.3, 0.6, HALL_TILE, 0.18, HF, 5, 6)
+	var p := Vector3(0, 0.12, 0.42)
+	for sx in [-1.0, 1.0]:
+		cyl(p + Vector3(sx * 0.24, 0, 0.12), 0.028, 0.38, HALL_COL, 6)
+	box(p + Vector3(0, 0.02, 0), 0.14, 0.3, 0.01, C_LATTICE)
+	roof(p + Vector3(0, 0.38, 0.02), 0.34, 0.18, 0.14, 0.34, HALL_TILE, 0.14, HF, 3, 4)
+	box(p + Vector3(0, 0.3, 0.13), 0.1, 0.05, 0.01, C_GOLD)
+	if tier >= 1:
+		for sx in [-1.0, 1.0]:
+			box(Vector3(sx * 0.8, 0.12, 0.25), 0.08, 0.26, 0.3, HALL_WALL)
+			roof(Vector3(sx * 0.8, 0.38, 0.25), 0.12, 0.36, 0.1, 0.3, HALL_TILE, 0.06, HF, 3, 4)
+	if tier >= 2:
+		box(c + Vector3(0, 0.62, 0), 0.5, 0.18, 0.28, RED_WALL)
+		roof(c + Vector3(0, 0.8, 0), 0.64, 0.42, 0.24, 0.5, HALL_TILE, 0.16, HF, 4, 5)
+
+
+## 1 高台殿：三层须弥台上的歇山殿，正面长阶；中阶台角石灯；高阶殿后加阁。
+static func _k_lingguan1(tier: int) -> void:
+	platform(Vector3.ZERO, 0.9, 0.08, 0.88, HALL_STONE_D, false)
+	platform(Vector3(0, 0.08, -0.1), 0.74, 0.1, 0.66, HALL_STONE, false)
+	platform(Vector3(0, 0.18, -0.15), 0.6, 0.1, 0.52, HALL_STONE, false)
+	box(Vector3(0, 0.0, 0.66), 0.16, 0.14, 0.18, HALL_STONE)
+	_hb(Vector3(0, 0.28, -0.2), 0.5, 0.34, 0.44, RED_WALL, 0.5, HALL_TILE, 5, 0.3)
+	if tier >= 1:
+		for sx in [-1.0, 1.0]:
+			for sz in [-1.0, 1.0]:
+				box(Vector3(sx * 0.7, 0.18, -0.1 + sz * 0.6), 0.04, 0.16, 0.04, HALL_STONE)
+				box(Vector3(sx * 0.7, 0.34, -0.1 + sz * 0.6), 0.03, 0.04, 0.03, C_FIRE, true)
+	if tier >= 2:
+		_hb(Vector3(0, 0.28, -0.68), 0.36, 0.12, 0.6, C_WOOD_L, 0.3, HALL_TILE, 4, 0.2)
+
+
+## 2 殿院：正殿 + 两侧配殿成品字形，前立香炉；中阶加院墙；高阶正殿加抱厦。
+static func _k_lingguan2(tier: int) -> void:
+	platform(Vector3.ZERO, 0.9, 0.06, 0.88, HALL_STONE, false)
+	_hb(Vector3(0, 0.06, -0.48), 0.56, 0.28, 0.44, RED_WALL, 0.5, HALL_TILE, 5, 0.28)
+	for sx in [-1.0, 1.0]:
+		_hb(Vector3(sx * 0.66, 0.06, 0.2), 0.18, 0.26, 0.32, HALL_WALL, 0.14, HALL_TILE, 2, 0.16)
+	cyl(Vector3(0, 0.06, 0.3), 0.08, 0.1, C_BRONZE, 8, 0.1)
+	cyl(Vector3(0, 0.16, 0.3), 0.1, 0.03, C_BRONZE.darkened(0.2), 8)
+	if tier >= 1:
+		box(Vector3(0, 0.06, 0.86), 0.9, 0.2, 0.03, RED_WALL)
+		box(Vector3(0, 0.26, 0.86), 0.92, 0.03, 0.05, HALL_TILE)
+		box(Vector3(0, 0.06, 0.88), 0.16, 0.18, 0.01, C_WOOD.darkened(0.2))
+	if tier >= 2:
+		for sx in [-1.0, 1.0]:
+			cyl(Vector3(sx * 0.2, 0.06, -0.05), 0.024, 0.34, HALL_COL, 6)
+		roof(Vector3(0, 0.4, -0.12), 0.3, 0.14, 0.12, 0.3, HALL_TILE, 0.12, HF, 3, 4)
+
+
+# ---------- 传功殿 ----------
+## 0 讲堂：敞开大堂，堂内蒲团成排，前檐长廊；中阶加两侧书架厢；高阶堂后起二层。
+static func _k_chuangong0(tier: int) -> void:
+	platform(Vector3.ZERO, 0.86, 0.1, 0.8, HALL_STONE, true)
+	var c := Vector3(0, 0.1, -0.1)
+	box(c + Vector3(0, 0, -0.38), 0.66, 0.42, 0.04, HALL_WALL)
+	for sx in [-1.0, 1.0]:
+		box(c + Vector3(sx * 0.64, 0, -0.1), 0.02, 0.42, 0.3, HALL_WALL)
+	for i in 6:
+		var x := lerpf(-0.64, 0.64, i / 5.0)
+		cyl(c + Vector3(x, 0, 0.3), 0.026, 0.42, HALL_COL, 6)
+	box(c + Vector3(0, 0, -0.3), 0.14, 0.08, 0.05, C_WOOD)
+	for r in 2:
+		for i in 4:
+			cyl(c + Vector3(lerpf(-0.36, 0.36, i / 3.0), 0, -0.05 + r * 0.18), 0.05, 0.03, Color(0.7, 0.55, 0.3), 8)
+	roof(c + Vector3(0, 0.42, -0.04), 0.8, 0.48, 0.28, 0.8, HALL_TILE, 0.16, HF, 4, 5)
+	box(c + Vector3(0, 0.36, 0.31), 0.12, 0.05, 0.01, C_GOLD)
+	if tier >= 1:
+		for sx in [-1.0, 1.0]:
+			box(Vector3(sx * 0.78, 0.1, 0.4), 0.06, 0.3, 0.18, C_WOOD)
+			for k in 3:
+				box(Vector3(sx * 0.78 - sx * 0.061, 0.14 + k * 0.08, 0.4), 0.002, 0.03, 0.15, Color(0.75, 0.68, 0.5).darkened(0.1 * k))
+	if tier >= 2:
+		_hb(Vector3(0, 0.62, -0.32), 0.4, 0.14, 0.26, C_WOOD_L, 0.3, HALL_TILE, 4, 0.18)
+
+
+## 1 讲经台：圆形石台 + 中央讲座 + 弧形石凳，后立大照壁；中阶加华盖；高阶后壁升为亭廊。
+static func _k_chuangong1(tier: int) -> void:
+	platform(Vector3.ZERO, 0.88, 0.04, 0.88, HALL_STONE_D, false)
+	cyl(Vector3(0, 0.04, 0), 0.7, 0.08, HALL_STONE, 24)
+	ring(Vector3(0, 0.121, 0), 0.5, 0.01, HALL_GOLD, 32, false, 0.002)
+	cyl(Vector3(0, 0.12, -0.25), 0.14, 0.06, HALL_STONE_D, 10)
+	cyl(Vector3(0, 0.18, -0.25), 0.07, 0.03, Color(0.7, 0.55, 0.3), 8)
+	for i in 7:
+		var a := lerpf(-1.0, 1.0, i / 6.0) + PI / 2.0
+		box(Vector3(cos(a) * 0.5, 0.12, sin(a) * 0.5 - 0.05), 0.05, 0.04, 0.03, HALL_STONE_D)
+	_pav(Vector3(0, 0.12, -0.25), 0.16, 0.42)
+	for sx in [-1.0, 1.0]:
+		cyl(Vector3(sx * 0.5, 0.12, 0.45), 0.06, 0.1, C_BRONZE, 8, 0.08)
+	box(Vector3(0, 0.04, -0.78), 0.56, 0.4, 0.05, RED_WALL)
+	roof(Vector3(0, 0.44, -0.78), 0.62, 0.1, 0.08, 1.0, HALL_TILE, 0.04, HF, 3, 4)
+	if tier >= 1:
+		for sx in [-1.0, 1.0]:
+			_stele(Vector3(sx * 0.66, 0.04, -0.5), 1.2)
+	if tier >= 2:
+		for i in 5:
+			cyl(Vector3(lerpf(-0.56, 0.56, i / 4.0), 0.04, -0.68), 0.02, 0.36, HALL_COL, 5)
+		roof(Vector3(0, 0.44, -0.72), 0.66, 0.14, 0.1, 1.0, HALL_TILE, 0.06, HF, 3, 4)
+
+
+## 2 双层传功阁：两层楼阁 + 两侧连廊通小亭；中阶加廊灯；高阶顶层出平座。
+static func _k_chuangong2(tier: int) -> void:
+	platform(Vector3.ZERO, 0.9, 0.1, 0.8, HALL_STONE, true)
+	var c := Vector3(0, 0.1, -0.2)
+	box(c, 0.44, 0.4, 0.34, HALL_WALL)
+	for i in 4:
+		cyl(c + Vector3(lerpf(-0.42, 0.42, i / 3.0), 0, 0.35), 0.026, 0.4, HALL_COL, 6)
+	box(c + Vector3(0, 0.05, 0.345), 0.28, 0.3, 0.008, C_LATTICE)
+	roof(c + Vector3(0, 0.4, 0), 0.56, 0.46, 0.16, 0.5, HALL_TILE, 0.12, HF, 3, 4)
+	box(c + Vector3(0, 0.52, 0), 0.34, 0.3, 0.26, C_WOOD_L)
+	roof(c + Vector3(0, 0.82, 0), 0.48, 0.4, 0.26, 0.4, HALL_TILE, 0.16, HF, 4, 5)
+	for sx in [-1.0, 1.0]:
+		for i in 3:
+			cyl(Vector3(sx * (0.5 + i * 0.12), 0.1, 0.05), 0.016, 0.28, HALL_COL, 5)
+		box(Vector3(sx * 0.62, 0.38, 0.05), 0.16, 0.02, 0.06, HALL_TILE)
+		_pav(Vector3(sx * 0.74, 0.1, 0.45), 0.12, 0.3)
+	if tier >= 1:
+		lanterns(Vector3(0, 0.1, 0.05), 0.62, 0.0, 0.3, 2)
+	if tier >= 2:
+		box(c + Vector3(0, 0.52, 0), 0.4, 0.02, 0.32, C_WOOD)
+		for i in 7:
+			cyl(c + Vector3(lerpf(-0.38, 0.38, i / 6.0), 0.54, 0.31), 0.006, 0.07, C_WOOD.darkened(0.2), 4)
+
+
+# ---------- 功德堂 ----------
+## 0 功德堂 + 前院两排功德碑；中阶碑加碑亭；高阶堂加重檐。
+static func _k_merit0(tier: int) -> void:
+	platform(Vector3.ZERO, 0.88, 0.06, 0.86, HALL_STONE, false)
+	_hb(Vector3(0, 0.06, -0.48), 0.56, 0.28, 0.4, HALL_WALL, 0.5, HALL_TILE, 5, 0.26)
+	for i in 3:
+		for sx in [-1.0, 1.0]:
+			_stele(Vector3(sx * 0.42, 0.06, 0.0 + i * 0.26), 1.0)
+	if tier >= 1:
+		for sx in [-1.0, 1.0]:
+			_pav(Vector3(sx * 0.7, 0.06, 0.55), 0.1, 0.3)
+			_stele(Vector3(sx * 0.7, 0.06, 0.55), 0.8)
+	if tier >= 2:
+		box(Vector3(0, 0.6, -0.48), 0.42, 0.14, 0.2, HALL_WALL)
+		roof(Vector3(0, 0.74, -0.48), 0.56, 0.34, 0.2, 0.4, HALL_TILE, 0.14, HF, 3, 4)
+
+
+## 1 牌楼小殿：前立三间牌楼，后为小殿；中阶加功德箱与香炉；高阶牌楼加两重楼顶。
+static func _k_merit1(tier: int) -> void:
+	platform(Vector3.ZERO, 0.86, 0.06, 0.86, HALL_STONE, false)
+	_hb(Vector3(0, 0.06, -0.45), 0.5, 0.3, 0.38, RED_WALL, 0.44, HALL_TILE, 4, 0.24)
+	var g := Vector3(0, 0.06, 0.62)
+	for x in [-0.42, -0.14, 0.14, 0.42]:
+		cyl(g + Vector3(x, 0, 0), 0.028, 0.5, HALL_COL, 6)
+	box(g + Vector3(0, 0.42, 0), 0.46, 0.05, 0.03, C_WOOD.darkened(0.2))
+	box(g + Vector3(0, 0.44, 0.032), 0.1, 0.03, 0.006, C_GOLD)
+	roof(g + Vector3(0, 0.5, 0), 0.22, 0.08, 0.1, 0.2, HALL_TILE, 0.08, HF, 3, 4)
+	for sx in [-1.0, 1.0]:
+		roof(g + Vector3(sx * 0.32, 0.4, 0), 0.14, 0.07, 0.08, 0.1, HALL_TILE, 0.06, HF, 3, 4)
+	if tier >= 1:
+		box(Vector3(0, 0.06, 0.0), 0.1, 0.08, 0.06, C_WOOD)
+		cyl(Vector3(0, 0.06, 0.2), 0.07, 0.1, C_BRONZE, 8, 0.09)
+	if tier >= 2:
+		roof(g + Vector3(0, 0.62, 0), 0.16, 0.07, 0.08, 0.14, HALL_TILE, 0.06, HF, 3, 4)
+
+
+## 2 碑林：四面围墙内整齐碑阵，正中大碑亭；中阶围墙加瓦；高阶碑亭重檐。
+static func _k_merit2(tier: int) -> void:
+	platform(Vector3.ZERO, 0.88, 0.05, 0.88, HALL_STONE_D, false)
+	for r in 3:
+		for i in 5:
+			var x := lerpf(-0.6, 0.6, i / 4.0)
+			var z := -0.55 + r * 0.55
+			if absf(x) < 0.1 and r == 1:
+				continue
+			_stele(Vector3(x, 0.05, z), 1.35)
+	_pav(Vector3(0, 0.05, 0.0), 0.2, 0.5)
+	_stele(Vector3(0, 0.05, 0.0), 1.6)
+	box(Vector3(0, 0.05, -0.86), 0.86, 0.18, 0.02, HALL_WALL)
+	for sx in [-1.0, 1.0]:
+		box(Vector3(sx * 0.86, 0.05, 0), 0.02, 0.18, 0.86, HALL_WALL)
+	if tier >= 1:
+		box(Vector3(0, 0.23, -0.86), 0.88, 0.02, 0.04, HALL_TILE)
+		for sx in [-1.0, 1.0]:
+			box(Vector3(sx * 0.86, 0.23, 0), 0.04, 0.02, 0.88, HALL_TILE)
+	if tier >= 2:
+		roof(Vector3(0, 0.62, 0), 0.16, 0.16, 0.12, 0.0, HALL_TILE, 0.08, HF, 3, 4)
+
+
+# ---------- 执法堂 ----------
+## 0 森严大堂：深色墙、高门槛、门前两列戒尺石柱；中阶加院门；高阶加两侧望楼。
+static func _k_law0(tier: int) -> void:
+	platform(Vector3.ZERO, 0.88, 0.1, 0.84, HALL_STONE_D, true)
+	_hb(Vector3(0, 0.1, -0.3), 0.62, 0.36, 0.46, DARK_WALL, 0.56, C_TILE_B, 5, 0.28)
+	for i in 3:
+		for sx in [-1.0, 1.0]:
+			box(Vector3(sx * 0.36, 0.1, 0.2 + i * 0.18), 0.03, 0.3, 0.03, HALL_STONE)
+	if tier >= 1:
+		var g := Vector3(0, 0.1, 0.78)
+		for sx in [-1.0, 1.0]:
+			box(g + Vector3(sx * 0.2, 0, 0), 0.04, 0.4, 0.04, DARK_WALL)
+		box(g + Vector3(0, 0.4, 0), 0.26, 0.05, 0.06, C_TILE_B)
+	if tier >= 2:
+		for sx in [-1.0, 1.0]:
+			var t := Vector3(sx * 0.74, 0.1, 0.55)
+			box(t, 0.1, 0.6, 0.1, DARK_WALL)
+			_pav(t + Vector3(0, 0.6, 0), 0.08, 0.18, C_TILE_B)
+
+
+## 1 刑台：广场中央方台立四根铁柱，后为黑瓦堂；中阶台挂铁链；高阶堂前加鼓。
+static func _k_law1(tier: int) -> void:
+	platform(Vector3.ZERO, 0.88, 0.05, 0.88, HALL_STONE_D, false)
+	_hb(Vector3(0, 0.05, -0.6), 0.6, 0.2, 0.4, DARK_WALL, 0.6, C_TILE_B, 5, 0.22)
+	platform(Vector3(0, 0.05, 0.25), 0.36, 0.1, 0.36, HALL_STONE, true)
+	for sx in [-1.0, 1.0]:
+		for sz in [-1.0, 1.0]:
+			cyl(Vector3(sx * 0.28, 0.15, 0.25 + sz * 0.28), 0.025, 0.5, Color(0.22, 0.22, 0.25), 6)
+	if tier >= 1:
+		for sx in [-1.0, 1.0]:
+			for k in 5:
+				box(Vector3(sx * 0.28, 0.62 - k * 0.04, 0.25 + lerpf(-0.24, 0.24, k / 4.0)), 0.006, 0.012, 0.02, Color(0.3, 0.3, 0.33))
+	if tier >= 2:
+		var d := Vector3(0.7, 0.05, 0.3)
+		cyl(d, 0.012, 0.24, C_WOOD, 4)
+		cyl(d + Vector3(0, 0.24, 0), 0.1, 0.12, RED_WALL.darkened(0.3), 10)
+
+
+## 2 戒律塔：方形四层黑塔，底层围以回廊；中阶五层；高阶加塔刹。
+static func _k_law2(tier: int) -> void:
+	platform(Vector3.ZERO, 0.76, 0.1, 0.76, HALL_STONE_D, true)
+	for i in 4:
+		var x := lerpf(-0.56, 0.56, i / 3.0)
+		cyl(Vector3(x, 0.1, 0.56), 0.02, 0.28, HALL_COL, 5)
+		cyl(Vector3(x, 0.1, -0.56), 0.02, 0.28, HALL_COL, 5)
+	box(Vector3(0, 0.38, 0), 0.62, 0.03, 0.62, C_TILE_B)
+	var y := 0.1
+	var s := 0.4
+	for f in 4 + mini(tier, 1):
+		var h := 0.34 - f * 0.03
+		box(Vector3(0, y, 0), s, h, s, DARK_WALL if f % 2 == 0 else Color(0.36, 0.34, 0.32))
+		box(Vector3(0, y + h * 0.25, s + 0.005), 0.06, h * 0.5, 0.005, C_FIRE, true)
+		roof(Vector3(0, y + h, 0), s + 0.12, s + 0.12, 0.1, 0.0 if f < 3 + mini(tier, 1) else 0.0, C_TILE_B, 0.12, HF, 3, 4)
+		y += h + 0.1
+		s *= 0.84
+	if tier >= 2:
+		cyl(Vector3(0, y, 0), 0.014, 0.3, HALL_GOLD, 5)
+
+
+# ---------- 祖师堂 ----------
+## 0 祖师堂：庑殿顶正堂（金边）+ 门前大香炉 + 两侧古柏位；中阶加月台；高阶重檐。
+static func _k_ancestor0(tier: int) -> void:
+	platform(Vector3.ZERO, 0.88, 0.14, 0.82, HALL_STONE, true)
+	var c := Vector3(0, 0.14, -0.2)
+	box(c, 0.6, 0.46, 0.36, RED_WALL)
+	for i in 6:
+		cyl(c + Vector3(lerpf(-0.58, 0.58, i / 5.0), 0, 0.37), 0.028, 0.46, HALL_COL, 6)
+	box(c + Vector3(0, 0.06, 0.365), 0.36, 0.34, 0.008, C_LATTICE)
+	roof(c + Vector3(0, 0.46, 0), 0.78, 0.54, 0.3, 0.6, HALL_TILE, 0.16, HF, 5, 6, true)
+	cyl(Vector3(0, 0.14, 0.5), 0.1, 0.14, C_BRONZE, 8, 0.12)
+	cyl(Vector3(0, 0.28, 0.5), 0.12, 0.03, C_BRONZE.darkened(0.2), 8)
+	for k in 3:
+		cyl(Vector3(-0.03 + k * 0.03, 0.31, 0.5), 0.004, 0.08, Color(0.6, 0.3, 0.2), 3)
+	if tier >= 1:
+		platform(Vector3(0, 0.14, 0.36), 0.5, 0.04, 0.14, HALL_STONE_D, false)
+	if tier >= 2:
+		box(c + Vector3(0, 0.62, 0), 0.46, 0.16, 0.24, RED_WALL)
+		roof(c + Vector3(0, 0.78, 0), 0.62, 0.4, 0.24, 0.46, HALL_TILE, 0.14, HF, 4, 5, true)
+
+
+## 1 祖师塔院：七级密檐砖塔居中，前设供台；中阶塔前两碑；高阶塔基加围栏和塔刹。
+static func _k_ancestor1(tier: int) -> void:
+	platform(Vector3.ZERO, 0.8, 0.08, 0.8, HALL_STONE, true)
+	cyl(Vector3(0, 0.08, -0.1), 0.42, 0.1, HALL_STONE_D, 8)
+	var y := 0.18
+	cyl(Vector3(0, y, -0.1), 0.3, 0.32, C_WALL, 8)
+	box(Vector3(0, y + 0.04, 0.19), 0.06, 0.16, 0.01, C_WOOD.darkened(0.3))
+	y += 0.32
+	var r := 0.34
+	for f in 7:
+		cyl(Vector3(0, y, -0.1), r, 0.03, HALL_TILE, 8)
+		cyl(Vector3(0, y + 0.03, -0.1), r * 0.82, 0.07, C_WALL.darkened(0.05), 8)
+		y += 0.1
+		r *= 0.9
+	cyl(Vector3(0, y, -0.1), r, 0.12, HALL_TILE, 8, 0.02)
+	box(Vector3(0, 0.08, 0.5), 0.2, 0.12, 0.08, HALL_STONE_D)
+	cyl(Vector3(0, 0.2, 0.5), 0.05, 0.06, C_BRONZE, 8)
+	if tier >= 1:
+		for sx in [-1.0, 1.0]:
+			_stele(Vector3(sx * 0.5, 0.08, 0.4), 1.0)
+	if tier >= 2:
+		for i in 16:
+			var a := TAU * i / 16.0
+			cyl(Vector3(cos(a) * 0.46, 0.18, -0.1 + sin(a) * 0.46), 0.008, 0.08, HALL_STONE, 4)
+		cyl(Vector3(0, y + 0.1, -0.1), 0.012, 0.28, HALL_GOLD, 5)
+
+
+## 2 崖前祠：依石台的深檐祠堂，两侧石阙；中阶加长明灯；高阶祠后加镇山石与松。
+static func _k_ancestor2(tier: int) -> void:
+	platform(Vector3.ZERO, 0.88, 0.06, 0.86, HALL_STONE_D, false)
+	platform(Vector3(0, 0.06, -0.3), 0.66, 0.16, 0.5, HALL_STONE, true)
+	_hb(Vector3(0, 0.22, -0.4), 0.48, 0.3, 0.42, RED_WALL, 0.46, HALL_TILE, 5, 0.3)
+	for sx in [-1.0, 1.0]:
+		var q := Vector3(sx * 0.62, 0.06, 0.5)
+		box(q, 0.09, 0.5, 0.09, HALL_STONE)
+		roof(q + Vector3(0, 0.5, 0), 0.15, 0.15, 0.08, 0.0, HALL_TILE, 0.06, HF, 3, 4)
+	if tier >= 1:
+		for sx in [-1.0, 1.0]:
+			box(Vector3(sx * 0.3, 0.22, 0.12), 0.04, 0.2, 0.04, HALL_STONE)
+			box(Vector3(sx * 0.3, 0.42, 0.12), 0.035, 0.05, 0.035, C_FIRE, true)
+	if tier >= 2:
+		rock(Vector3(-0.66, 0.06, -0.7), 0.16, 0.4, 3.0, C_ROCK)
+		cyl(Vector3(0.68, 0.06, -0.7), 0.025, 0.5, C_WOOD, 5)
+		sphere(Vector3(0.68, 0.6, -0.7), 0.16, Color(0.22, 0.36, 0.26), Vector3(1, 0.6, 1), 4, 7)
+
+
+# ---------- 灵兽园 ----------
+## 0 栏舍：木栅围场 + 草顶兽棚 + 食槽水槽；中阶加料仓；高阶加瞭望台。
+static func _k_beast0(tier: int) -> void:
+	platform(Vector3.ZERO, 0.9, 0.03, 0.9, Color(0.42, 0.44, 0.3), false)
+	for i in 10:
+		var t := lerpf(-0.86, 0.86, i / 9.0)
+		for v in [Vector3(t, 0.03, 0.86), Vector3(t, 0.03, -0.86), Vector3(-0.86, 0.03, t), Vector3(0.86, 0.03, t)]:
+			cyl(v, 0.016, 0.24, C_WOOD, 4)
+	for v in [[Vector3(0, 0.2, 0.86), 0.86, 0.01], [Vector3(0, 0.2, -0.86), 0.86, 0.01]]:
+		box(v[0], v[1], 0.015, v[2], C_WOOD)
+	box(Vector3(-0.86, 0.2, 0), 0.01, 0.015, 0.86, C_WOOD)
+	box(Vector3(0.86, 0.2, 0), 0.01, 0.015, 0.86, C_WOOD)
+	var s := Vector3(0, 0.03, -0.58)
+	for i in 4:
+		cyl(s + Vector3(lerpf(-0.5, 0.5, i / 3.0), 0, 0.16), 0.022, 0.32, C_WOOD, 5)
+	box(s + Vector3(0, 0, -0.14), 0.52, 0.32, 0.02, C_WOOD_L)
+	roof(s + Vector3(0, 0.32, 0), 0.62, 0.26, 0.16, 0.9, Color(0.62, 0.5, 0.3), 0.04, C_WOOD, 3, 4)
+	box(Vector3(0.4, 0.03, 0.2), 0.2, 0.06, 0.06, C_WOOD)
+	box(Vector3(0.4, 0.09, 0.2), 0.18, 0.004, 0.05, Color(0.55, 0.6, 0.35))
+	box(Vector3(-0.4, 0.03, 0.2), 0.16, 0.06, 0.06, HALL_STONE)
+	box(Vector3(-0.4, 0.09, 0.2), 0.14, 0.004, 0.05, Color(0.25, 0.38, 0.45))
+	if tier >= 1:
+		cyl(Vector3(0.68, 0.03, -0.6), 0.12, 0.3, C_WOOD_L, 8)
+		cyl(Vector3(0.68, 0.33, -0.6), 0.15, 0.14, Color(0.62, 0.5, 0.3), 8, 0.01)
+	if tier >= 2:
+		var t2 := Vector3(-0.7, 0.03, 0.66)
+		for sx in [-1.0, 1.0]:
+			for sz in [-1.0, 1.0]:
+				cyl(t2 + Vector3(sx * 0.08, 0, sz * 0.08), 0.014, 0.6, C_WOOD, 4)
+		box(t2 + Vector3(0, 0.6, 0), 0.12, 0.02, 0.12, C_WOOD)
+		roof(t2 + Vector3(0, 0.7, 0), 0.15, 0.15, 0.1, 0.0, Color(0.62, 0.5, 0.3), 0.04, C_WOOD, 3, 4)
+
+
+## 1 灵泉石窟：假山石窟 + 洞前一汪灵泉 + 石桥；中阶泉边加灵晶；高阶山顶加小亭。
+static func _k_beast1(tier: int) -> void:
+	platform(Vector3.ZERO, 0.88, 0.03, 0.88, Color(0.4, 0.44, 0.32), false)
+	rock(Vector3(-0.3, 0.03, -0.45), 0.42, 0.62, 1.0, C_ROCK)
+	rock(Vector3(0.35, 0.03, -0.55), 0.32, 0.44, 2.0, C_ROCK.darkened(0.1))
+	box(Vector3(-0.25, 0.03, -0.05), 0.12, 0.18, 0.01, Color(0.08, 0.07, 0.06))
+	cyl(Vector3(0.2, 0.03, 0.35), 0.36, 0.012, Color(0.2, 0.4, 0.42), 16)
+	ring(Vector3(0.2, 0.03, 0.35), 0.36, 0.05, HALL_STONE_D, 18, false, 0.03)
+	box(Vector3(0.2, 0.07, 0.35), 0.05, 0.02, 0.42, HALL_STONE)
+	if tier >= 1:
+		_crystals(Vector3(-0.3, 0.03, 0.5), 1.0, 5)
+		_crystals(Vector3(0.62, 0.03, 0.1), 0.8, 4)
+	if tier >= 2:
+		_pav(Vector3(-0.3, 0.62, -0.45), 0.1, 0.24)
+
+
+## 2 鹤苑：圆形鸟笼架（竹篾穹顶）+ 栖木 + 池塘；中阶加水榭；高阶穹顶加金顶。
+static func _k_beast2(tier: int) -> void:
+	platform(Vector3.ZERO, 0.88, 0.04, 0.88, HALL_STONE, false)
+	var c := Vector3(-0.15, 0.04, -0.15)
+	for i in 12:
+		var a := TAU * i / 12.0
+		cyl(c + Vector3(cos(a) * 0.52, 0, sin(a) * 0.52), 0.012, 0.5, C_WOOD_L, 4)
+	ring(c + Vector3(0, 0.5, 0), 0.52, 0.02, C_WOOD, 24, false, 0.02)
+	for k in 3:
+		var rr := 0.52 * cos((k + 1) * 0.4)
+		ring(c + Vector3(0, 0.5 + sin((k + 1) * 0.4) * 0.3, 0), rr, 0.012, C_WOOD_L, 20, false, 0.012)
+	for i in 3:
+		box(c + Vector3(-0.2 + i * 0.2, 0.2 + i * 0.06, 0), 0.12, 0.012, 0.012, C_WOOD)
+	cyl(Vector3(0.55, 0.04, 0.55), 0.26, 0.01, Color(0.2, 0.4, 0.42), 14)
+	if tier >= 1:
+		_pav(Vector3(0.6, 0.04, 0.6), 0.12, 0.28)
+	if tier >= 2:
+		sphere(c + Vector3(0, 0.82, 0), 0.06, HALL_GOLD, Vector3(1, 1.3, 1), 4, 6)
+
+
+# ---------- 洞府 ----------
+## 0 石洞府：山石堆叠，正面凿门，门前石阶与石灯；中阶门楣加瓦檐；高阶山顶加松。
+static func _k_cave0(tier: int) -> void:
+	platform(Vector3.ZERO, 0.88, 0.03, 0.88, HALL_STONE_D, false)
+	rock(Vector3(0, 0.03, -0.25), 0.66, 0.8, 4.0, C_ROCK)
+	rock(Vector3(-0.55, 0.03, -0.55), 0.3, 0.46, 5.0, C_ROCK.darkened(0.08))
+	box(Vector3(0, 0.03, 0.3), 0.14, 0.28, 0.02, Color(0.08, 0.07, 0.06))
+	box(Vector3(0, 0.03, 0.31), 0.18, 0.04, 0.03, HALL_STONE)
+	for k in 3:
+		box(Vector3(0, 0.03, 0.42 + k * 0.08), 0.2, 0.04 - k * 0.012, 0.04, HALL_STONE)
+	for sx in [-1.0, 1.0]:
+		box(Vector3(sx * 0.34, 0.03, 0.5), 0.035, 0.18, 0.035, HALL_STONE)
+		box(Vector3(sx * 0.34, 0.21, 0.5), 0.03, 0.04, 0.03, C_FIRE, true)
+	if tier >= 1:
+		roof(Vector3(0, 0.33, 0.32), 0.24, 0.08, 0.07, 0.2, HALL_TILE, 0.06, HF, 3, 4)
+		box(Vector3(0, 0.3, 0.33), 0.08, 0.03, 0.006, C_GOLD)
+	if tier >= 2:
+		cyl(Vector3(0.25, 0.7, -0.3), 0.02, 0.3, C_WOOD, 5)
+		sphere(Vector3(0.25, 1.0, -0.3), 0.14, Color(0.22, 0.36, 0.26), Vector3(1.3, 0.5, 1), 4, 7)
+
+
+## 1 崖壁洞府：直立石崖凿出廊柱门面；中阶崖下加清池；高阶崖上加小阁。
+static func _k_cave1(tier: int) -> void:
+	platform(Vector3.ZERO, 0.88, 0.04, 0.88, HALL_STONE_D, false)
+	box(Vector3(0, 0.04, -0.55), 0.8, 0.9, 0.3, C_ROCK)
+	rock(Vector3(-0.6, 0.04, -0.6), 0.32, 1.05, 6.0, C_ROCK.darkened(0.06))
+	rock(Vector3(0.6, 0.04, -0.62), 0.3, 0.98, 7.0, C_ROCK.darkened(0.12))
+	box(Vector3(0, 0.04, -0.25), 0.36, 0.46, 0.01, Color(0.36, 0.34, 0.32))
+	for i in 4:
+		cyl(Vector3(lerpf(-0.3, 0.3, i / 3.0), 0.04, -0.22), 0.026, 0.42, HALL_STONE, 6)
+	box(Vector3(0, 0.46, -0.22), 0.36, 0.05, 0.04, HALL_STONE)
+	box(Vector3(0, 0.04, -0.245), 0.1, 0.3, 0.008, Color(0.08, 0.07, 0.06))
+	if tier >= 1:
+		cyl(Vector3(0.45, 0.04, 0.4), 0.24, 0.01, Color(0.2, 0.4, 0.42), 14)
+		ring(Vector3(0.45, 0.04, 0.4), 0.24, 0.03, HALL_STONE, 16, false, 0.02)
+	if tier >= 2:
+		_hb(Vector3(0, 0.94, -0.55), 0.24, 0.16, 0.2, C_WOOD_L, 0.2, HALL_TILE, 3, 0.14)
+
+
+## 2 石上庐：巨石台上筑小庐，石阶盘上；中阶加竹丛；高阶巨石边挂瀑。
+static func _k_cave2(tier: int) -> void:
+	platform(Vector3.ZERO, 0.88, 0.03, 0.88, HALL_STONE_D, false)
+	rock(Vector3(0, 0.03, -0.15), 0.62, 0.42, 8.0, C_ROCK)
+	box(Vector3(0, 0.36, -0.18), 0.46, 0.06, 0.38, HALL_STONE)
+	_hb(Vector3(0, 0.42, -0.24), 0.32, 0.22, 0.28, HALL_WALL, 0.28, HALL_TILE, 4, 0.18)
+	for k in 5:
+		box(Vector3(0.5 - k * 0.04, 0.03 + k * 0.07, 0.42 - k * 0.1), 0.1, 0.06, 0.05, HALL_STONE)
+	if tier >= 1:
+		for i in 6:
+			cyl(Vector3(-0.66 + (i % 3) * 0.05, 0.03, 0.5 + (i / 3) * 0.06), 0.01, 0.4 + 0.08 * (i % 2), Color(0.4, 0.55, 0.3), 4)
+	if tier >= 2:
+		box(Vector3(-0.55, 0.06, -0.4), 0.06, 0.34, 0.004, Color(0.7, 0.85, 0.9), true)
+		cyl(Vector3(-0.55, 0.03, -0.28), 0.12, 0.01, Color(0.2, 0.4, 0.42), 10)
+
+
+# ---------- 灵石矿 ----------
+## 0 矿洞口：山石中木框矿门 + 铁轨矿车 + 灵晶露头；中阶加卷扬架；高阶加工棚。
+static func _k_mine0(tier: int) -> void:
+	platform(Vector3.ZERO, 0.88, 0.03, 0.88, HALL_STONE_D, false)
+	rock(Vector3(0, 0.03, -0.42), 0.6, 0.66, 9.0, C_ROCK)
+	box(Vector3(0, 0.03, -0.02), 0.16, 0.3, 0.02, Color(0.07, 0.06, 0.05))
+	for sx in [-1.0, 1.0]:
+		box(Vector3(sx * 0.17, 0.03, 0.0), 0.025, 0.32, 0.025, C_WOOD)
+	box(Vector3(0, 0.33, 0.0), 0.21, 0.03, 0.03, C_WOOD)
+	for sx in [-1.0, 1.0]:
+		box(Vector3(sx * 0.07, 0.035, 0.4), 0.006, 0.006, 0.42, Color(0.3, 0.3, 0.32))
+	for k in 6:
+		box(Vector3(0, 0.03, 0.05 + k * 0.14), 0.1, 0.006, 0.014, C_WOOD)
+	box(Vector3(0, 0.05, 0.55), 0.08, 0.07, 0.1, C_WOOD.darkened(0.1))
+	_crystals(Vector3(0, 0.11, 0.55), 0.5, 4)
+	_crystals(Vector3(-0.5, 0.03, 0.1), 1.0, 5)
+	_crystals(Vector3(0.55, 0.03, -0.05), 0.8, 4)
+	if tier >= 1:
+		var f := Vector3(0.55, 0.03, 0.5)
+		for sx in [-1.0, 1.0]:
+			box(f + Vector3(sx * 0.1, 0, 0), 0.015, 0.4, 0.015, C_WOOD)
+		box(f + Vector3(0, 0.4, 0), 0.12, 0.02, 0.02, C_WOOD)
+		cyl(f + Vector3(0, 0.3, 0), 0.004, 0.1, Color(0.6, 0.55, 0.4), 3)
+	if tier >= 2:
+		var s := Vector3(-0.55, 0.03, 0.6)
+		for sx in [-1.0, 1.0]:
+			cyl(s + Vector3(sx * 0.2, 0, 0.1), 0.016, 0.3, C_WOOD, 4)
+		box(s + Vector3(0, 0, -0.1), 0.2, 0.3, 0.02, C_WOOD_L)
+		roof(s + Vector3(0, 0.3, 0), 0.26, 0.16, 0.1, 0.3, C_TILE_B, 0.04, C_WOOD, 3, 4)
+
+
+## 1 露天矿坑：四周堆土石埂、两级台阶状坑壁、坑底灵晶 + 木吊杆；中阶加栈道；高阶加第二吊杆和灯。
+static func _k_mine1(tier: int) -> void:
+	platform(Vector3.ZERO, 0.9, 0.03, 0.9, HALL_STONE_D, false)
+	cyl(Vector3(0, 0.03, 0), 0.34, 0.004, Color(0.24, 0.22, 0.2), 16)
+	for k in 2:
+		var o := 0.86 - k * 0.2
+		var w := 0.12
+		var h := 0.26 - k * 0.12
+		var col := C_ROCK.darkened(0.06 * k)
+		box(Vector3(0, 0.03, -o + w), o, h, w, col)
+		box(Vector3(0, 0.03, o - w), o, h, w, col)
+		box(Vector3(-o + w, 0.03, 0), w, h, o - 2.0 * w, col)
+		box(Vector3(o - w, 0.03, 0), w, h, o - 2.0 * w, col)
+	_crystals(Vector3(0, 0.03, 0), 1.4, 6)
+	_crystals(Vector3(-0.3, 0.03, 0.25), 0.8, 4)
+	var d := Vector3(0.66, 0.29, -0.66)
+	cyl(d, 0.025, 0.6, C_WOOD, 5)
+	set_xf(Transform3D(Basis(Vector3.FORWARD, 0.9).rotated(Vector3.UP, 0.8), d + Vector3(0, 0.5, 0)))
+	box(Vector3.ZERO, 0.012, 0.7, 0.012, C_WOOD)
+	set_xf(Transform3D.IDENTITY)
+	box(Vector3(-0.66, 0.29, 0.66), 0.1, 0.06, 0.08, C_WOOD)
+	if tier >= 1:
+		for k in 5:
+			box(Vector3(-0.3 + k * 0.08, 0.06 + k * 0.045, 0.62 - k * 0.0), 0.05, 0.012, 0.04, C_WOOD_L)
+	if tier >= 2:
+		cyl(Vector3(-0.66, 0.29, -0.66), 0.025, 0.5, C_WOOD, 5)
+		box(Vector3(-0.66, 0.79, -0.66), 0.03, 0.04, 0.03, C_FIRE, true)
+		box(Vector3(0.66, 0.29, 0.66), 0.03, 0.25, 0.03, HALL_STONE)
+		box(Vector3(0.66, 0.54, 0.66), 0.03, 0.04, 0.03, C_FIRE, true)
+
+
+## 2 晶脉工棚：巨大灵晶露头旁的瓦顶工棚 + 碎晶堆 + 筛台；中阶加货架；高阶晶脉更高并加灵光。
+static func _k_mine2(tier: int) -> void:
+	platform(Vector3.ZERO, 0.88, 0.05, 0.86, HALL_STONE, false)
+	rock(Vector3(-0.4, 0.05, -0.4), 0.42, 0.5, 11.0, C_ROCK)
+	_crystals(Vector3(-0.4, 0.4, -0.4), 1.6 + 0.4 * tier, 6)
+	var s := Vector3(0.38, 0.05, -0.1)
+	for sx in [-1.0, 1.0]:
+		for sz in [-1.0, 1.0]:
+			cyl(s + Vector3(sx * 0.3, 0, sz * 0.24), 0.022, 0.36, C_WOOD, 5)
+	roof(s + Vector3(0, 0.36, 0), 0.4, 0.34, 0.16, 0.5, C_TILE_B, 0.06, C_WOOD, 3, 4)
+	box(s + Vector3(0, 0.05, 0), 0.2, 0.12, 0.1, C_WOOD_L)
+	for i in 5:
+		box(Vector3(-0.2 + i * 0.1, 0.05, 0.55), 0.04, 0.03 + 0.01 * (i % 3), 0.04, C_QI.darkened(0.3), true)
+	if tier >= 1:
+		var r := Vector3(0.66, 0.05, 0.5)
+		box(r, 0.03, 0.34, 0.16, C_WOOD)
+		for k in 3:
+			box(r + Vector3(-0.03, 0.06 + k * 0.1, 0), 0.004, 0.02, 0.12, C_QI.darkened(0.2), true)
+	if tier >= 2:
+		ring(Vector3(-0.4, 0.06, -0.4), 0.48, 0.02, C_QI, 24, true, 0.004)
+
+
+# ---------- 山门 ----------
+## 0 三间石牌坊：四柱三间三楼；中阶柱前石狮基座；高阶五楼加夹杆石。
+static func _k_shanmen0(tier: int) -> void:
+	platform(Vector3.ZERO, 0.9, 0.04, 0.3, HALL_STONE, false)
+	for x in [-0.72, -0.26, 0.26, 0.72]:
+		box(Vector3(x, 0.04, 0), 0.04, 0.8 if absf(x) < 0.5 else 0.62, 0.04, HALL_STONE)
+		if tier >= 2:
+			box(Vector3(x, 0.04, 0), 0.07, 0.16, 0.08, HALL_STONE_D)
+	box(Vector3(0, 0.68, 0), 0.3, 0.1, 0.035, HALL_STONE_D)
+	box(Vector3(0, 0.7, 0.036), 0.14, 0.06, 0.006, C_GOLD)
+	roof(Vector3(0, 0.84, 0), 0.38, 0.1, 0.12, 0.34, HALL_TILE, 0.1, HF, 3, 4)
+	for sx in [-1.0, 1.0]:
+		box(Vector3(sx * 0.49, 0.52, 0), 0.24, 0.07, 0.03, HALL_STONE_D)
+		roof(Vector3(sx * 0.49, 0.62, 0), 0.3, 0.09, 0.1, 0.26, HALL_TILE, 0.08, HF, 3, 4)
+	if tier >= 1:
+		for sx in [-1.0, 1.0]:
+			box(Vector3(sx * 0.26, 0.04, 0.22), 0.07, 0.08, 0.07, HALL_STONE_D)
+	if tier >= 2:
+		box(Vector3(0, 0.96, 0), 0.14, 0.06, 0.03, HALL_STONE_D)
+		roof(Vector3(0, 1.02, 0), 0.2, 0.08, 0.08, 0.16, HALL_TILE, 0.08, HF, 3, 4)
+
+
+## 1 门楼：砖台开拱门，台上歇山门楼，两翼矮墙；中阶门钉朱门与灯；高阶门楼重檐。
+static func _k_shanmen1(tier: int) -> void:
+	platform(Vector3.ZERO, 0.9, 0.04, 0.36, HALL_STONE, false)
+	box(Vector3(0, 0.04, 0), 0.42, 0.44, 0.26, HALL_STONE)
+	box(Vector3(0, 0.04, 0.262), 0.13, 0.3, 0.006, Color(0.1, 0.08, 0.06))
+	for sx in [-1.0, 1.0]:
+		box(Vector3(sx * 0.68, 0.04, 0), 0.24, 0.26, 0.05, RED_WALL)
+		box(Vector3(sx * 0.68, 0.3, 0), 0.26, 0.03, 0.08, HALL_TILE)
+	_hb(Vector3(0, 0.48, 0), 0.34, 0.2, 0.22, RED_WALL, 0.3, HALL_TILE, 4, 0.2)
+	if tier >= 1:
+		box(Vector3(0, 0.04, 0.266), 0.12, 0.28, 0.004, RED_WALL.darkened(0.1))
+		lanterns(Vector3(0, 0.04, 0), 0.2, 0.3, 0.38, 2)
+	if tier >= 2:
+		box(Vector3(0, 0.9, 0), 0.24, 0.12, 0.14, RED_WALL)
+		roof(Vector3(0, 1.02, 0), 0.36, 0.24, 0.16, 0.26, HALL_TILE, 0.12, HF, 3, 4)
+
+
+## 2 双楼门：左右两座方楼，中间木牌门；中阶方楼加腰檐；高阶两楼间加飞廊。
+static func _k_shanmen2(tier: int) -> void:
+	platform(Vector3.ZERO, 0.9, 0.04, 0.34, HALL_STONE, false)
+	for sx in [-1.0, 1.0]:
+		var q := Vector3(sx * 0.62, 0.04, 0)
+		box(q, 0.18, 0.62, 0.18, HALL_STONE)
+		box(q + Vector3(0, 0.62, 0), 0.14, 0.2, 0.14, RED_WALL)
+		roof(q + Vector3(0, 0.82, 0), 0.24, 0.24, 0.16, 0.0, HALL_TILE, 0.12, HF, 3, 4)
+		if tier >= 1:
+			roof(q + Vector3(0, 0.44, 0), 0.24, 0.24, 0.06, 0.2, HALL_TILE, 0.06, HF, 3, 4)
+	for sx in [-1.0, 1.0]:
+		cyl(Vector3(sx * 0.24, 0.04, 0), 0.03, 0.58, HALL_COL, 6)
+	box(Vector3(0, 0.5, 0), 0.28, 0.05, 0.03, C_WOOD.darkened(0.2))
+	box(Vector3(0, 0.51, 0.031), 0.12, 0.03, 0.005, C_GOLD)
+	roof(Vector3(0, 0.62, 0), 0.34, 0.08, 0.1, 0.3, HALL_TILE, 0.08, HF, 3, 4)
+	if tier >= 2:
+		box(Vector3(0, 0.8, 0), 0.44, 0.03, 0.08, C_WOOD)
+		for i in 9:
+			cyl(Vector3(lerpf(-0.42, 0.42, i / 8.0), 0.83, 0.07), 0.006, 0.07, C_WOOD.darkened(0.2), 4)
 
 
 ## 灵官殿（2 格）：前出抱厦的红墙大殿

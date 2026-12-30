@@ -1782,7 +1782,10 @@ func _bad_color() -> Color:
 	return Color("ffb26b") if AppSettings.get_b("colorblind") else Color("edba8c")
 
 
-const WHATS_NEW := """8.90.0 重制（续）：
+const WHATS_NEW := """8.91.0 重制（续）：
+· 其余十种建筑全部换成自制三款：钟楼、灵官殿、传功殿、功德堂、执法堂、祖师堂、灵兽园、洞府、灵石矿、山门，每款三档
+
+8.90.0 重制（续）：
 · 藏经阁改为自制三款（重楼、书院、八角经塔），演武场改为自制三款（木桩场、石台演武、射圃），各三档
 
 8.89.0 重制（续）：
