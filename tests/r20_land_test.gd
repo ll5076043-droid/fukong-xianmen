@@ -82,10 +82,11 @@ func run() -> void:
 		ok("glb_" + k, m != null and absf(maxf(m.get_aabb().size.x, m.get_aabb().size.z) - 1.0) < 0.02 and absf(m.get_aabb().position.y) < 0.02)
 	# 弟子居舍三种轮换；主殿到第三档换楼阁
 	var SectView: GDScript = load("res://scenes/sect.gd")
+	# 重制 M2：弟子舍改为自制三款，按编号轮换（不再走实景模型）
 	var vs3 := {}
 	for id in 6:
-		vs3[SectView.variant_of("dorm", 1, id)] = true
-	ok("dorm_variety", vs3.size() == 6, str(vs3.keys()))
+		vs3[SectView.arch_kind("dorm", id)] = true
+	ok("dorm_variety", vs3.size() == 3 and SectView.variant_of("dorm", 1, 0) == "", str(vs3.keys()))
 	# 重制 M1-C：主殿改用自制分模块殿宇（ArchGen），各档都不走 GLB 轮换
 	ok("hall_low", SectView.variant_of("hall", 1, 0) == "")
 	ok("hall_mid", SectView.variant_of("hall", 3, 0) == "")

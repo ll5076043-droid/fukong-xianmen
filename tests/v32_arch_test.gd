@@ -75,7 +75,7 @@ func run() -> void:
 			var gk: String = sect.get_script().variant_of(str(b["type"]), int(b["lvl"]), int(b["id"]))
 			if arch_b.is_empty() and gk == "" and sect.get_script().variant_of(str(b["type"]), 5, int(b["id"])) == "":
 				arch_b = b
-			var want: Mesh = GlbKit.mesh(gk) if gk != "" else ArchGen.mesh(b["type"], ArchGen.tier_of(int(b["lvl"])))
+			var want: Mesh = GlbKit.mesh(gk) if gk != "" else ArchGen.mesh(sect.get_script().arch_kind(str(b["type"]), int(b["id"])), ArchGen.tier_of(int(b["lvl"])))
 			if node.mesh != want:
 				wrong.append(b["type"])
 			var p: Vector3 = node.position

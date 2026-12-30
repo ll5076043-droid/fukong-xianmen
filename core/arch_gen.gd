@@ -7,7 +7,7 @@ extends RefCounted
 
 const KINDS := ["hall", "dorm", "market", "corridor", "merit", "law", "library", "lingguan", "chuangong", "ancestor",
 	"bell", "shanmen", "gate", "shield", "pillar", "array", "train", "arena", "tele", "mine", "alchemy", "forge",
-	"mystic", "resonance", "cave", "crystal", "beast"]
+	"mystic", "resonance", "cave", "crystal", "beast", "dorm0", "dorm1", "dorm2"]
 
 # 配色
 const C_STONE := Color(0.72, 0.69, 0.63)
@@ -581,6 +581,100 @@ static func _k_dorm(tier: int) -> void:
 	box(Vector3(0.85, 0.32, 0.35), 0.07, 0.05, 0.53, C_TILE)
 	if tier >= 2:
 		lanterns(Vector3(0, 0.12, -0.1), 0.6, 0.45, ry, 2)
+
+
+## 重制 M2 弟子舍：三款按建筑编号轮换（Sect.arch_kind），每款三档，配色随主殿（青黑瓦、深栗柱、灰青石）。
+## 0 一进小院：三开间正房 + 前院矮墙门楼；中阶加东厢；高阶正房起二层。
+static func _k_dorm0(tier: int) -> void:
+	platform(Vector3(0, 0, -0.3), 0.66, 0.1, 0.4, HALL_STONE_D, false)
+	_dorm_house(Vector3(0, 0.1, -0.3), 0.6, 0.36, 0.58, 4)
+	var ry := 0.1 + 0.58
+	if tier >= 2:
+		walls(Vector3(0, ry + 0.08, -0.3), 0.46, 0.34, 0.28, HALL_WALL, HALL_COL, false, 4)
+		roof(Vector3(0, ry + 0.42, -0.3), 0.62, 0.42, 0.26, 0.6, HALL_TILE, 0.14, Color(0.14, 0.26, 0.27), 5, 6)
+	# 前院：矮墙压瓦 + 门楼
+	for sx in [-1.0, 1.0]:
+		box(Vector3(sx * 0.86, 0, 0.42), 0.04, 0.26, 0.42, HALL_WALL)
+		box(Vector3(sx * 0.86, 0.26, 0.42), 0.07, 0.04, 0.45, HALL_TILE)
+		box(Vector3(sx * 0.5, 0, 0.84), 0.32, 0.26, 0.04, HALL_WALL)
+		box(Vector3(sx * 0.5, 0.26, 0.84), 0.34, 0.04, 0.07, HALL_TILE)
+	for sx in [-1.0, 1.0]:
+		cyl(Vector3(sx * 0.16, 0, 0.84), 0.03, 0.42, HALL_COL, 6)
+	roof(Vector3(0, 0.42, 0.84), 0.26, 0.11, 0.1, 0.3, HALL_TILE, 0.06, C_WOOD.darkened(0.3), 3, 4)
+	box(Vector3(0, 0, 0.42), 0.12, 0.012, 0.4, HALL_STONE)
+	if tier >= 1:
+		_dorm_house(Vector3(0.52, 0, 0.36), 0.26, 0.3, 0.44, 3)
+
+
+## 1 林间木舍：石墩托起的木地台、长坡顶、竹篱；中阶加檐廊坐凳；高阶添侧屋。
+static func _k_dorm1(tier: int) -> void:
+	for x in [-0.55, 0.0, 0.55]:
+		for z in [-0.35, 0.35]:
+			cyl(Vector3(x, 0, z), 0.07, 0.16, HALL_STONE_D, 6, 0.055)
+	box(Vector3(0, 0.16, 0), 0.68, 0.05, 0.46, C_WOOD)
+	box(Vector3(0, 0.21, -0.05), 0.6, 0.5, 0.34, C_WOOD_L)
+	for x in [-0.6, -0.2, 0.2, 0.6]:
+		cyl(Vector3(x, 0.21, 0.32), 0.03, 0.52, HALL_COL, 6)
+	box(Vector3(0, 0.21, 0.3), 0.12, 0.36, 0.012, C_LATTICE)
+	for sx in [-1.0, 1.0]:
+		box(Vector3(sx * 0.38, 0.38, 0.3), 0.12, 0.16, 0.012, C_LATTICE)
+		for k in 3:
+			box(Vector3(sx * 0.38 + (k - 1) * 0.06, 0.38, 0.31), 0.006, 0.16, 0.008, C_WOOD_L)
+	roof(Vector3(0, 0.71, -0.02), 0.76, 0.52, 0.24, 1.15, HALL_TILE.darkened(0.05), 0.08, C_WOOD.darkened(0.2), 5, 6)
+	# 竹篱（前方半圈，留门口）
+	for i in 9:
+		var x := lerpf(-0.9, 0.9, i / 8.0)
+		if absf(x) < 0.2:
+			continue
+		cyl(Vector3(x, 0, 0.82), 0.018, 0.3, Color(0.52, 0.56, 0.32), 5)
+	for sx in [-1.0, 1.0]:
+		box(Vector3(sx * 0.55, 0.2, 0.82), 0.35, 0.012, 0.012, Color(0.48, 0.5, 0.3))
+	box(Vector3(0, 0, 0.55), 0.14, 0.16, 0.05, HALL_STONE)
+	if tier >= 1:
+		box(Vector3(0, 0.21, 0.42), 0.6, 0.12, 0.05, C_WOOD)
+	if tier >= 2:
+		# 侧屋放在前右角，正面看得见
+		platform(Vector3(0.66, 0, 0.5), 0.26, 0.08, 0.24, HALL_STONE_D, false)
+		box(Vector3(0.66, 0.08, 0.5), 0.22, 0.34, 0.2, HALL_WALL)
+		box(Vector3(0.66, 0.08, 0.705), 0.06, 0.24, 0.01, Color(0.42, 0.16, 0.10))
+		roof(Vector3(0.66, 0.42, 0.5), 0.3, 0.28, 0.2, 0.0, HALL_TILE, 0.08, C_WOOD.darkened(0.2), 3, 4)
+
+
+## 2 石基廊屋：条石台基、前出廊、悬一对灯笼；中阶加后罩小屋；高阶两层出平座。
+static func _k_dorm2(tier: int) -> void:
+	platform(Vector3(0, 0, 0), 0.8, 0.16, 0.56, HALL_STONE, true)
+	_dorm_house(Vector3(0, 0.16, -0.08), 0.64, 0.34, 0.6, 5, true, true)
+	var ry := 0.16 + 0.6
+	if tier >= 1:
+		box(Vector3(0, 0, -0.78), 0.4, 0.3, 0.16, HALL_WALL.darkened(0.05))
+		roof(Vector3(0, 0.3, -0.78), 0.5, 0.24, 0.14, 0.5, HALL_TILE, 0.06, C_WOOD.darkened(0.2), 3, 4)
+	if tier >= 2:
+		box(Vector3(0, ry + 0.06, -0.08), 0.58, 0.04, 0.42, C_WOOD)
+		for i in 7:
+			cyl(Vector3(lerpf(-0.56, 0.56, i / 6.0), ry + 0.1, 0.34), 0.012, 0.12, HALL_COL, 4)
+		walls(Vector3(0, ry + 0.1, -0.1), 0.48, 0.32, 0.3, HALL_WALL, HALL_COL, false, 4)
+		roof(Vector3(0, ry + 0.42, -0.1), 0.62, 0.44, 0.26, 0.7, HALL_TILE, 0.14, Color(0.14, 0.26, 0.27), 5, 6)
+	lanterns(Vector3(0, 0.16, -0.08), 0.42, 0.52, ry - 0.02, 2)
+
+
+## 弟子舍共用：一座小屋（墙 + 柱 + 门窗 + 屋顶）。porch 前出一步廊。
+static func _dorm_house(c: Vector3, sx: float, sz: float, h: float, posts: int, roof_on := true, porch := false) -> void:
+	box(c, sx * 0.94, h, sz * 0.9, HALL_WALL)
+	box(c, sx * 0.95, h * 0.18, sz * 0.91, HALL_STONE_D)
+	for i in posts:
+		var x := lerpf(-sx, sx, float(i) / (posts - 1))
+		cyl(c + Vector3(x, 0, sz), 0.035, h, HALL_COL, 6)
+		if porch:
+			cyl(c + Vector3(x, 0, sz + 0.18), 0.032, h, HALL_COL, 6)
+	box(c + Vector3(0, h - 0.07, 0), sx + 0.02, 0.07, sz + 0.02, HALL_COL.darkened(0.15))
+	box(c + Vector3(0, 0, sz * 0.91), sx * 0.18, h * 0.7, 0.02, Color(0.42, 0.16, 0.10))
+	for sd in [-1.0, 1.0]:
+		box(c + Vector3(sd * sx * 0.58, h * 0.3, sz * 0.91), sx * 0.2, h * 0.36, 0.016, C_LATTICE)
+		for k in 3:
+			box(c + Vector3(sd * sx * 0.58 + (k - 1) * sx * 0.11, h * 0.3, sz * 0.91 + 0.01), 0.006, h * 0.36, 0.008, C_WOOD_L)
+	if roof_on:
+		var d := sz + (0.32 if porch else 0.2)
+		roof(c + Vector3(0, h, 0.09 if porch else 0.0), sx + 0.16, d - 0.04, 0.22 + sx * 0.12, sx * 1.3, HALL_TILE, 0.12, Color(0.14, 0.26, 0.27), 5, 6)
 
 
 ## 坊市：两排摊棚 + 中间牌楼小亭 + 幌子

@@ -275,7 +275,7 @@ func _sync_buildings(all:bool) -> void:
 			entity.transform=Transform3D(Basis(Vector3.UP,deg_to_rad(float(b["rot"])*90)).scaled(Vector3.ONE*kw),pos)
 		elif ArchGen.has(b["type"]):
 			# v32：程序化古建筑，每种建筑一个模型；等级分三档（屋下灯笼、加层等）
-			entity.mesh=ArchGen.mesh(b["type"],ArchGen.tier_of(int(b["lvl"])))
+			entity.mesh=ArchGen.mesh(arch_kind(str(b["type"]), id),ArchGen.tier_of(int(b["lvl"])))
 			if entity.mesh.surface_get_material(0) is ShaderMaterial:
 				BuildTint.apply_inst(entity, id)   # v83：程序化建筑也按座换瓦色、墙色
 			else:
@@ -781,7 +781,7 @@ const VAR_W := 1.9
 const VARIANTS := {
 	# v81：每类再加款式（同类建筑按编号轮换）
 	# v96：有实景模型的种类不再用程序化方块模型（去掉 ""），并加入第三批写实殿宇 / 佛塔
-	"dorm": ["g_house", "sh:house", "g_courtyard", "vn_stilt-house", "vn_water-town-house", "vn_courtyard-house", "vn_round-earthen-ring-house"],
+	# 重制 M2：弟子舍改用自制三款（ArchGen dorm0..2，按编号轮换，见 arch_kind），不再走实景轮换
 	"shanmen": ["g_paifang", "vn_painted-memorial-archway", "x_archway", "vn_city-gate-tower"],
 	"library": ["sh:academy", "g_estate", "g_temple"],
 	"market": ["sh:market", "vn_chinese-teahouse"],
@@ -860,6 +860,13 @@ func _add_props(marker: Node3D, kind: String, id: int, half: float, rot_deg: flo
 static func age_of(lvl: int) -> int:
 	return clampi((lvl + 1) / 2 + 1, 2, 5)
 
+## 重制 M2：程序化模型的款式名。弟子舍三款按编号轮换，其他种类原样
+static func arch_kind(kind: String, id: int) -> String:
+	if kind == "dorm":
+		return "dorm%d" % (absi(id) % 3 if id >= 0 else 0)
+	return kind
+
+
 static func variant_of(kind: String, lvl: int, id: int) -> String:
 	var g := ""
 	if kind == "hall":
@@ -891,7 +898,7 @@ func mesh_for(kind: String, lvl: int, id := -1) -> Dictionary:
 		return {"mesh": Flora.tree_mesh(fk, 0), "xf": Transform3D(Basis().scaled(Vector3.ONE * kf), Vector3.ZERO)}
 	if ArchGen.has(kind):
 		var k := 1.0 + 0.08 * (float(lvl) - 1.0)
-		return {"mesh": ArchGen.mesh(kind, ArchGen.tier_of(lvl)), "xf": Transform3D(Basis().scaled(Vector3.ONE * k), Vector3.ZERO)}
+		return {"mesh": ArchGen.mesh(arch_kind(kind, id), ArchGen.tier_of(lvl)), "xf": Transform3D(Basis().scaled(Vector3.ONE * k), Vector3.ZERO)}
 	var model: String = MODELS.get(kind, "hall_small")
 	var def: Dictionary = runtime.sim.B[kind]
 	var size: float = float(def["s"]) * 1.9 * (1 + 0.08 * (lvl - 1))
