@@ -778,6 +778,9 @@ static func flora_kind(kind: String) -> int:
 ## v77/v78：建筑外观轮换。返回 GlbKit 模型名，空串则用程序化模型。
 ## 同类建筑按编号在几种样式间轮换；"sh:" 开头的是 Seahill 五时代模型，等级越高时代越新（木构灰瓦 → 琉璃金顶）。
 const VAR_W := 1.9
+## 重制 M2：改用自制三款模型的种类（ArchGen <kind>0..2，按编号轮换）
+const OWN_STYLES := ["dorm", "market", "alchemy", "forge"]
+
 const VARIANTS := {
 	# v81：每类再加款式（同类建筑按编号轮换）
 	# v96：有实景模型的种类不再用程序化方块模型（去掉 ""），并加入第三批写实殿宇 / 佛塔
@@ -795,8 +798,7 @@ const VARIANTS := {
 	"beast": ["sh:stable"],
 	"cave": ["vn_loess-cave-dwelling"],
 	"mine": ["sh:mining_camp"],
-	"forge": ["sh:siege_workshop"],
-	"alchemy": ["vn_hexagonal-garden-pavilion"],
+	# 重制 M2：炼器房、炼丹房改用自制三款
 	# v97：法阵类、莲池、石灯也换成实景模型
 	"crystal": ["x_crystal"],
 	"resonance": ["x_armillary"],
@@ -825,7 +827,6 @@ const PROPS := {
 	"bell": [["cz_bronze_bell_on_frame", 1.4, 1.3, 0.0, 90.0]],
 	"train": [["cz_training_dummy", 0.6, -1.2, 1.2, 0.0], ["cz_polearm_weapon_rack", 1.2, 1.3, 0.0, 90.0]],
 	"arena": [["cz_ceremonial_drum_on_stand", 1.0, -1.15, 1.15, 30.0], ["cz_pennant_pair_on_poles", 1.0, 1.15, 1.15, 0.0]],
-	"alchemy": [["cz_bronze_tripod_cauldron", 0.8, 1.25, 1.15, 0.0]],
 	"cave": [["cz_bamboo_clump", 1.0, 1.25, 0.4, 0.0]],
 	"beast": [["cz_bamboo_clump", 1.0, -1.25, -1.0, 0.0]],
 	"pond": [["cz_garden_stone_bench", 1.0, 1.2, 1.15, 0.0]],
@@ -862,7 +863,7 @@ static func age_of(lvl: int) -> int:
 
 ## 重制 M2：程序化模型的款式名。弟子舍三款按编号轮换，其他种类原样
 static func arch_kind(kind: String, id: int) -> String:
-	if kind == "dorm" or kind == "market":
+	if kind in OWN_STYLES:
 		return "%s%d" % [kind, absi(id) % 3 if id >= 0 else 0]
 	return kind
 

@@ -7,7 +7,7 @@ extends RefCounted
 
 const KINDS := ["hall", "dorm", "market", "corridor", "merit", "law", "library", "lingguan", "chuangong", "ancestor",
 	"bell", "shanmen", "gate", "shield", "pillar", "array", "train", "arena", "tele", "mine", "alchemy", "forge",
-	"mystic", "resonance", "cave", "crystal", "beast", "dorm0", "dorm1", "dorm2", "market0", "market1", "market2"]
+	"mystic", "resonance", "cave", "crystal", "beast", "dorm0", "dorm1", "dorm2", "market0", "market1", "market2", "alchemy0", "alchemy1", "alchemy2", "forge0", "forge1", "forge2"]
 
 # 配色
 const C_STONE := Color(0.72, 0.69, 0.63)
@@ -1142,6 +1142,201 @@ static func _k_alchemy(tier: int) -> void:
 	cyl(Vector3(0.55, 0, -0.4), 0.06, 0.95, Color(0.45, 0.4, 0.38), 6)
 	if tier >= 1:
 		lanterns(Vector3(0, 0.15, -0.3), 0.5, 0.42, ry, 2)
+
+
+## 重制 M2 共用：三足丹炉（c 为炉底中心，k 为大小）
+static func _furnace(c: Vector3, k: float, fire := true) -> void:
+	for i in 3:
+		var a := TAU * i / 3.0 + 0.5
+		cyl(c + Vector3(cos(a) * 0.15 * k, 0, sin(a) * 0.15 * k), 0.028 * k, 0.14 * k, C_BRONZE.darkened(0.15), 5)
+	cyl(c + Vector3(0, 0.14 * k, 0), 0.12 * k, 0.08 * k, C_BRONZE, 10, 0.17 * k)
+	cyl(c + Vector3(0, 0.22 * k, 0), 0.17 * k, 0.12 * k, C_BRONZE, 10, 0.14 * k)
+	cyl(c + Vector3(0, 0.34 * k, 0), 0.15 * k, 0.03 * k, C_BRONZE.darkened(0.25), 10)
+	cyl(c + Vector3(0, 0.37 * k, 0), 0.13 * k, 0.07 * k, C_BRONZE, 10, 0.04 * k)
+	sphere(c + Vector3(0, 0.46 * k, 0), 0.035 * k, HALL_GOLD, Vector3.ONE, 4, 6)
+	for s in [-1.0, 1.0]:
+		box(c + Vector3(s * 0.19 * k, 0.3 * k, 0), 0.018 * k, 0.1 * k, 0.04 * k, C_BRONZE)
+	if fire:
+		box(c + Vector3(0, 0.02 * k, 0), 0.08 * k, 0.05 * k, 0.08 * k, C_FIRE, true)
+
+
+## 0 丹房小院：歇山丹房 + 院中三足大炉 + 药柜架；中阶加药圃；高阶后起二层丹阁。
+static func _k_alchemy0(tier: int) -> void:
+	platform(Vector3.ZERO, 0.88, 0.06, 0.86, HALL_STONE, false)
+	var c := Vector3(0, 0.06, -0.38)
+	box(c, 0.62, 0.42, 0.3, HALL_WALL)
+	for i in 4:
+		cyl(c + Vector3(lerpf(-0.6, 0.6, i / 3.0), 0, 0.31), 0.03, 0.42, HALL_COL, 6)
+	box(c + Vector3(0, 0, 0.305), 0.16, 0.32, 0.01, C_LATTICE)
+	for sx in [-1.0, 1.0]:
+		box(c + Vector3(sx * 0.38, 0.14, 0.305), 0.12, 0.14, 0.01, C_LATTICE)
+	roof(c + Vector3(0, 0.42, 0), 0.76, 0.44, 0.24, 0.7, HALL_TILE, 0.12, Color(0.14, 0.26, 0.27), 4, 5)
+	_furnace(Vector3(0, 0.06, 0.32), 1.25)
+	for k in 3:
+		box(Vector3(-0.7, 0.06, 0.1 + k * 0.22), 0.07, 0.22, 0.08, C_WOOD)
+		box(Vector3(-0.7, 0.28, 0.1 + k * 0.22), 0.08, 0.02, 0.09, C_WOOD_L)
+	if tier >= 1:
+		for i in 6:
+			var p := Vector3(0.52 + 0.12 * (i % 2), 0.06, 0.2 + 0.18 * (i / 2))
+			box(p, 0.05, 0.03, 0.07, Color(0.32, 0.24, 0.16))
+			sphere(p + Vector3(0, 0.07, 0), 0.05, Color(0.34, 0.52, 0.3), Vector3(1, 0.8, 1), 3, 5)
+		lanterns(c, 0.62, 0.32, 0.4, 2)
+	if tier >= 2:
+		box(c + Vector3(0, 0.54, -0.04), 0.4, 0.26, 0.2, HALL_WALL)
+		roof(c + Vector3(0, 0.8, -0.04), 0.54, 0.32, 0.2, 0.5, HALL_TILE, 0.12, Color(0.14, 0.26, 0.27), 4, 5)
+
+
+## 1 六角丹亭：六柱攒尖亭罩一口大炉，旁立石烟道；中阶加围栏；高阶亭顶加宝顶与二层檐。
+static func _k_alchemy1(tier: int) -> void:
+	platform(Vector3.ZERO, 0.8, 0.08, 0.8, HALL_STONE, true)
+	cyl(Vector3(0, 0.08, 0), 0.62, 0.06, HALL_STONE_D, 6)
+	for i in 6:
+		var a := TAU * i / 6.0
+		cyl(Vector3(cos(a) * 0.52, 0.14, sin(a) * 0.52), 0.03, 0.5, HALL_COL, 6)
+	cyl(Vector3(0, 0.64, 0), 0.62, 0.05, C_WOOD, 6)
+	cyl(Vector3(0, 0.69, 0), 0.72, 0.32, HALL_TILE, 6, 0.06)
+	cyl(Vector3(0, 0.66, 0), 0.74, 0.03, Color(0.14, 0.26, 0.27), 6)
+	_furnace(Vector3(0, 0.14, 0), 1.35)
+	box(Vector3(0.66, 0.08, -0.6), 0.09, 0.9, 0.09, HALL_STONE_D)
+	box(Vector3(0.66, 0.98, -0.6), 0.11, 0.04, 0.11, HALL_STONE)
+	if tier >= 1:
+		for i in 6:
+			var a := TAU * (i + 0.5) / 6.0
+			if i == 1:
+				continue
+			box(Vector3(cos(a) * 0.5, 0.14, sin(a) * 0.5), 0.12, 0.1, 0.015, C_WOOD_L)
+		lanterns(Vector3(0, 0.14, 0), 0.52, 0.0, 0.5, 2)
+	if tier >= 2:
+		cyl(Vector3(0, 1.0, 0), 0.3, 0.12, C_WOOD, 6)
+		cyl(Vector3(0, 1.12, 0), 0.4, 0.2, HALL_TILE, 6, 0.04)
+		sphere(Vector3(0, 1.36, 0), 0.06, HALL_GOLD, Vector3(1, 1.4, 1), 4, 6)
+	else:
+		sphere(Vector3(0, 1.04, 0), 0.05, HALL_GOLD, Vector3(1, 1.3, 1), 4, 6)
+
+
+## 2 崖下丹窟：石砌窑屋（拱门透火光）+ 双炉 + 药碾；中阶加晒药架；高阶加石烟囱和上层木廊。
+static func _k_alchemy2(tier: int) -> void:
+	platform(Vector3.ZERO, 0.86, 0.05, 0.84, HALL_STONE_D, false)
+	var c := Vector3(0, 0.05, -0.35)
+	for i in 5:
+		var w := 0.66 - i * 0.07
+		box(c + Vector3(0, i * 0.11, 0), w, 0.11, 0.34, HALL_STONE if i % 2 == 0 else HALL_STONE_D)
+	box(c + Vector3(0, 0.55, 0), 0.34, 0.05, 0.36, Color(0.3, 0.38, 0.26))
+	box(c + Vector3(0, 0, 0.342), 0.14, 0.28, 0.01, Color(0.1, 0.07, 0.05))
+	box(c + Vector3(0, 0.02, 0.35), 0.1, 0.08, 0.01, C_FIRE, true)
+	_furnace(Vector3(-0.4, 0.05, 0.36), 1.0)
+	_furnace(Vector3(0.4, 0.05, 0.36), 0.85)
+	cyl(Vector3(0, 0.05, 0.62), 0.1, 0.05, HALL_STONE, 10)
+	cyl(Vector3(0, 0.1, 0.62), 0.07, 0.04, HALL_STONE_D, 10)
+	if tier >= 1:
+		for sx in [-1.0, 1.0]:
+			cyl(Vector3(sx * 0.78, 0.05, 0.1), 0.014, 0.42, C_WOOD, 4)
+		for k in 3:
+			box(Vector3(0.78, 0.2 + k * 0.1, 0.1), 0.02, 0.012, 0.16, Color(0.4, 0.5, 0.3).darkened(0.1 * k))
+			box(Vector3(-0.78, 0.2 + k * 0.1, 0.1), 0.02, 0.012, 0.16, Color(0.6, 0.45, 0.28).darkened(0.1 * k))
+		lanterns(c, 0.3, 0.35, 0.32, 2)
+	if tier >= 2:
+		box(Vector3(0.48, 0.6, -0.5), 0.08, 0.6, 0.08, HALL_STONE_D)
+		box(Vector3(0, 0.6, -0.08), 0.42, 0.03, 0.1, C_WOOD)
+		for i in 5:
+			cyl(Vector3(lerpf(-0.4, 0.4, i / 4.0), 0.63, 0.0), 0.008, 0.1, C_WOOD.darkened(0.2), 4)
+
+
+## 重制 M2 共用：铁砧
+static func _anvil(c: Vector3) -> void:
+	box(c, 0.06, 0.14, 0.06, C_WOOD)
+	box(c + Vector3(0, 0.14, 0), 0.04, 0.04, 0.035, Color(0.22, 0.22, 0.25))
+	box(c + Vector3(0, 0.18, 0), 0.12, 0.04, 0.05, Color(0.3, 0.3, 0.33))
+
+
+## 0 锻坊：砖墙作坊开敞前檐 + 红炉 + 砖烟囱 + 铁砧水槽；中阶加兵器架；高阶加鼓风棚。
+static func _k_forge0(tier: int) -> void:
+	platform(Vector3.ZERO, 0.86, 0.06, 0.84, HALL_STONE_D, false)
+	var c := Vector3(-0.08, 0.06, -0.36)
+	box(c, 0.6, 0.46, 0.3, Color(0.5, 0.38, 0.32))
+	box(c, 0.61, 0.1, 0.31, HALL_STONE_D)
+	box(c + Vector3(0, 0, 0.305), 0.24, 0.34, 0.01, Color(0.1, 0.07, 0.05))
+	box(c + Vector3(0, 0.03, 0.31), 0.16, 0.1, 0.01, C_FIRE, true)
+	roof(c + Vector3(0, 0.46, 0), 0.74, 0.42, 0.22, 1.0, C_TILE_B, 0.06, C_WOOD.darkened(0.2), 4, 5)
+	for i in 3:
+		cyl(c + Vector3(lerpf(-0.56, 0.56, i / 2.0), 0, 0.52), 0.025, 0.36, C_WOOD, 5)
+	box(c + Vector3(0, 0.36, 0.42), 0.6, 0.014, 0.14, C_TILE_B)
+	var ch := Vector3(0.66, 0.06, -0.6)
+	box(ch, 0.12, 1.25, 0.12, Color(0.48, 0.32, 0.25))
+	box(ch + Vector3(0, 1.25, 0), 0.15, 0.05, 0.15, Color(0.38, 0.26, 0.2))
+	box(ch + Vector3(0, 1.3, 0), 0.07, 0.02, 0.07, C_FIRE, true)
+	_anvil(Vector3(0.3, 0.06, 0.45))
+	box(Vector3(-0.45, 0.06, 0.48), 0.2, 0.1, 0.08, C_WOOD)
+	box(Vector3(-0.45, 0.16, 0.48), 0.18, 0.005, 0.06, Color(0.25, 0.38, 0.45))
+	if tier >= 1:
+		var r := Vector3(0.74, 0.06, 0.3)
+		box(r, 0.02, 0.4, 0.16, C_WOOD)
+		for k in 4:
+			box(r + Vector3(-0.03, 0.1, -0.12 + k * 0.08), 0.006, 0.34, 0.008, Color(0.62, 0.64, 0.68))
+		lanterns(c, 0.6, 0.32, 0.42, 2)
+	if tier >= 2:
+		var b := Vector3(-0.72, 0.06, -0.1)
+		for sz in [-1.0, 1.0]:
+			cyl(b + Vector3(0.0, 0, sz * 0.18), 0.02, 0.42, C_WOOD, 5)
+		roof(b + Vector3(0, 0.42, 0), 0.16, 0.26, 0.1, 0.4, C_TILE_B, 0.04, C_WOOD, 3, 4)
+		box(b + Vector3(0, 0, 0), 0.09, 0.12, 0.12, Color(0.32, 0.22, 0.14))
+
+
+## 1 铸剑台：露天石台中央立炉 + 四角铁柱挂链 + 淬火池；中阶台边插剑；高阶后加剑阁。
+static func _k_forge1(tier: int) -> void:
+	platform(Vector3.ZERO, 0.84, 0.1, 0.84, HALL_STONE, true)
+	cyl(Vector3(0, 0.1, -0.05), 0.48, 0.06, HALL_STONE_D, 8)
+	var f := Vector3(0, 0.16, -0.05)
+	cyl(f, 0.24, 0.3, Color(0.4, 0.3, 0.26), 8, 0.18)
+	cyl(f + Vector3(0, 0.3, 0), 0.19, 0.04, Color(0.3, 0.22, 0.2), 8)
+	cyl(f + Vector3(0, 0.31, 0), 0.14, 0.02, C_FIRE, 8, -1.0, true)
+	for i in 4:
+		var a := TAU * i / 4.0 + PI / 4.0
+		var p := Vector3(cos(a) * 0.62, 0.1, sin(a) * 0.62)
+		cyl(p, 0.035, 0.7, Color(0.26, 0.26, 0.29), 6)
+		sphere(p + Vector3(0, 0.72, 0), 0.05, C_FIRE, Vector3.ONE, 3, 6, true)
+	box(Vector3(0, 0.1, 0.6), 0.32, 0.05, 0.12, HALL_STONE_D)
+	box(Vector3(0, 0.15, 0.6), 0.28, 0.004, 0.09, Color(0.22, 0.36, 0.44))
+	_anvil(Vector3(0.36, 0.16, 0.25))
+	if tier >= 1:
+		for i in 5:
+			var x := lerpf(-0.55, -0.2, i / 4.0)
+			box(Vector3(x, 0.1, 0.4 + 0.05 * (i % 2)), 0.008, 0.3, 0.018, Color(0.7, 0.72, 0.76))
+			box(Vector3(x, 0.4, 0.4 + 0.05 * (i % 2)), 0.03, 0.012, 0.01, HALL_GOLD)
+	if tier >= 2:
+		var h := Vector3(0, 0.1, -0.7)
+		box(h, 0.42, 0.34, 0.12, HALL_WALL)
+		roof(h + Vector3(0, 0.34, 0), 0.54, 0.22, 0.16, 0.6, HALL_TILE, 0.12, Color(0.14, 0.26, 0.27), 4, 5)
+
+
+## 2 山壁炉坊：依山两级台，下层炉口 + 上层工棚，旁有水车鼓风；中阶加柴垛；高阶加第二座烟囱。
+static func _k_forge2(tier: int) -> void:
+	platform(Vector3.ZERO, 0.88, 0.05, 0.86, HALL_STONE_D, false)
+	box(Vector3(0, 0.05, -0.5), 0.8, 0.34, 0.32, HALL_STONE)
+	box(Vector3(0, 0.39, -0.5), 0.82, 0.03, 0.34, HALL_STONE_D)
+	for sx in [-0.4, 0.2]:
+		box(Vector3(sx, 0.05, -0.17), 0.1, 0.18, 0.01, Color(0.1, 0.07, 0.05))
+		box(Vector3(sx, 0.07, -0.16), 0.07, 0.06, 0.01, C_FIRE, true)
+	var u := Vector3(-0.1, 0.42, -0.55)
+	box(u, 0.46, 0.3, 0.22, C_WOOD_L)
+	roof(u + Vector3(0, 0.3, 0), 0.58, 0.32, 0.18, 0.9, C_TILE_B, 0.06, C_WOOD.darkened(0.2), 4, 5)
+	box(Vector3(0.62, 0.42, -0.62), 0.1, 0.8, 0.1, Color(0.48, 0.32, 0.25))
+	var w := Vector3(0.72, 0.05, 0.25)
+	hoop(w + Vector3(0, 0.3, 0), 0.26, 0.02, Basis(Vector3.FORWARD, PI / 2.0).rotated(Vector3.UP, PI / 2.0), C_WOOD, 14)
+	for i in 6:
+		var a := TAU * i / 6.0
+		box(w + Vector3(0, 0.3 + sin(a) * 0.15, cos(a) * 0.15), 0.01, 0.012, 0.012, C_WOOD)
+	box(w + Vector3(0, 0, 0), 0.03, 0.3, 0.03, C_WOOD.darkened(0.2))
+	_anvil(Vector3(-0.2, 0.05, 0.35))
+	_anvil(Vector3(0.15, 0.05, 0.45))
+	if tier >= 1:
+		for k in 3:
+			for j in 3 - k:
+				box(Vector3(-0.7 + j * 0.08 + k * 0.04, 0.05 + k * 0.07, 0.5), 0.035, 0.065, 0.16, C_WOOD_L if (j + k) % 2 == 0 else C_WOOD)
+		lanterns(Vector3(0, 0.05, -0.5), 0.6, 0.34, 0.3, 2)
+	if tier >= 2:
+		box(Vector3(-0.66, 0.42, -0.62), 0.09, 0.9, 0.09, Color(0.48, 0.32, 0.25))
+		box(Vector3(-0.66, 1.32, -0.62), 0.05, 0.02, 0.05, C_FIRE, true)
 
 
 ## 炼器房：作坊 + 砖砌高烟囱 + 铁砧
