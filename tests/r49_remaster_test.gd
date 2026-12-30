@@ -113,6 +113,19 @@ func run() -> void:
 			if ak != "%s%d" % [k, id] or SectView.variant_of(k, 1, id) != "" or ArchGen.mesh(ak, 2) == null:
 				all_own = false
 	ok("rest_own_styles", all_own)
+	var hm: ArrayMesh = ArchGen.mesh("hall", 0)
+	var cols: PackedColorArray = hm.surface_get_arrays(0)[Mesh.ARRAY_COLOR]
+	var has_win := false
+	for cc in cols:
+		if cc.a < 0.5:
+			has_win = true
+			break
+	ArchGen.set_night(0.0)
+	var e_day := ArchGen.win_glow()
+	ArchGen.set_night(1.0)
+	var e_night := ArchGen.win_glow()
+	ArchGen.set_night(0.0)
+	ok("night_windows", has_win and e_day == 0.0 and e_night > 1.0, "%s %f %f" % [str(has_win), e_day, e_night])
 	ok("dorm_ghost_same_mesh", sect._bld_nodes.has(did) and gv["mesh"] == (sect._bld_nodes[did][0] as MeshInstance3D).mesh)
 	print("R49_REMASTER_ALL_PASS" if fails == 0 else "R49_REMASTER_FAILED %d" % fails)
 	quit(0 if fails == 0 else 1)

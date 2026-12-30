@@ -1782,7 +1782,11 @@ func _bad_color() -> Color:
 	return Color("ffb26b") if AppSettings.get_b("colorblind") else Color("edba8c")
 
 
-const WHATS_NEW := """8.91.0 重制（续）：
+const WHATS_NEW := """8.92.0 重制 M3 光照：
+· 入夜后各建筑的窗纸亮起暖光，天亮自动熄
+· 夜里环境光偏冷月色，暖色只留给窗光和灯
+
+8.91.0 重制（续）：
 · 其余十种建筑全部换成自制三款：钟楼、灵官殿、传功殿、功德堂、执法堂、祖师堂、灵兽园、洞府、灵石矿、山门，每款三档
 
 8.90.0 重制（续）：

@@ -580,6 +580,8 @@ func update_daynight(f: float) -> void:
 		env.ambient_light_energy = lerpf(1.0, 1.65, night) * (1.0 - wx * 0.28) * (1.0 - 0.16 * clear_day) * (1.0 - 0.6 * wx * night)
 		if profile == "sect":
 			env.ambient_light_color = (env.ambient_light_color as Color).lerp(Color("bcd6ee"), 0.25 * clear_day)
+			# 重制 M3：夜里环境光偏冷月色（草地不再像白天的绿），暖意只留给窗光和灯
+			env.ambient_light_color = (env.ambient_light_color as Color).lerp(Color("8ea4d6"), 0.35 * night)
 	# 阳光：白天 3 左右（HDR），傍晚变暖，夜里月光冷而弱；阴雨压暗
 	# v115：太阳按自己的轨迹落下、亮度降到 0，再由月亮接手（同一盏灯，交接瞬间亮度为 0，影子方向的跳变看不见）
 	var el := float(s["sun_el"])

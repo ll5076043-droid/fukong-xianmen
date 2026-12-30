@@ -77,6 +77,7 @@ static func set_quality(q: String) -> void:
 ## v37：夜里灯笼、炉火更亮一些
 static func _glow() -> void:
 	ArchGen.set_glow_boost((1.3 if _q == "high" else 1.0) * (1.0 + 0.35 * night))
+	ArchGen.set_night(night)
 
 
 ## v37 天气覆盖：积雪 / 雨湿（0..1，由 SkyLook 逐渐推进），夜色（0..1）

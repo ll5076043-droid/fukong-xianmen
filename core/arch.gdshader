@@ -12,6 +12,9 @@ uniform float bump = 0.6;
 uniform float base_rough = 0.85;
 uniform float snow = 0.0;
 uniform float wet = 0.0;
+// 重制 M3：窗光（顶点色 alpha 为 0 的面），夜里由 ArchGen.set_night 推
+uniform float win_glow = 0.0;
+uniform vec3 win_col = vec3(1.0, 0.64, 0.3);
 uniform sampler2D roof_ao : hint_default_white, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D roof_n : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D wood_a : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
@@ -125,5 +128,6 @@ void fragment() {
 		rough = mix(rough, 0.2, wk);
 	}
 	ALBEDO = c;
+	EMISSION = win_col * win_glow * (1.0 - step(0.5, COLOR.a));
 	ROUGHNESS = rough;
 }

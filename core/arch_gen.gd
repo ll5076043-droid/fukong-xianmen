@@ -36,6 +36,10 @@ static var _glow_mat: StandardMaterial3D
 static var _xf := Transform3D.IDENTITY
 static var _st: SurfaceTool
 static var _gl: SurfaceTool
+## 重制 M3：窗（槅扇色）顶点色 alpha 记 0，建筑材质夜里按 win_glow 给它发暖光；不加面、不加绘制
+static var _wn_on := false
+static var _wn_n := 0
+const WIN_WARM := Color(1.0, 0.64, 0.3)
 
 
 static func has(kind: String) -> bool:
@@ -99,6 +103,18 @@ static func glow_material() -> StandardMaterial3D:
 
 
 ## v35：高画质开泛光时把发光部分（灯笼、阵纹、炉火）提亮，让泛光能照出来
+## 重制 M3：夜色 0..1 → 窗光亮度（黄昏后渐亮，白天为 0）
+static func set_night(night: float) -> void:
+	var k := smoothstep(0.35, 0.85, night)
+	var m := DetailMat.arch()
+	m.set_shader_parameter("win_col", Vector3(WIN_WARM.r, WIN_WARM.g, WIN_WARM.b))
+	m.set_shader_parameter("win_glow", 1.4 * k)
+
+
+static func win_glow() -> float:
+	return float(DetailMat.arch().get_shader_parameter("win_glow"))
+
+
 static func set_glow_boost(k: float) -> void:
 	glow_material().albedo_color = Color(k, k, k)
 
@@ -117,6 +133,8 @@ static func mesh(kind: String, tier := 0) -> ArrayMesh:
 	_gl.begin(Mesh.PRIMITIVE_TRIANGLES)
 	_xf = Transform3D.IDENTITY
 	_gl_n = 0
+	_wn_on = true
+	_wn_n = 0
 	ArchGen.new().call("_k_" + kind, tier)
 	_xf = Transform3D.IDENTITY
 	var am := _st.commit()
@@ -124,6 +142,7 @@ static func mesh(kind: String, tier := 0) -> ArrayMesh:
 	if _gl_n > 0:
 		_gl.commit(am)
 		am.surface_set_material(1, glow_material())
+	_wn_on = false
 	_cache[key] = am
 	return am
 
@@ -189,7 +208,15 @@ static func _h(x: float, y: float) -> float:
 static func _tri(glow: bool, a: Vector3, b: Vector3, c: Vector3, want: Vector3, col: Color) -> void:
 	if glow:
 		_gl_n += 1
+	elif _wn_on and _is_win(col):
+		_wn_n += 1
+		col.a = 0.0
 	IslandGen.tri(_gl if glow else _st, _xf * a, _xf * b, _xf * c, _xf.basis * want, col)
+
+
+## 槅扇色（含 box 各面的压暗色）算作窗
+static func _is_win(col: Color) -> bool:
+	return absf(col.b / maxf(col.r, 0.001) - C_LATTICE.b / C_LATTICE.r) < 0.02 and absf(col.g / maxf(col.r, 0.001) - C_LATTICE.g / C_LATTICE.r) < 0.02 and col.r <= C_LATTICE.r + 0.001 and col.r > C_LATTICE.r * 0.75
 
 
 static func _quad(glow: bool, a: Vector3, b: Vector3, c: Vector3, d: Vector3, want: Vector3, col: Color) -> void:
@@ -492,11 +519,13 @@ static func _hall_body(y: float, sx: float, sz: float, h: float, bays: int) -> v
 		var top := h * (0.78 if mid else 0.72)
 		var bot := 0.0 if mid else h * 0.2
 		box(Vector3(cx, y + bot, zf), bw * 0.44, top - bot, 0.02, Color(0.42, 0.16, 0.10))
+		# 格心窗纸（槅扇色，夜里亮暖光，见 set_night）
+		box(Vector3(cx, y + bot + (top - bot) * 0.38, zf + 0.022), bw * 0.4, (top - bot) * 0.5, 0.003, C_LATTICE)
 		# 格心：竖棂
 		for k in 4:
 			var lx := cx + (k - 1.5) * bw * 0.2
-			box(Vector3(lx, y + bot + (top - bot) * 0.35, zf + 0.015), 0.007, (top - bot) * 0.55, 0.008, HALL_COL.darkened(0.35))
-		box(Vector3(cx, y + bot + (top - bot) * 0.35, zf + 0.016), bw * 0.42, 0.007, 0.008, HALL_COL.darkened(0.35))
+			box(Vector3(lx, y + bot + (top - bot) * 0.35, zf + 0.028), 0.007, (top - bot) * 0.55, 0.008, HALL_COL.darkened(0.35))
+		box(Vector3(cx, y + bot + (top - bot) * 0.35, zf + 0.029), bw * 0.42, 0.007, 0.008, HALL_COL.darkened(0.35))
 		box(Vector3(cx, y + top + 0.02, zf), bw * 0.46, 0.06, 0.022, HALL_COL.darkened(0.1))
 		if i == bays / 2:
 			box(Vector3(cx, y, zf + 0.02), 0.006, top, 0.006, Color(0.1, 0.05, 0.03))
