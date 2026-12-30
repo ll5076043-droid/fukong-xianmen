@@ -1782,7 +1782,10 @@ func _bad_color() -> Color:
 	return Color("ffb26b") if AppSettings.get_b("colorblind") else Color("edba8c")
 
 
-const WHATS_NEW := """8.87.0 重制样板（续）：
+const WHATS_NEW := """8.88.0 重制（续）：
+· 坊市改为自制三款（街口集市、临街茶楼、货栈），按编号轮换，每款三档
+
+8.87.0 重制样板（续）：
 · 建造、搬迁时的虚影和落成后的建筑是同一个模型（原来实景建筑的虚影是另一种方块模型）
 · 樱树、灵木脚下添草丛和半埋小石
 · 正午环境光压低一点，屋顶和阴影更分明

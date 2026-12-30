@@ -102,6 +102,8 @@ func run() -> void:
 	sect.refresh_state()
 	await process_frame
 	ok("dorm_styles_differ", ArchGen.mesh("dorm0", 0) != ArchGen.mesh("dorm1", 0) and ArchGen.mesh("dorm1", 0) != ArchGen.mesh("dorm2", 0))
+	var SectView: GDScript = load("res://scenes/sect.gd")
+	ok("market_styles", SectView.arch_kind("market", 4) == "market1" and SectView.variant_of("market", 1, 4) == "" and ArchGen.mesh("market0", 2) != ArchGen.mesh("market2", 2))
 	ok("dorm_ghost_same_mesh", sect._bld_nodes.has(did) and gv["mesh"] == (sect._bld_nodes[did][0] as MeshInstance3D).mesh)
 	print("R49_REMASTER_ALL_PASS" if fails == 0 else "R49_REMASTER_FAILED %d" % fails)
 	quit(0 if fails == 0 else 1)

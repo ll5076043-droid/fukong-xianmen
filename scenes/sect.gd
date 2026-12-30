@@ -784,7 +784,7 @@ const VARIANTS := {
 	# 重制 M2：弟子舍改用自制三款（ArchGen dorm0..2，按编号轮换，见 arch_kind），不再走实景轮换
 	"shanmen": ["g_paifang", "vn_painted-memorial-archway", "x_archway", "vn_city-gate-tower"],
 	"library": ["sh:academy", "g_estate", "g_temple"],
-	"market": ["sh:market", "vn_chinese-teahouse"],
+	# 重制 M2：坊市改用自制三款（ArchGen market0..2，按编号轮换）
 	"bell": ["vn_drum-tower", "sh:watch_tower"],
 	"lingguan": ["g_imperial", "sh:temple", "vn_hexagonal-garden-pavilion"],
 	"chuangong": ["sh:academy", "g_temple", "g_estate"],
@@ -862,8 +862,8 @@ static func age_of(lvl: int) -> int:
 
 ## 重制 M2：程序化模型的款式名。弟子舍三款按编号轮换，其他种类原样
 static func arch_kind(kind: String, id: int) -> String:
-	if kind == "dorm":
-		return "dorm%d" % (absi(id) % 3 if id >= 0 else 0)
+	if kind == "dorm" or kind == "market":
+		return "%s%d" % [kind, absi(id) % 3 if id >= 0 else 0]
 	return kind
 
 

@@ -7,7 +7,7 @@ extends RefCounted
 
 const KINDS := ["hall", "dorm", "market", "corridor", "merit", "law", "library", "lingguan", "chuangong", "ancestor",
 	"bell", "shanmen", "gate", "shield", "pillar", "array", "train", "arena", "tele", "mine", "alchemy", "forge",
-	"mystic", "resonance", "cave", "crystal", "beast", "dorm0", "dorm1", "dorm2"]
+	"mystic", "resonance", "cave", "crystal", "beast", "dorm0", "dorm1", "dorm2", "market0", "market1", "market2"]
 
 # 配色
 const C_STONE := Color(0.72, 0.69, 0.63)
@@ -699,6 +699,123 @@ static func _k_market(tier: int) -> void:
 	flag(Vector3(-0.88, 0.08, 0.72), 1.0)
 	if tier >= 1:
 		lanterns(Vector3(0, 0.08, 0.55), 0.22, 0.02, 0.83, 2)
+
+
+## 重制 M2 坊市：三款按编号轮换（Sect.arch_kind）。配色随主殿；货物色块小而碎，远看是热闹的杂色。
+const MK_GOODS := [Color(0.78, 0.58, 0.28), Color(0.42, 0.56, 0.32), Color(0.66, 0.3, 0.22), Color(0.5, 0.42, 0.62), Color(0.82, 0.76, 0.6)]
+const MK_CLOTH := Color(0.64, 0.54, 0.38)
+
+
+## 坊市共用：一个摊位（四柱布棚 + 案板 + 货物）
+static func _mk_stall(c: Vector3, w: float, d: float, cloth: Color, seed: int) -> void:
+	for sx in [-1.0, 1.0]:
+		for sz in [-1.0, 1.0]:
+			cyl(c + Vector3(sx * w, 0, sz * d), 0.018, 0.42, C_WOOD, 5)
+	box(c + Vector3(0, 0.2, d * 0.4), w * 0.95, 0.03, d * 0.5, C_WOOD_L)
+	for k in 3:
+		var g: Color = MK_GOODS[(seed + k) % MK_GOODS.size()]
+		box(c + Vector3((k - 1) * w * 0.6, 0.23, d * 0.4), w * 0.22, 0.05 + 0.02 * k, d * 0.3, g)
+	# 布棚：前低后高的一片斜布 + 前沿垂边
+	var x0 := c.x - w - 0.06
+	var x1 := c.x + w + 0.06
+	var zf := c.z + d + 0.08
+	var zb := c.z - d - 0.08
+	var yf := c.y + 0.4
+	var yb := c.y + 0.5
+	var nrm := Vector3(0, 1, 0.5).normalized()
+	_quad(false, Vector3(x0, yb, zb), Vector3(x1, yb, zb), Vector3(x1, yf, zf), Vector3(x0, yf, zf), nrm, cloth)
+	_quad(false, Vector3(x0, yf - 0.01, zf), Vector3(x1, yf - 0.01, zf), Vector3(x1, yb - 0.01, zb), Vector3(x0, yb - 0.01, zb), -nrm, cloth.darkened(0.3))
+	box(c + Vector3(0, 0.36, d + 0.06), w + 0.06, 0.06, 0.006, cloth.darkened(0.2))
+
+
+## 0 街口集市：牌楼 + 两排摊位；中阶加灯笼和货车；高阶后加二层货楼。
+static func _k_market0(tier: int) -> void:
+	platform(Vector3.ZERO, 0.92, 0.05, 0.9, HALL_STONE, false)
+	box(Vector3(0, 0.05, 0), 0.14, 0.006, 0.86, HALL_STONE_D)
+	for i in 3:
+		var z := -0.5 + i * 0.42
+		_mk_stall(Vector3(-0.52, 0.05, z), 0.2, 0.15, MK_CLOTH if i % 2 == 0 else Color(0.62, 0.32, 0.24), i)
+		_mk_stall(Vector3(0.52, 0.05, z), 0.2, 0.15, Color(0.4, 0.5, 0.52) if i % 2 == 0 else MK_CLOTH, i + 2)
+	var p := Vector3(0, 0.05, 0.84)
+	for sx in [-1.0, 1.0]:
+		cyl(p + Vector3(sx * 0.24, 0, 0), 0.035, 0.72, HALL_COL, 6)
+	box(p + Vector3(0, 0.56, 0), 0.3, 0.09, 0.035, C_WOOD.darkened(0.2))
+	box(p + Vector3(0, 0.58, 0.036), 0.13, 0.05, 0.01, C_GOLD)
+	roof(p + Vector3(0, 0.72, 0), 0.4, 0.13, 0.16, 0.4, HALL_TILE, 0.08, Color(0.14, 0.26, 0.27), 3, 4)
+	if tier >= 1:
+		lanterns(p, 0.24, 0.03, 0.66, 2)
+		box(Vector3(0.0, 0.05, -0.1), 0.1, 0.12, 0.16, C_WOOD)
+		cyl(Vector3(-0.1, 0.05, -0.1), 0.07, 0.03, C_WOOD.darkened(0.2), 8)
+	if tier >= 2:
+		var h := Vector3(0, 0.05, -0.82)
+		box(h, 0.5, 0.36, 0.14, HALL_WALL)
+		box(h + Vector3(0, 0.36, 0), 0.52, 0.04, 0.16, C_WOOD)
+		box(h + Vector3(0, 0.4, 0), 0.46, 0.26, 0.12, HALL_WALL)
+		roof(h + Vector3(0, 0.66, 0), 0.62, 0.24, 0.18, 0.7, HALL_TILE, 0.1, Color(0.14, 0.26, 0.27), 4, 5)
+		flag(Vector3(0.75, 0.05, -0.72), 1.0, Color(0.72, 0.28, 0.2))
+
+
+## 1 临街茶楼：两层木楼、二楼挑台、门前布幌与茶座；中阶加侧棚；高阶三层出顶。
+static func _k_market1(tier: int) -> void:
+	platform(Vector3(0, 0, -0.15), 0.78, 0.1, 0.6, HALL_STONE, true)
+	var c := Vector3(0, 0.1, -0.25)
+	box(c, 0.66, 0.42, 0.42, C_WOOD_L)
+	for i in 5:
+		var x := lerpf(-0.66, 0.66, i / 4.0)
+		cyl(c + Vector3(x, 0, 0.44), 0.03, 0.42, HALL_COL, 6)
+	for i in 4:
+		box(c + Vector3(lerpf(-0.48, 0.48, i / 3.0), 0.06, 0.43), 0.14, 0.3, 0.012, C_LATTICE)
+	box(c + Vector3(0, 0.42, 0.05), 0.76, 0.04, 0.54, C_WOOD)
+	for i in 9:
+		cyl(c + Vector3(lerpf(-0.72, 0.72, i / 8.0), 0.46, 0.56), 0.01, 0.12, C_WOOD.darkened(0.2), 4)
+	box(c + Vector3(0, 0.56, 0.56), 0.74, 0.012, 0.012, C_WOOD.darkened(0.2))
+	box(c + Vector3(0, 0.46, -0.02), 0.6, 0.34, 0.36, C_WOOD_L)
+	roof(c + Vector3(0, 0.8, 0), 0.84, 0.58, 0.26, 0.7, HALL_TILE, 0.14, Color(0.14, 0.26, 0.27), 5, 6)
+	# 布幌 + 茶座
+	cyl(Vector3(0.7, 0, 0.6), 0.016, 0.9, C_WOOD, 5)
+	box(Vector3(0.62, 0.5, 0.6), 0.07, 0.3, 0.008, MK_CLOTH)
+	for sx in [-1.0, 1.0]:
+		cyl(Vector3(sx * 0.32, 0, 0.62), 0.09, 0.12, C_WOOD, 8)
+		cyl(Vector3(sx * 0.32 + 0.14, 0, 0.62), 0.035, 0.08, C_WOOD.darkened(0.15), 6)
+	if tier >= 1:
+		box(Vector3(-0.66, 0.1, 0.36), 0.18, 0.012, 0.16, MK_CLOTH)
+		for sz in [0.22, 0.5]:
+			cyl(Vector3(-0.8, 0, sz), 0.015, 0.4, C_WOOD, 5)
+		box(Vector3(-0.66, 0.4, 0.36), 0.2, 0.012, 0.18, Color(0.62, 0.32, 0.24))
+		lanterns(c, 0.66, 0.45, 0.4, 2)
+	if tier >= 2:
+		box(c + Vector3(0, 0.9, -0.02), 0.4, 0.24, 0.26, C_WOOD_L)
+		roof(c + Vector3(0, 1.14, -0.02), 0.56, 0.4, 0.22, 0.5, HALL_TILE, 0.12, Color(0.14, 0.26, 0.27), 4, 5)
+
+
+## 2 货栈：硬山仓房 + 前檐卸货棚 + 堆货；中阶加秤台和货车；高阶旁起货塔。
+static func _k_market2(tier: int) -> void:
+	platform(Vector3.ZERO, 0.9, 0.06, 0.88, HALL_STONE_D, false)
+	var c := Vector3(0, 0.06, -0.35)
+	box(c, 0.7, 0.5, 0.32, HALL_WALL)
+	box(c, 0.71, 0.12, 0.33, HALL_STONE_D)
+	box(c + Vector3(0, 0, 0.325), 0.22, 0.38, 0.012, C_WOOD.darkened(0.25))
+	roof(c + Vector3(0, 0.5, 0), 0.8, 0.44, 0.24, 1.1, HALL_TILE, 0.06, C_WOOD.darkened(0.2), 4, 5)
+	for i in 4:
+		cyl(Vector3(lerpf(-0.66, 0.66, i / 3.0), 0.06, 0.25), 0.028, 0.42, C_WOOD, 5)
+	box(Vector3(0, 0.48, 0.12), 0.72, 0.016, 0.2, MK_CLOTH.darkened(0.1))
+	for i in 6:
+		var x := lerpf(-0.62, 0.62, i / 5.0)
+		var hgt := 0.1 + 0.05 * (i % 3)
+		box(Vector3(x, 0.06, 0.55 + 0.08 * (i % 2)), 0.09, hgt, 0.09, C_WOOD_L if i % 2 == 0 else C_WOOD)
+	for k in 3:
+		cyl(Vector3(-0.72 + k * 0.1, 0.06, 0.78), 0.05, 0.14, Color(0.55, 0.42, 0.28), 8)
+	if tier >= 1:
+		box(Vector3(0.6, 0.06, 0.78), 0.12, 0.04, 0.1, C_WOOD.darkened(0.15))
+		cyl(Vector3(0.6, 0.1, 0.78), 0.01, 0.3, C_WOOD, 4)
+		box(Vector3(0.0, 0.06, 0.72), 0.16, 0.08, 0.1, C_WOOD)
+		for sx in [-1.0, 1.0]:
+			cyl(Vector3(sx * 0.17, 0.1, 0.72), 0.07, 0.02, C_WOOD.darkened(0.3), 8)
+	if tier >= 2:
+		var t := Vector3(0.74, 0.06, -0.62)
+		box(t, 0.16, 0.8, 0.16, HALL_WALL)
+		box(t + Vector3(0, 0.62, 0.162), 0.06, 0.1, 0.01, C_LATTICE)
+		roof(t + Vector3(0, 0.8, 0), 0.26, 0.26, 0.18, 0.0, HALL_TILE, 0.1, Color(0.14, 0.26, 0.27), 3, 4)
 
 
 ## 灵纹长廊：两排廊柱 + 长坡顶，地面发光灵纹
