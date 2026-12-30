@@ -105,6 +105,7 @@ func run() -> void:
 	var SectView: GDScript = load("res://scenes/sect.gd")
 	ok("market_styles", SectView.arch_kind("market", 4) == "market1" and SectView.variant_of("market", 1, 4) == "" and ArchGen.mesh("market0", 2) != ArchGen.mesh("market2", 2))
 	ok("alchemy_forge_styles", SectView.arch_kind("alchemy", 5) == "alchemy2" and SectView.arch_kind("forge", 3) == "forge0" and SectView.variant_of("forge", 1, 4) == "" and SectView.variant_of("alchemy", 1, 2) == "" and not SectView.props_for("alchemy", 1).size() > 0 and ArchGen.mesh("alchemy1", 1) != null and ArchGen.mesh("forge2", 2) != null)
+	ok("library_train_styles", SectView.arch_kind("library", 7) == "library1" and SectView.arch_kind("train", 2) == "train2" and SectView.variant_of("library", 1, 4) == "" and SectView.variant_of("train", 1, 4) == "" and ArchGen.mesh("library2", 2) != null and ArchGen.mesh("train0", 1) != null)
 	ok("dorm_ghost_same_mesh", sect._bld_nodes.has(did) and gv["mesh"] == (sect._bld_nodes[did][0] as MeshInstance3D).mesh)
 	print("R49_REMASTER_ALL_PASS" if fails == 0 else "R49_REMASTER_FAILED %d" % fails)
 	quit(0 if fails == 0 else 1)

@@ -1782,7 +1782,10 @@ func _bad_color() -> Color:
 	return Color("ffb26b") if AppSettings.get_b("colorblind") else Color("edba8c")
 
 
-const WHATS_NEW := """8.89.0 重制（续）：
+const WHATS_NEW := """8.90.0 重制（续）：
+· 藏经阁改为自制三款（重楼、书院、八角经塔），演武场改为自制三款（木桩场、石台演武、射圃），各三档
+
+8.89.0 重制（续）：
 · 炼丹房改为自制三款（丹房小院、六角丹亭、崖下丹窟），炼器房改为自制三款（锻坊、铸剑台、山壁炉坊），各三档
 
 8.88.0 重制（续）：

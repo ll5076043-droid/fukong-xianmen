@@ -779,14 +779,13 @@ static func flora_kind(kind: String) -> int:
 ## 同类建筑按编号在几种样式间轮换；"sh:" 开头的是 Seahill 五时代模型，等级越高时代越新（木构灰瓦 → 琉璃金顶）。
 const VAR_W := 1.9
 ## 重制 M2：改用自制三款模型的种类（ArchGen <kind>0..2，按编号轮换）
-const OWN_STYLES := ["dorm", "market", "alchemy", "forge"]
+const OWN_STYLES := ["dorm", "market", "alchemy", "forge", "library", "train"]
 
 const VARIANTS := {
 	# v81：每类再加款式（同类建筑按编号轮换）
 	# v96：有实景模型的种类不再用程序化方块模型（去掉 ""），并加入第三批写实殿宇 / 佛塔
 	# 重制 M2：弟子舍改用自制三款（ArchGen dorm0..2，按编号轮换，见 arch_kind），不再走实景轮换
 	"shanmen": ["g_paifang", "vn_painted-memorial-archway", "x_archway", "vn_city-gate-tower"],
-	"library": ["sh:academy", "g_estate", "g_temple"],
 	# 重制 M2：坊市改用自制三款（ArchGen market0..2，按编号轮换）
 	"bell": ["vn_drum-tower", "sh:watch_tower"],
 	"lingguan": ["g_imperial", "sh:temple", "vn_hexagonal-garden-pavilion"],
@@ -794,7 +793,6 @@ const VARIANTS := {
 	"merit": ["g_temple", "sh:temple"],
 	"law": ["sh:barracks", "g_imperial", "g_tower"],
 	"ancestor": ["g_pagoda", "sh:temple"],
-	"train": ["sh:archery_range"],
 	"beast": ["sh:stable"],
 	"cave": ["vn_loess-cave-dwelling"],
 	"mine": ["sh:mining_camp"],

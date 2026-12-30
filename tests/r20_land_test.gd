@@ -91,8 +91,9 @@ func run() -> void:
 	ok("hall_low", SectView.variant_of("hall", 1, 0) == "")
 	ok("hall_mid", SectView.variant_of("hall", 3, 0) == "")
 	ok("hall_high", SectView.variant_of("hall", 6, 0) == "")
-	ok("lib_proc", SectView.variant_of("library", 3, 0) == "sh_academy_age3")   # v98：一级起即第 2 款，3 级为第 3 款
-	ok("lib_age", SectView.variant_of("library", 3, 1) == "g_estate" and SectView.variant_of("library", 9, 0) == "sh_academy_age5")
+	# 重制 M2：藏经阁改用自制三款，不再走 GLB 轮换
+	ok("lib_proc", SectView.variant_of("library", 3, 0) == "" and SectView.arch_kind("library", 0) == "library0")
+	ok("lib_age", SectView.variant_of("library", 9, 1) == "" and SectView.arch_kind("library", 1) == "library1")
 	ok("field_proc", SectView.variant_of("field", 5, 1) == "x_field")   # v98：灵田也用实景模型
 	# 所有轮换用到的模型都在
 	var missing := []
