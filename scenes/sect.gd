@@ -877,7 +877,14 @@ static func variant_of(kind: String, lvl: int, id: int) -> String:
 	return g if g != "" and GlbKit.has(g) else ""
 
 
-func mesh_for(kind: String, lvl: int) -> Dictionary:
+## 重制 M2：建造 / 搬迁虚影与落成实体同模。id 给出时（新建用 nextId，搬迁用原 id）按同一轮换规则选实景模型。
+func mesh_for(kind: String, lvl: int, id := -1) -> Dictionary:
+	if id >= 0:
+		var gk := variant_of(kind, lvl, id)
+		if gk != "" and flora_kind(kind) < 0:
+			var def0: Dictionary = runtime.sim.B[kind]
+			var kw := float(def0["s"]) * VAR_W * (1.0 + 0.08 * (float(lvl) - 1.0))
+			return {"mesh": GlbKit.mesh(gk), "xf": Transform3D(Basis().scaled(Vector3.ONE * kw), Vector3.ZERO)}
 	var fk := flora_kind(kind)
 	if fk >= 0:
 		var kf := 0.92 * (1.0 + 0.08 * (float(lvl) - 1.0))

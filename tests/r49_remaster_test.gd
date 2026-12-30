@@ -92,5 +92,15 @@ func run() -> void:
 		for i in 3:
 			await process_frame
 		ok("stream_reroutes", not props.stream_tiles.has(mid), str(props.stream_tiles))
+	# 6 林下组：树脚下有羊齿和小石
+	ok("understory", int(props.flora_counts.get("understory", 0)) >= 1, str(props.flora_counts))
+	# 7 实景轮换建筑（弟子舍）的建造虚影与落成同模
+	var did := int(main.runtime.state["nextId"])
+	var gv: Dictionary = sect.mesh_for("dorm", 1, did)
+	main.runtime.state["buildings"].append({"id": did, "type": "dorm", "x": int(hall["x"]) - 4, "z": int(hall["z"]) - 4, "lvl": 1, "rot": 0})
+	main.runtime.state["nextId"] = did + 1
+	sect.refresh_state()
+	await process_frame
+	ok("dorm_ghost_same_mesh", sect._bld_nodes.has(did) and gv["mesh"] == (sect._bld_nodes[did][0] as MeshInstance3D).mesh)
 	print("R49_REMASTER_ALL_PASS" if fails == 0 else "R49_REMASTER_FAILED %d" % fails)
 	quit(0 if fails == 0 else 1)

@@ -509,7 +509,7 @@ func begin_place(kind: String) -> void:
 	place_kind = kind
 	move_id = -1
 	ghost_rot = 0
-	_make_ghost(kind, 1)
+	_make_ghost(kind, 1, int(runtime.state.get("nextId", -1)))
 	var c: Vector3 = sect.screen_to_ground(sect.get_viewport().get_visible_rect().size * Vector2(0.5, 0.55))
 	var t := _tile_for(c, _kind_size()) if c != Vector3.INF else Vector2i.ZERO
 	_set_ghost_tile(_nearest_ok(t))
@@ -529,7 +529,7 @@ func begin_move(id: int) -> void:
 	move_id = id
 	place_kind = b["type"]
 	ghost_rot = int(b["rot"])
-	_make_ghost(place_kind, int(b["lvl"]))
+	_make_ghost(place_kind, int(b["lvl"]), id)
 	sect.set_building_hidden(id, true)
 	_set_ghost_tile(Vector2i(b["x"], b["z"]))
 	if ui != null:
@@ -641,13 +641,13 @@ func _set_ghost_tile(t: Vector2i) -> void:
 	_beam_mat.albedo_color = Color(col.r, col.g, col.b, 0.3)
 
 
-func _make_ghost(kind: String, lvl: int) -> void:
+func _make_ghost(kind: String, lvl: int, id := -1) -> void:
 	_ghost = Node3D.new()
 	_ghost.name = "PlaceGhost"
 	sect.add_child(_ghost)
 	_ghost_mesh = MeshInstance3D.new()
 	_ghost_mesh.name = "GhostMesh"
-	var m: Dictionary = sect.mesh_for(kind, lvl)
+	var m: Dictionary = sect.mesh_for(kind, lvl, id)
 	_ghost_mesh.mesh = m["mesh"]
 	_ghost_mesh.transform = m["xf"]
 	_ghost_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

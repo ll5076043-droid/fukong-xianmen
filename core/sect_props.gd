@@ -303,6 +303,7 @@ func rebuild(rims: Array, cens: Array) -> void:
 	if runtime == null or sect == null:
 		return
 	tiles.clear()
+	flora_counts.clear()
 	lantern_pos.clear()
 	tree_pos.clear()
 	censer_pos = Vector3.INF
@@ -725,6 +726,21 @@ func _place_flora(land: Dictionary, occ: Dictionary, cands: Array) -> void:
 			tiles[t] = 1
 		elif h2 > 0.2 and h2 < 0.32:
 			f_x.append(_on_ground(base + Vector3((h1 - 0.5), 0, (h2 - 0.5)), h1 * TAU, 0.9 + h1 * 0.4))
+	# 重制 M3 林下组：每棵樱树 / 灵木脚下两丛羊齿、一块半埋小石，让树和地面接上（石道上不放）
+	var under: Array = tree_pos + green_pos
+	for i in under.size():
+		var tp: Vector3 = under[i][0]
+		var a0 := hsh(tp.x, tp.z, 81.0) * TAU
+		for k in 2:
+			var a := a0 + k * 2.4
+			var fp := Vector3(tp.x + cos(a) * (0.9 + 0.3 * k), 0, tp.z + sin(a) * (0.9 + 0.3 * k))
+			if sect.path_at(fp.x, fp.z) > 0.3:
+				continue
+			f_x.append(_on_ground(fp, a, 0.75 + 0.2 * k))
+		var ra := a0 + 4.2
+		var rp := Vector3(tp.x + cos(ra) * 1.1, 0, tp.z + sin(ra) * 1.1)
+		if sect.path_at(rp.x, rp.z) <= 0.3:
+			r_x.append(_on_ground(rp - Vector3.UP * 0.2, ra, 0.45 + hsh(tp.x, tp.z, 82.0) * 0.25))
 	_fill(grass, g_x)
 	_fill(ferns, f_x)
 	_fill(shrubs, s_x)
@@ -743,7 +759,7 @@ func _place_flora(land: Dictionary, occ: Dictionary, cands: Array) -> void:
 		for i in rock_vars.size():
 			_fill(rock_vars[i], per[i])
 	flora_xf = {"grass": g_x, "fern": f_x, "shrub": s_x, "rock": r_x}
-	flora_counts = {"grass": g_x.size(), "fern": f_x.size(), "shrub": s_x.size(), "rock": r_x.size(), "green_tree": green_pos.size()}
+	flora_counts.merge({"grass": g_x.size(), "fern": f_x.size(), "shrub": s_x.size(), "rock": r_x.size(), "green_tree": green_pos.size(), "understory": under.size()}, true)
 
 
 func _on_ground(p: Vector3, a: float, sc: float) -> Transform3D:
