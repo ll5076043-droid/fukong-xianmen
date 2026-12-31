@@ -2,6 +2,8 @@ class_name SectDeco
 extends RefCounted
 ## v26 依附浮岛的景物：外沿花草（MultiMesh）、木质灵桥（所有桥合成一个网格）、主峰瀑布（着色器条带）。
 
+## 重制 M3：瀑布一网三层（主水帘 / 岩边细流 / 崖口与半空水雾），同一材质一次绘制。
+## 顶点色：r = 流速倍数，g = 1 为水雾团（径向软边），a = 透明度倍数
 const FALL_SHADER := """
 shader_type spatial;
 render_mode unshaded, cull_disabled, depth_draw_never, blend_mix;
@@ -11,11 +13,22 @@ float n(vec2 p) { vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 *
 	return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); }
 void fragment() {
 	vec2 uv = UV;
-	float s = n(vec2(uv.x * 9.0, uv.y * 3.0 - t * 2.2)) * 0.6 + n(vec2(uv.x * 23.0, uv.y * 7.0 - t * 3.1)) * 0.4;
-	float edge = smoothstep(0.0, 0.18, uv.x) * smoothstep(1.0, 0.82, uv.x);
-	float fade = smoothstep(1.0, 0.55, uv.y) * smoothstep(0.0, 0.04, uv.y);
-	ALBEDO = mix(vec3(0.50, 0.72, 0.90), vec3(0.96, 0.99, 1.0), s);
-	ALPHA = clamp((0.55 + s * 0.45) * edge * fade, 0.0, 1.0);
+	if (COLOR.g > 0.5) {
+		vec2 d = uv - vec2(0.5);
+		float r = length(d) * 2.0;
+		float puff = n(uv * 3.0 + vec2(t * 0.15, -t * 0.25)) * 0.5 + 0.5;
+		ALBEDO = vec3(0.93, 0.96, 1.0);
+		ALPHA = clamp((1.0 - smoothstep(0.35, 1.0, r)) * puff * COLOR.a, 0.0, 1.0);
+	} else {
+		float sp = COLOR.r;
+		float s = n(vec2(uv.x * 9.0, uv.y * 3.0 - t * 2.2 * sp)) * 0.6 + n(vec2(uv.x * 23.0, uv.y * 7.0 - t * 3.1 * sp)) * 0.4;
+		float streak = n(vec2(uv.x * 40.0, uv.y * 1.5 - t * 1.6 * sp));
+		float edge = smoothstep(0.0, 0.18, uv.x) * smoothstep(1.0, 0.82, uv.x);
+		float fade = smoothstep(1.0, 0.6, uv.y) * smoothstep(0.0, 0.03, uv.y);
+		float foam = smoothstep(0.08, 0.0, uv.y) * 0.5;
+		ALBEDO = mix(vec3(0.50, 0.72, 0.90), vec3(0.96, 0.99, 1.0), clamp(s + foam + streak * 0.25, 0.0, 1.0));
+		ALPHA = clamp((0.5 + s * 0.4 + streak * 0.15) * edge * fade * COLOR.a, 0.0, 1.0);
+	}
 }
 """
 
@@ -140,28 +153,65 @@ static func tufts(rims: Array, cens: Array) -> MultiMeshInstance3D:
 	return mi
 
 
+## 一片下落水帘：外抛 out*(lead + 4*f^0.4)，宽度随落差放大
+static func _fall_sheet(st: SurfaceTool, p: Vector3, out: Vector3, sd: Vector3, H: float, lead: float, w: float, speed: float, alpha: float, segs: int) -> void:
+	var col := Color(speed, 0.0, 0.0, alpha)
+	for i in segs:
+		var t0 := float(i) / segs
+		var t1 := float(i + 1) / segs
+		var o0 := out * (0.5 + lead + 4.0 * pow(t0, 0.4))
+		var o1 := out * (0.5 + lead + 4.0 * pow(t1, 0.4))
+		var w0 := w * (1.0 + t0 * 0.7)
+		var w1 := w * (1.0 + t1 * 0.7)
+		var y0 := Vector3(p.x, p.y - H * t0, p.z) + o0
+		var y1 := Vector3(p.x, p.y - H * t1, p.z) + o1
+		var a := y0 - sd * w0
+		var b := y0 + sd * w0
+		var c := y1 + sd * w1
+		var d := y1 - sd * w1
+		for v in [[a, Vector2(0, t0)], [b, Vector2(1, t0)], [c, Vector2(1, t1)], [a, Vector2(0, t0)], [c, Vector2(1, t1)], [d, Vector2(0, t1)]]:
+			st.set_color(col)
+			st.set_uv(v[1])
+			st.set_normal(out)
+			st.add_vertex(v[0])
+
+
+## 一团水雾：两片交叉方片（g = 1 走径向软边）
+static func _mist(st: SurfaceTool, c: Vector3, out: Vector3, sd: Vector3, r: float, alpha: float) -> void:
+	var col := Color(0.0, 1.0, 0.0, alpha)
+	for axv in [sd, out]:
+		var ax: Vector3 = axv
+		var a := c - ax * r + Vector3.DOWN * r * 0.6
+		var b := c + ax * r + Vector3.DOWN * r * 0.6
+		var cc := c + ax * r + Vector3.UP * r * 0.6
+		var d := c - ax * r + Vector3.UP * r * 0.6
+		for v in [[a, Vector2(0, 1)], [b, Vector2(1, 1)], [cc, Vector2(1, 0)], [a, Vector2(0, 1)], [cc, Vector2(1, 0)], [d, Vector2(0, 0)]]:
+			st.set_color(col)
+			st.set_uv(v[1])
+			st.set_normal(Vector3.UP)
+			st.add_vertex(v[0])
+
+
 ## 瀑布：从外沿点 p 沿外法向挂到云海，一条着色器条带
 static func waterfall(p: Vector3, out: Vector3, sea_y: float) -> MeshInstance3D:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var side := out.cross(Vector3.UP).normalized() * 1.4
-	var segs := 10
+	var sd := out.cross(Vector3.UP).normalized()
 	var H := p.y - sea_y
-	for i in segs:
-		var t0 := float(i) / segs
-		var t1 := float(i + 1) / segs
-		var y0 := p.y - H * t0
-		var y1 := p.y - H * t1
-		var o0 := out * (0.4 + 2.2 * sqrt(t0))
-		var o1 := out * (0.4 + 2.2 * sqrt(t1))
-		var a := Vector3(p.x, y0, p.z) + o0 - side
-		var b := Vector3(p.x, y0, p.z) + o0 + side * (1.0 + t0 * 0.6)
-		var c := Vector3(p.x, y1, p.z) + o1 + side * (1.0 + t1 * 0.6)
-		var d := Vector3(p.x, y1, p.z) + o1 - side * (1.0 + t1 * 0.6)
-		for v in [[a, Vector2(0, t0)], [b, Vector2(1, t0)], [c, Vector2(1, t1)], [a, Vector2(0, t0)], [c, Vector2(1, t1)], [d, Vector2(0, t1)]]:
-			st.set_uv(v[1])
-			st.set_normal(out)
-			st.add_vertex(v[0])
+	# 主水帘：崖口先向外抛出一段（不贴崖壁、不被崖下凸岩挡住），再垂落、渐宽，下段淡入云海
+	_fall_sheet(st, p, out, sd, H, 0.0, 1.4, 1.0, 1.0, 22)
+	# 岩边细流：两侧各一缕，窄、慢、淡，贴崖更近
+	for kv in [-1.0, 1.0]:
+		var k: float = kv
+		_fall_sheet(st, p + sd * k * 1.9 + Vector3.DOWN * 0.3, out, sd, H * 0.55, -0.5, 0.35, 0.7, 0.55, 12)
+	# 水雾：崖口一团、半空两团、云面一大团（交叉双片）
+	var lip := p + out * 1.6 + Vector3.DOWN * 1.0
+	_mist(st, lip, out, sd, 1.6, 0.45)
+	for fv in [0.35, 0.6]:
+		var f: float = fv
+		var q := p + out * (0.5 + 4.0 * pow(f, 0.4)) + Vector3.DOWN * H * f
+		_mist(st, q, out, sd, 2.4 + 2.0 * f, 0.3)
+	_mist(st, Vector3(p.x, sea_y + 1.5, p.z) + out * 4.6, out, sd, 6.0, 0.5)
 	var mi := MeshInstance3D.new()
 	mi.name = "Waterfall"
 	mi.mesh = st.commit()

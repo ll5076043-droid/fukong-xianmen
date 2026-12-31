@@ -125,6 +125,23 @@ func run() -> void:
 	ArchGen.set_night(1.0)
 	var e_night := ArchGen.win_glow()
 	ArchGen.set_night(0.0)
+	var wf: MeshInstance3D = SectDeco.waterfall(Vector3(0, 10, 0), Vector3(0, 0, 1), -20.0)
+	var wa: Array = wf.mesh.surface_get_arrays(0)
+	var wc: PackedColorArray = wa[Mesh.ARRAY_COLOR]
+	var mist := 0
+	var slow := 0
+	for cc in wc:
+		if cc.g > 0.5:
+			mist += 1
+		elif cc.r < 0.9:
+			slow += 1
+	var wv: PackedVector3Array = wa[Mesh.ARRAY_VERTEX]
+	var top_out := 0.0
+	for v in wv:
+		if v.y > 9.0:
+			top_out = maxf(top_out, v.z)
+	ok("waterfall_layers", wf.mesh.get_surface_count() == 1 and mist >= 24 and slow > 0 and top_out >= 0.5, "%d %d %f" % [mist, slow, top_out])
+	wf.free()
 	ok("night_windows", has_win and e_day == 0.0 and e_night > 1.0, "%s %f %f" % [str(has_win), e_day, e_night])
 	ok("dorm_ghost_same_mesh", sect._bld_nodes.has(did) and gv["mesh"] == (sect._bld_nodes[did][0] as MeshInstance3D).mesh)
 	print("R49_REMASTER_ALL_PASS" if fails == 0 else "R49_REMASTER_FAILED %d" % fails)

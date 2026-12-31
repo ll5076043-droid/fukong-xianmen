@@ -1782,7 +1782,10 @@ func _bad_color() -> Color:
 	return Color("ffb26b") if AppSettings.get_b("colorblind") else Color("edba8c")
 
 
-const WHATS_NEW := """8.92.0 重制 M3 光照：
+const WHATS_NEW := """8.93.0 重制 M3 瀑布：
+· 主峰瀑布从崖口向外抛出再垂落，水帘更宽，两侧加岩边细流，崖口和半空有水雾，下段淡入云海
+
+8.92.0 重制 M3 光照：
 · 入夜后各建筑的窗纸亮起暖光，天亮自动熄
 · 夜里环境光偏冷月色，暖色只留给窗光和灯
 
