@@ -23,6 +23,7 @@ var stream_tiles: Array = []
 var spring_rocks: MultiMeshInstance3D
 var grass: MultiMeshInstance3D         # R2：实拍草丛 / 羊齿 / 灌木 / 苔石
 var ferns: MultiMeshInstance3D
+var dry: Dictionary = {}   # 重制 M3：丹霞 / 玄冰岛地块 -> 地貌号（不长羊齿；玄冰不种樱树，两岛都不种青叶灵木，改由主题景物点缀）
 var shrubs: MultiMeshInstance3D
 var rocks: MultiMeshInstance3D
 var rock_vars: Array = []   # v95
@@ -315,12 +316,16 @@ func rebuild(rims: Array, cens: Array) -> void:
 			for j in s:
 				occ[Vector2i(int(b["x"]) + i, int(b["z"]) + j)] = 1
 	var land := {}
+	dry.clear()
 	var owned: Array = runtime.state["owned"]
 	for isl in sect._isl_tiles:
 		if int(isl) >= owned.size() or not owned[int(isl)] or int(isl) == int(sect.rising):
 			continue
+		var th := SectSim.isle_theme(int(isl))
 		for t in sect._isl_tiles[isl]:
 			land[t] = 1
+			if th == SectThemeScape.T_DANXIA or th == SectThemeScape.T_ICE:
+				dry[t] = th
 	# 殿门两侧石灯 + 大殿前香炉
 	var hall_done := false
 	for b in runtime.state["buildings"]:
@@ -382,6 +387,8 @@ func rebuild(rims: Array, cens: Array) -> void:
 		if tree_pos.size() >= want:
 			break
 		var t: Vector2i = cd[0]
+		if int(dry.get(t, -1)) == SectThemeScape.T_ICE:
+			continue
 		var close := false
 		for tp in tree_pos:
 			if absi(tile_of(tp[0]).x - t.x) <= 1 and absi(tile_of(tp[0]).y - t.y) <= 1:
@@ -671,7 +678,7 @@ func _place_flora(land: Dictionary, occ: Dictionary, cands: Array) -> void:
 		if green_pos.size() >= want:
 			break
 		var t: Vector2i = cd[0]
-		if tiles.has(t) or hsh(t.x, t.y, 21.0) < 0.5:
+		if tiles.has(t) or hsh(t.x, t.y, 21.0) < 0.5 or dry.has(t):
 			continue
 		var close := false
 		for q in tiles:
@@ -710,6 +717,8 @@ func _place_flora(land: Dictionary, occ: Dictionary, cands: Array) -> void:
 		var base := Vector3(t.x * 2.0, 0, t.y * 2.0)
 		# 草丛：每块地 1~2 丛（靠建筑的少放，石板路上不放）
 		var n_g := 0 if near_b else (2 if h1 > 0.55 else 1)
+		if int(dry.get(t, -1)) == SectThemeScape.T_ICE and h1 < 0.75:
+			n_g = 0   # 玄冰岛积雪地只零星露出草尖
 		for k in n_g:
 			var p := base + Vector3((hsh(t.x, t.y, 40.0 + k) - 0.5) * 1.7, 0, (hsh(t.x, t.y, 50.0 + k) - 0.5) * 1.7)
 			if sect.has_method("path_at") and sect.path_at(p.x, p.z) > 0.3:
@@ -724,7 +733,7 @@ func _place_flora(land: Dictionary, occ: Dictionary, cands: Array) -> void:
 		elif not near_b and h2 < 0.12:
 			s_x.append(_on_ground(base, h1 * TAU, 0.9 + h2 * 2.0))
 			tiles[t] = 1
-		elif h2 > 0.2 and h2 < 0.32:
+		elif h2 > 0.2 and h2 < 0.32 and not dry.has(t):
 			f_x.append(_on_ground(base + Vector3((h1 - 0.5), 0, (h2 - 0.5)), h1 * TAU, 0.9 + h1 * 0.4))
 	# 重制 M3 林下组：每棵樱树 / 灵木脚下两丛羊齿、一块半埋小石，让树和地面接上（石道上不放）
 	var under: Array = tree_pos + green_pos
@@ -734,7 +743,7 @@ func _place_flora(land: Dictionary, occ: Dictionary, cands: Array) -> void:
 		for k in 2:
 			var a := a0 + k * 2.4
 			var fp := Vector3(tp.x + cos(a) * (0.9 + 0.3 * k), 0, tp.z + sin(a) * (0.9 + 0.3 * k))
-			if sect.path_at(fp.x, fp.z) > 0.3:
+			if sect.path_at(fp.x, fp.z) > 0.3 or dry.has(tile_of(fp)):
 				continue
 			f_x.append(_on_ground(fp, a, 0.75 + 0.2 * k))
 		var ra := a0 + 4.2

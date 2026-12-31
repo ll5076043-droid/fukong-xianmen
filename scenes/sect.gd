@@ -563,6 +563,11 @@ func _build_islands(data: Dictionary) -> void:
 	deco.name = "IsleDecor"
 	_live.add_child(deco)
 	deco.setup(drims, dcens)
+	# 重制 M3 主题试点：丹霞阶地枫林、玄冰冰棱细雪
+	var tscape := SectThemeScape.new()
+	tscape.name = "ThemeScape"
+	_live.add_child(tscape)
+	tscape.setup(drims, dcens, AppSettings.get_s("quality") == "low")
 	_rims = rims
 	_cens = cens
 	# v86：主峰四周的石柱副峰群（只是景）

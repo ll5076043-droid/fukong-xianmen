@@ -222,6 +222,8 @@ uniform vec4 tint : source_color = vec4(1.0);
 uniform vec4 back : source_color = vec4(0.7, 0.9, 0.4, 1.0);
 uniform float sway = 1.0;
 uniform float lift = 0.1;
+uniform float autumn = 0.0;
+uniform vec4 autumn_col : source_color = vec4(0.9, 0.32, 0.12, 1.0);
 varying float v_g;
 void vertex() {
 	vec3 wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
@@ -237,6 +239,9 @@ void fragment() {
 	vec4 c = texture(tex, UV);
 	if (c.a < 0.5) { discard; }
 	ALBEDO = c.rgb * tint.rgb * mix(0.86, 1.1, v_g);
+	// 重制 M3：秋叶（丹霞枫林）按亮度换成红橙，保留叶片明暗
+	float lum = dot(c.rgb, vec3(0.3, 0.59, 0.11));
+	ALBEDO = mix(ALBEDO, autumn_col.rgb * (0.45 + lum * 1.6) * mix(0.8, 1.15, v_g), autumn);
 	if (use_nor) { NORMAL_MAP = texture(nor, UV).rgb; NORMAL_MAP_DEPTH = 0.7; }
 	ROUGHNESS = 0.72;
 	SPECULAR = 0.3;

@@ -142,6 +142,27 @@ func run() -> void:
 			top_out = maxf(top_out, v.z)
 	ok("waterfall_layers", wf.mesh.get_surface_count() == 1 and mist >= 24 and slow > 0 and top_out >= 0.5, "%d %d %f" % [mist, slow, top_out])
 	wf.free()
+	var trims := {}
+	var tcens := {}
+	for ii in [0, 2, 3]:
+		var rr := PackedVector3Array()
+		for a in 60:
+			var ang := TAU * float(a) / 60.0
+			rr.append(Vector3(cos(ang) * 9.0 + ii * 40.0, 0.0, sin(ang) * 9.0))
+		trims[ii] = rr
+		tcens[ii] = Vector3(ii * 40.0, 0, 0)
+	var tsc := SectThemeScape.new()
+	root.add_child(tsc)
+	tsc.setup(trims, tcens, false)
+	var c2: Dictionary = tsc.counts
+	var mesa_ok := tsc.has_node("DanxiaMesas") and int(c2.get("mesa_layer", 0)) >= int(c2.get("mesa", 0)) * 4
+	ok("theme_scape", SectSim.isle_theme(2) == 2 and SectSim.isle_theme(3) == 3 and int(c2.get("mesa", 0)) >= 5 and int(c2.get("maple", 0)) >= 5 and int(c2.get("icicle", 0)) >= 60 and int(c2.get("snowfx", 0)) == 1 and mesa_ok, str(c2))
+	var tlow := SectThemeScape.new()
+	root.add_child(tlow)
+	tlow.setup(trims, tcens, true)
+	ok("theme_scape_low", not tlow.counts.has("snowfx"), str(tlow.counts))
+	tsc.queue_free()
+	tlow.queue_free()
 	ok("night_windows", has_win and e_day == 0.0 and e_night > 1.0, "%s %f %f" % [str(has_win), e_day, e_night])
 	ok("dorm_ghost_same_mesh", sect._bld_nodes.has(did) and gv["mesh"] == (sect._bld_nodes[did][0] as MeshInstance3D).mesh)
 	print("R49_REMASTER_ALL_PASS" if fails == 0 else "R49_REMASTER_FAILED %d" % fails)
