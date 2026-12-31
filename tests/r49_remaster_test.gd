@@ -157,6 +157,21 @@ func run() -> void:
 	var c2: Dictionary = tsc.counts
 	var mesa_ok := tsc.has_node("DanxiaMesas") and int(c2.get("mesa_layer", 0)) >= int(c2.get("mesa", 0)) * 4
 	ok("theme_scape", SectSim.isle_theme(2) == 2 and SectSim.isle_theme(3) == 3 and int(c2.get("mesa", 0)) >= 5 and int(c2.get("maple", 0)) >= 5 and int(c2.get("icicle", 0)) >= 60 and int(c2.get("snowfx", 0)) == 1 and mesa_ok, str(c2))
+	var orims := {}
+	var ocens := {}
+	for ii in [1, 4, 5, 6, 7]:
+		var rr2 := PackedVector3Array()
+		for a in 60:
+			var ang2 := TAU * float(a) / 60.0
+			rr2.append(Vector3(cos(ang2) * 9.0 + ii * 40.0, 0.0, sin(ang2) * 9.0 + 200.0))
+		orims[ii] = rr2
+		ocens[ii] = Vector3(ii * 40.0, 0, 200.0)
+	var tot := SectThemeScape.new()
+	root.add_child(tot)
+	tot.setup(orims, ocens, false)
+	var c5: Dictionary = tot.counts
+	ok("theme_scape_five", int(c5.get("spire", 0)) >= 4 and int(c5.get("bamboo2", 0)) >= 8 and int(c5.get("reed", 0)) >= 20 and int(c5.get("ginkgo", 0)) >= 4 and int(c5.get("drift", 0)) == 4, str(c5))
+	tot.queue_free()
 	var tlow := SectThemeScape.new()
 	root.add_child(tlow)
 	tlow.setup(trims, tcens, true)

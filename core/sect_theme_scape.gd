@@ -23,13 +23,17 @@ func setup(rims: Dictionary, cens: Dictionary, low := false) -> void:
 	var n_ice := 0
 	var maple_x: Array = []
 	var mesa_x: Array = []   # [变体号, Transform3D]
+	var extra: Dictionary = {}   # 其余五套：名字 -> [网格, [Transform3D], 材质或 null]
 	for i in rims:
 		var th := SectSim.isle_theme(int(i))
-		if th != T_DANXIA and th != T_ICE:
+		if th == 0:
 			continue
 		var rim: PackedVector3Array = rims[i]
 		var c: Vector3 = cens[i]
 		if rim.size() < 8:
+			continue
+		if th != T_DANXIA and th != T_ICE:
+			_other(int(i), th, rim, c, extra, low)
 			continue
 		if th == T_DANXIA:
 			# 阶地：外沿每隔一段一座层叠砂岩台；台与台之间种枫
@@ -106,6 +110,26 @@ func setup(rims: Dictionary, cens: Dictionary, low := false) -> void:
 		im.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(im)
 		counts["icicle"] = n_ice
+	for nm in extra:
+		var e: Array = extra[nm]
+		var xs: Array = e[1]
+		if xs.is_empty() or e[0] == null:
+			continue
+		var mm3 := MultiMesh.new()
+		mm3.transform_format = MultiMesh.TRANSFORM_3D
+		mm3.mesh = e[0]
+		mm3.instance_count = xs.size()
+		for q in xs.size():
+			mm3.set_instance_transform(q, xs[q])
+		var mmx := MultiMeshInstance3D.new()
+		mmx.name = "Theme_" + str(nm)
+		mmx.multimesh = mm3
+		if e[2] != null:
+			mmx.material_override = e[2]
+		if str(nm) == "reed" or str(nm) == "bamboo2":
+			mmx.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(mmx)
+		counts[nm] = xs.size()
 	if not maple_x.is_empty():
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
@@ -120,16 +144,177 @@ func setup(rims: Dictionary, cens: Dictionary, low := false) -> void:
 		counts["maple"] = maple_x.size()
 
 
+## 其余五套（重制 M3 推广，owner 2026-12-31 "没问题继续"）：
+## 山岩（1）外沿瘦峰石笋；竹翠（4）崖肩再加一圈竹丛 + 飘竹叶；花海（5）局部落英；湖泽（6）水岸芦苇 + 低空薄雾；金秋（7）银杏金叶 + 落叶
+func _other(i: int, th: int, rim: PackedVector3Array, c: Vector3, extra: Dictionary, low: bool) -> void:
+	var rmax := 4.0
+	for p in rim:
+		rmax = maxf(rmax, Vector2(p.x - c.x, p.z - c.z).length())
+	match th:
+		1:
+			var rv := grey_rocks()
+			if rv.is_empty():
+				return
+			var step := maxi(3, rim.size() / 6)
+			for j in range(int(IslandGen.h2(float(i), 9.0, 7.0) * float(step)), rim.size(), step):
+				var p: Vector3 = rim[j]
+				var out := Vector3(p.x - c.x, 0, p.z - c.z).normalized()
+				var h := IslandGen.h2(float(j), float(i), 41.0)
+				# 一座瘦峰：3~4 块竖拉的岩石往上叠，越往上越细，微微外倾
+				var base := p + out * 1.0 + Vector3.DOWN * 1.6
+				var y := 0.0
+				var n := 3 + int(h * 1.8)
+				for k in n:
+					var w := (2.4 - float(k) * 0.45) * (0.85 + h * 0.4)
+					var hh := 1.4 + IslandGen.h2(float(j), float(k), 42.0) * 1.0
+					var vi := (j + k) % rv.size()
+					var key := "spire%d" % vi
+					if not extra.has(key):
+						extra[key] = [rv[vi][0], [], rv[vi][1]]
+					var uh := maxf(0.2, (rv[vi][0] as Mesh).get_aabb().size.y)
+					var b := Basis(Vector3.UP, IslandGen.h2(float(k), float(j), 43.0) * TAU).scaled(Vector3(w, hh / uh, w))
+					var lean := out * (y * 0.08)
+					(extra[key][1] as Array).append(Transform3D(b, base + lean + Vector3(0, y, 0)))
+					y += hh * 0.78
+				counts["spire"] = int(counts.get("spire", 0)) + 1
+		4:
+			if not GlbKit.has("cz_bamboo_clump"):
+				return
+			if not extra.has("bamboo2"):
+				extra["bamboo2"] = [GlbKit.mesh("cz_bamboo_clump"), [], null]
+			var step := maxi(2, rim.size() / 14)
+			for j in range(step / 2, rim.size(), step):
+				var p: Vector3 = rim[j]
+				var out := Vector3(p.x - c.x, 0, p.z - c.z).normalized()
+				var sz := 2.0 + IslandGen.h2(float(j), float(i), 51.0) * 1.2
+				(extra["bamboo2"][1] as Array).append(Transform3D(Basis(Vector3.UP, float(j) * 1.3).scaled(Vector3.ONE * sz), p + out * 0.9 + Vector3.DOWN * 0.3))
+			if not low:
+				add_child(_drift("BambooLeaves", c + Vector3(0, 4.0, 0), rmax, Color(0.55, 0.72, 0.32), 90, 0.09, Vector3(0.6, -0.25, 0.2), 9.0))
+				counts["drift"] = int(counts.get("drift", 0)) + 1
+		5:
+			if not low:
+				add_child(_drift("Petals", c + Vector3(0, 5.0, 0), rmax, Color(1.0, 0.78, 0.86), 160, 0.08, Vector3(0.35, -0.3, 0.15), 9.0))
+				counts["drift"] = int(counts.get("drift", 0)) + 1
+		6:
+			if not extra.has("reed"):
+				extra["reed"] = [reed_mesh(), [], null]
+			var step := maxi(1, rim.size() / 30)
+			for j in range(0, rim.size(), step):
+				var p: Vector3 = rim[j]
+				var out := Vector3(p.x - c.x, 0, p.z - c.z).normalized()
+				var sz := 1.5 + IslandGen.h2(float(j), float(i), 61.0) * 0.7
+				(extra["reed"][1] as Array).append(Transform3D(Basis(Vector3.UP, float(j) * 2.1).scaled(Vector3(sz, sz * 1.5, sz)), p + out * 0.45 + Vector3.DOWN * 0.15))
+			if not low:
+				add_child(_drift("LakeMist", c + Vector3(0, 0.8, 0), rmax, Color(0.92, 0.96, 1.0, 0.14), 24, 3.2, Vector3(0.12, 0.0, 0.05), 14.0))
+				counts["drift"] = int(counts.get("drift", 0)) + 1
+		7:
+			if not extra.has("ginkgo"):
+				extra["ginkgo"] = [ginkgo_mesh(), [], null]
+			var step := maxi(3, rim.size() / 6)
+			for j in range(step / 3, rim.size(), step):
+				var p: Vector3 = rim[j]
+				var out := Vector3(p.x - c.x, 0, p.z - c.z).normalized()
+				var sz := 0.5 + IslandGen.h2(float(i), float(j), 71.0) * 0.25
+				(extra["ginkgo"][1] as Array).append(Transform3D(Basis(Vector3.UP, float(j) * 0.9).scaled(Vector3.ONE * sz), p + out * 0.3 + Vector3.DOWN * 0.15))
+			if not low:
+				add_child(_drift("GoldLeaves", c + Vector3(0, 5.0, 0), rmax, Color(0.96, 0.76, 0.22), 110, 0.1, Vector3(0.3, -0.45, 0.1), 8.0))
+				counts["drift"] = int(counts.get("drift", 0)) + 1
+
+
+## 局部飘落 / 飘浮的小片（落英、竹叶、金叶、湖雾），只罩一座岛
+static func _drift(nm: String, at: Vector3, rmax: float, col: Color, amount: int, size: float, vel: Vector3, life: float) -> CPUParticles3D:
+	var pt := CPUParticles3D.new()
+	pt.name = nm
+	pt.position = at
+	pt.amount = amount
+	pt.lifetime = life
+	pt.preprocess = life
+	pt.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	pt.emission_box_extents = Vector3(rmax * 0.8, 0.6 if size < 1.0 else 0.3, rmax * 0.8)
+	pt.direction = vel.normalized() if vel.length() > 0.0 else Vector3.RIGHT
+	pt.spread = 25.0
+	pt.gravity = Vector3(0, vel.y * 0.3, 0)
+	pt.initial_velocity_min = vel.length() * 0.6
+	pt.initial_velocity_max = vel.length()
+	pt.angular_velocity_min = -90.0 if size < 1.0 else 0.0
+	pt.angular_velocity_max = 90.0 if size < 1.0 else 0.0
+	pt.scale_amount_min = 0.6
+	pt.scale_amount_max = 1.0
+	var curve := Curve.new()
+	curve.add_point(Vector2(0, 0))
+	curve.add_point(Vector2(0.15, 1))
+	curve.add_point(Vector2(0.85, 1))
+	curve.add_point(Vector2(1, 0))
+	pt.scale_amount_curve = curve
+	var q := QuadMesh.new()
+	q.size = Vector2(size, size * (0.6 if size < 1.0 else 0.45))
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.albedo_color = col
+	m.albedo_texture = _dot_tex()
+	m.vertex_color_use_as_albedo = true
+	q.material = m
+	pt.mesh = q
+	pt.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	pt.visibility_aabb = AABB(Vector3(-rmax, -12, -rmax), Vector3(rmax * 2.0, 16, rmax * 2.0))
+	return pt
+
+
+static var _grey_rocks: Array = []
+static var _reed: ArrayMesh = null
+static var _ginkgo: ArrayMesh = null
+
+
+## 山岩：实拍岩石压成青灰（同丹霞取无苔两块）
+static func grey_rocks() -> Array:
+	if not _grey_rocks.is_empty():
+		return _grey_rocks
+	for e in red_rocks():
+		var mat := (e[1] as StandardMaterial3D).duplicate() as StandardMaterial3D
+		mat.albedo_color = Color(0.95, 0.97, 1.0)
+		_grey_rocks.append([e[0], mat])
+	return _grey_rocks
+
+
+## 芦苇：实拍高草丛，叶色压黄绿
+static func reed_mesh() -> ArrayMesh:
+	if _reed == null:
+		_reed = Flora.scan_bundle("grass_medium_01", ["tall_a", "mid_b"], 3.0, 0.25, 17)
+	return _reed
+
+
+## 银杏：糖枫模型换金黄叶色
+static func ginkgo_mesh() -> ArrayMesh:
+	if _ginkgo != null:
+		return _ginkgo
+	var src := Flora.tree_mesh(Flora.GREEN, 2)
+	var m := src.duplicate() as ArrayMesh
+	for s in m.get_surface_count():
+		var mat := m.surface_get_material(s)
+		if mat is ShaderMaterial and (mat as ShaderMaterial).get_shader_parameter("tint") != null:
+			var gold := (mat as ShaderMaterial).duplicate() as ShaderMaterial
+			gold.set_shader_parameter("autumn", 1.0)
+			gold.set_shader_parameter("autumn_col", Color(0.98, 0.74, 0.16))
+			gold.set_shader_parameter("back", Color(1.0, 0.82, 0.3))
+			m.surface_set_material(s, gold)
+	_ginkgo = m
+	return m
+
+
 ## 红岩阶地一座：n 层压扁的实拍岩石由下往上收窄错位叠起，读作层叠砂岩台
 static func _mesa_layers(out: Array, base: Vector3, r: float, n: int, seed: float) -> void:
 	var y := base.y
+	var rv := red_rocks()
 	for li in n:
 		var rr := r * (1.0 - float(li) * 0.13)
 		var hh := 0.5 + IslandGen.h2(seed, float(li), 3.0) * 0.4
 		var off := Vector3((IslandGen.h2(seed, float(li), 4.0) - 0.5) * 0.3 * r, 0, (IslandGen.h2(seed, float(li), 5.0) - 0.5) * 0.3 * r)
 		var yaw := IslandGen.h2(seed, float(li), 7.0) * TAU
+		var uh := 0.6 if rv.is_empty() else maxf(0.2, (rv[(int(seed) + li) % rv.size()][0] as Mesh).get_aabb().size.y)
 		# 单位岩石宽 1 米、高约 0.6~0.9 米：横向放大到台径，纵向压到层高
-		var b := Basis(Vector3.UP, yaw).scaled(Vector3(rr * 2.0, hh * 1.4, rr * 2.0))
+		var b := Basis(Vector3.UP, yaw).scaled(Vector3(rr * 2.0, hh / uh, rr * 2.0))
 		out.append([int(seed) + li, Transform3D(b, Vector3(base.x, y, base.z) + off)])
 		y += hh * 0.85
 
