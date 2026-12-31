@@ -117,7 +117,7 @@ func make_elder(idx: int) -> Node3D:
 	if not sks.is_empty():
 		add_beard(sks[0] as Skeleton3D, beard_material())
 	# v81：长老戴金冠、腰挂玉佩或葫芦，衣纹按人不同
-	CharDress.accessorize(ch, 0, 4, false, 1 + idx % 2, col[1], [1, 3, 2, 1][idx % 4])
+	CharDress.accessorize(ch, 0, 4, false, 1 + idx % 2, col[1], [1, 3, 2, 1][idx % 4], true, true)
 	return ch
 
 

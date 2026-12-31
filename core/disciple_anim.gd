@@ -140,6 +140,8 @@ static func instantiate_character(g: int, hd := true) -> Node3D:
 		return null
 	var src: Array = _hd_scenes if hd and _hd_scenes.size() == 2 else _char_scenes
 	var ch: Node3D = (src[g] as PackedScene).instantiate()
+	# 重制 M4：标明新模型（自带发髻、男弟子自带佩剑），CharDress 据此不再叠旧发髻 / 步摇（原来漏标，女弟子步摇悬在头外）
+	ch.set_meta("hd", src == _hd_scenes)
 	var sk := ch.get_node("Armature/Skeleton3D") as Skeleton3D
 	for child in sk.get_children():
 		var part := child as MeshInstance3D

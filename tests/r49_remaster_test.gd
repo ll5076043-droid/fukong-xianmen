@@ -172,6 +172,29 @@ func run() -> void:
 	var c5: Dictionary = tot.counts
 	ok("theme_scape_five", int(c5.get("spire", 0)) >= 4 and int(c5.get("bamboo2", 0)) >= 8 and int(c5.get("reed", 0)) >= 20 and int(c5.get("ginkgo", 0)) >= 4 and int(c5.get("drift", 0)) == 4, str(c5))
 	tot.queue_free()
+	# 重制 M4 身份层次
+	var tier_ok := true
+	for ti in 60:
+		var kk := 0.21 + float(ti) * 0.913
+		var p0 := CharDress.pick(kk, ti % 2, 0)
+		var p1 := CharDress.pick(kk, ti % 2, 1)
+		var p2 := CharDress.pick(kk, ti % 2, 2)
+		if p0["sword"] or not (int(p0["belt"]) in [0, 2]) or p0["crown"]: tier_ok = false
+		if int(p1["belt"]) != 1 or p1["crown"]: tier_ok = false
+		if not p2["sword"] or int(p2["belt"]) != 1 or not p2["crown"]: tier_ok = false
+	var hch := DiscipleAnim.instantiate_character(0)
+	root.add_child(hch)
+	CharDress.dress(hch, 0.5, 0, 2)
+	var hsk := hch.get_node("Armature/Skeleton3D")
+	var crown_ok := (not bool(hch.get_meta("hd", false))) or hsk.get_node_or_null("Dress_Hair") != null
+	var sel := SectElders.new()
+	root.add_child(sel)
+	var eln := sel.make_elder(0)
+	var whisk_ok := eln == null or eln.get_node_or_null("Armature/Skeleton3D/Dress_Whisk") != null
+	ok("m4_tiers", tier_ok and hch.has_meta("hd") and crown_ok and whisk_ok, "hd=%s crown=%s whisk=%s" % [str(hch.get_meta("hd", null)), str(crown_ok), str(whisk_ok)])
+	hch.queue_free()
+	if eln != null: eln.free()
+	sel.queue_free()
 	var tlow := SectThemeScape.new()
 	root.add_child(tlow)
 	tlow.setup(trims, tcens, true)

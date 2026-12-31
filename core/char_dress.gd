@@ -12,12 +12,13 @@ const RED := Color(0.66, 0.16, 0.14)
 const GOURD := Color(0.72, 0.52, 0.22)
 const HAIR := Color(1, 1, 1, 1)
 
+## 重制 M4（2027-01-01）：外门袍色压深一档，和内门、真传的白袍远看就分得开
 ## 每个品级四套配色 [袍身, 滚边, 腰带]：外门灰蓝 / 灰绿 / 藕灰 / 麻褐；内门白底配四种滚边；真传米白金边、白底朱红、白底青、玄色金边
 const PALETTES := [
-	[[Color(0.48, 0.62, 0.72), Color(0.30, 0.45, 0.60), Color(0.35, 0.52, 0.40)],
-	 [Color(0.60, 0.66, 0.56), Color(0.36, 0.44, 0.30), Color(0.55, 0.38, 0.24)],
-	 [Color(0.58, 0.58, 0.66), Color(0.30, 0.32, 0.46), Color(0.52, 0.30, 0.32)],
-	 [Color(0.66, 0.60, 0.50), Color(0.40, 0.33, 0.25), Color(0.30, 0.42, 0.46)]],
+	[[Color(0.34, 0.45, 0.56), Color(0.22, 0.32, 0.44), Color(0.30, 0.42, 0.34)],
+	 [Color(0.42, 0.50, 0.38), Color(0.28, 0.34, 0.22), Color(0.46, 0.32, 0.20)],
+	 [Color(0.46, 0.42, 0.52), Color(0.26, 0.26, 0.38), Color(0.44, 0.26, 0.28)],
+	 [Color(0.54, 0.45, 0.34), Color(0.32, 0.26, 0.20), Color(0.26, 0.36, 0.40)]],
 	[[Color(0.86, 0.87, 0.88), Color(0.30, 0.48, 0.72), Color(0.28, 0.42, 0.66)],
 	 [Color(0.84, 0.88, 0.86), Color(0.22, 0.50, 0.46), Color(0.20, 0.42, 0.40)],
 	 [Color(0.86, 0.84, 0.88), Color(0.42, 0.32, 0.60), Color(0.36, 0.28, 0.55)],
@@ -58,12 +59,24 @@ static func pick(key: float, g: int, r: int) -> Dictionary:
 	var hair := int(h(key, 1) * HAIR_STYLES)
 	if r == 2 and h(key, 2) < 0.5:
 		hair = 1 if g == 0 else 3    # 真传多戴发冠 / 小冠
+	# 重制 M4 身份层次：外门素衣不佩剑（偶尔挂葫芦）；内门必有腰间玉佩；真传必背剑、戴小冠
+	var belt := int(h(key, 6) * 3.0) % 3
+	var sword := h(key, 5) < (0.25 + 0.15 * float(r))
+	if r == 0:
+		belt = 2 if belt == 2 else 0
+		sword = false
+	elif r == 1:
+		belt = 1
+	else:
+		belt = 1
+		sword = true
 	return {
 		"pal": int(h(key, 3) * 4.0) % 4,
 		"pat": int(h(key, 4) * PATTERNS) % PATTERNS,
 		"hair": hair,
-		"sword": h(key, 5) < (0.25 + 0.15 * float(r)),
-		"belt": int(h(key, 6) * 3.0) % 3,     # 0 无，1 玉佩，2 葫芦
+		"sword": sword,
+		"crown": r == 2,
+		"belt": belt,     # 0 无，1 玉佩，2 葫芦
 		"height": 0.95 + h(key, 7) * 0.10,
 		"hcol": hair_tint_of(key),
 	}
@@ -79,8 +92,9 @@ static func dress(ch: Node3D, key: float, g: int, r: int) -> Dictionary:
 		gi.set_instance_shader_parameter("trim_col", col[1])
 		gi.set_instance_shader_parameter("sash_col", col[2])
 		gi.set_instance_shader_parameter("pattern", float(p["pat"]))
+		gi.set_instance_shader_parameter("plain", 1.0 if r == 0 else 0.0)
 	set_hair_tint(ch, HAIR_TINTS[int(p["hcol"])])
-	accessorize(ch, g, int(p["hair"]), bool(p["sword"]), int(p["belt"]), col[1])
+	accessorize(ch, g, int(p["hair"]), bool(p["sword"]), int(p["belt"]), col[1], -1, bool(p["crown"]))
 	return p
 
 
@@ -98,7 +112,7 @@ static func set_hair_tint(ch: Node3D, t: Vector3) -> void:
 
 
 ## 只挂发饰 / 背剑 / 佩饰（长老、掌门等自带袍色的人物用）。hair 4 = 只戴冠不加髻（配银发）
-static func accessorize(ch: Node3D, g: int, hair: int, sword: bool, belt: int, ribbon: Color, pattern := -1) -> void:
+static func accessorize(ch: Node3D, g: int, hair: int, sword: bool, belt: int, ribbon: Color, pattern := -1, crown_on := false, whisk := false) -> void:
 	var sk := ch.get_node("Armature/Skeleton3D") as Skeleton3D
 	for n in sk.get_children():
 		if str(n.name).begins_with("Dress_"):
@@ -110,6 +124,11 @@ static func accessorize(ch: Node3D, g: int, hair: int, sword: bool, belt: int, r
 	# v94 新模型自带发型与发带，不再加发髻 / 冠
 	if not bool(ch.get_meta("hd", false)):
 		_attach(sk, "Head", "Dress_Hair", _hair_mesh(g, hair, ribbon))
+	elif crown_on:
+		# 重制 M4：新模型自带发髻，真传 / 长老只加一顶金冠
+		_attach(sk, "Head", "Dress_Hair", _hd_crown(g))
+	if whisk:
+		_attach(sk, "hand_r", "Dress_Whisk", _whisk_mesh())
 	# v84：新挂的发髻跟着头发的颜色走
 	var hm := sk.get_node_or_null("Hair") as GeometryInstance3D
 	var dm := sk.get_node_or_null("Dress_Hair/Mesh") as GeometryInstance3D
@@ -216,6 +235,35 @@ static func _hair_mesh(g: int, style: int, ribbon: Color) -> Mesh:
 					ribbons(st, Vector3(0, 0.16, -0.10), rc, 0.30)
 				3:
 					crown(st, top + Vector3(0, -0.012, 0.0), 0.034, 0.030, GOLD)
+	)
+
+
+## 新模型头顶金冠（真传 / 长老）。位置按新模型头骨实测
+static func _hd_crown(g: int) -> Mesh:
+	return _cached("hdcrown_%d" % g, func(st: SurfaceTool) -> void:
+		var top: Vector3 = HD_CROWN_TOP[g]
+		crown(st, top, 0.040 if g == 0 else 0.032, 0.036 if g == 0 else 0.028, GOLD)
+		if g == 0:
+			hairpin(st, top + Vector3(0, 0.014, 0), 0.08, GOLD)
+	)
+
+const HD_CROWN_TOP := [Vector3(0, 0.165, -0.045), Vector3(0, 0.245, -0.02)]
+
+
+## 长老拂尘：握在右手，柄朝前，银白马尾顺着手指方向垂下（静止姿态里手臂朝 -x）
+static func _whisk_mesh() -> Mesh:
+	return _cached("whisk", func(st: SurfaceTool) -> void:
+		var grip := Vector3(-0.07, -0.01, 0.0)
+		var top := grip + Vector3(0, 0, 0.20)
+		cylinder(st, grip + Vector3(0, 0, -0.05), top, 0.011, LACQUER, 8)
+		bead(st, grip + Vector3(0, 0, -0.055), 0.016, GOLD)
+		band(st, top, 0.016, 0.02, GOLD)
+		var white := Color(0.94, 0.93, 0.88)
+		for k in 14:
+			var a := TAU * float(k) / 14.0
+			var o := Vector3(0, cos(a), sin(a)) * 0.012
+			var end := top + Vector3(-0.38 - h(float(k), 3) * 0.06, cos(a) * 0.035, sin(a) * 0.035 + 0.02)
+			cylinder(st, top + o, end, 0.0045, white, 4)
 	)
 
 
