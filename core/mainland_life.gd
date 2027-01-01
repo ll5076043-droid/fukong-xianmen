@@ -1106,6 +1106,10 @@ var guest_pts: Dictionary = {}
 var trav_pts: Dictionary = {}
 
 
+## 重制 M4：岛上访客原是云下官道的人形（约 1.84 格高），站在宗门里比弟子（约 1.24 格）高出一半，近看像巨人；缩到和弟子相称
+const GUEST_K := 0.7
+
+
 func _guest_walk(guests: Array) -> void:
 	guest_pts.clear()
 	if guest_walk == null:
@@ -1142,10 +1146,10 @@ func _guest_walk(guests: Array) -> void:
 			guest_pts[gk] = p
 		if moving:
 			if guest_walking < guest_walk.mm.instance_count:
-				guest_walk.put(guest_walking, p, yaw, col, 1.0)
+				guest_walk.put(guest_walking, p, yaw, col, GUEST_K)
 				guest_walking += 1
 		elif gate_count < gate_folk.mm.instance_count:
-			gate_folk.put(gate_count, p, yaw, col, 1.0)
+			gate_folk.put(gate_count, p, yaw, col, GUEST_K)
 			gate_count += 1
 	gate_folk.mm.visible_instance_count = gate_count
 	guest_walk.mm.visible_instance_count = guest_walking

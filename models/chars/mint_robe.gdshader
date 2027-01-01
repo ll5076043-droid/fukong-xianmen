@@ -48,7 +48,7 @@ void fragment() {
 	float cloth = smoothstep(0.55, 0.75, hsv.z) * (1.0 - smoothstep(0.18, 0.3, hsv.y)) * (1.0 - accent) * (1.0 - head);
 	vec3 rc = robe_col / max(0.05, max(robe_col.r, max(robe_col.g, robe_col.b)));
 	vec3 col = mix(c, acc_c, accent);
-	col = mix(col, c * mix(vec3(1.0), rc, mix(tint_amt, 0.92, plain)) * mix(0.9, 0.6, plain), cloth);
+	col = mix(col, c * mix(vec3(1.0), rc, mix(tint_amt, 0.78, plain)) * mix(0.9, 0.76, plain), cloth);
 	float hair = max(head, COLOR.g) * (1.0 - smoothstep(0.22, 0.36, hsv.z)) * (1.0 - smoothstep(0.3, 0.55, hsv.y));
 	col = mix(col, vec3(0.78, 0.79, 0.80) * (0.55 + 1.6 * lum), hair * silver);
 	// 重制 M4：黑发在天光下泛灰像头盔，压暗一点、少反光
