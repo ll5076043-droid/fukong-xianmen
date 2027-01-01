@@ -68,7 +68,8 @@ const SWORD_CHAR_K := 0.5
 const TURN_RATE := 4.0
 const TURN_ON := deg_to_rad(20.0)
 const TURN_OFF := deg_to_rad(6.0)
-const IDLE_SET := ["Idle_Loop", "Idle_FoldArms_Loop", "Idle_Loop", "Yes", "Idle_FoldArms_Loop", "Crouch_Idle_Loop"]
+## 重制 M4：闲站不再蹲着埋头（蹲姿头垂到胸前，近看只见头顶），换成站着掐诀；个数不变，随机数消耗不变
+const IDLE_SET := ["Idle_Loop", "Idle_FoldArms_Loop", "Idle_Loop", "Yes", "Idle_FoldArms_Loop", "Spell_Simple_Idle_Loop"]
 const SCALE := 1.3          # 远景下看得清（建筑约 1.9 格宽）
 const FAR := 16.0
 const SPARK_MAX := 96

@@ -51,10 +51,17 @@ void fragment() {
 	col = mix(col, c * mix(vec3(1.0), rc, mix(tint_amt, 0.92, plain)) * mix(0.9, 0.6, plain), cloth);
 	float hair = max(head, COLOR.g) * (1.0 - smoothstep(0.22, 0.36, hsv.z)) * (1.0 - smoothstep(0.3, 0.55, hsv.y));
 	col = mix(col, vec3(0.78, 0.79, 0.80) * (0.55 + 1.6 * lum), hair * silver);
+	// 重制 M4：黑发在天光下泛灰像头盔，压暗一点、少反光
+	col = mix(col, col * 0.72, hair * (1.0 - silver));
+	// 重制 M4：默认镜距（远）时人物轮廓提亮一圈、衣色略提，草地上认得出人；近看不变
+	float far = smoothstep(14.0, 38.0, length(VERTEX));
+	float rim = pow(1.0 - clamp(abs(dot(NORMAL, VIEW)), 0.0, 1.0), 2.5);
+	EMISSION = (col * 0.6 + vec3(0.22, 0.21, 0.18)) * rim * far * 0.9;
+	col *= 1.0 + 0.22 * far;
 	ALBEDO = col;
 	if (use_normal) {
 		NORMAL_MAP = texture(normal_tex, UV).rgb;
 	}
 	ROUGHNESS = 0.78;
-	SPECULAR = 0.35;
+	SPECULAR = mix(0.35, 0.12, hair);
 }
