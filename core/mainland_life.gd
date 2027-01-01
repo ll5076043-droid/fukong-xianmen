@@ -962,6 +962,8 @@ func _process(dt: float) -> void:
 	if runtime == null or runtime.world == null:
 		return
 	_clock += dt
+	if not _gchars.is_empty():
+		_guest_chars_follow(dt)
 	_sync_acc += dt
 	if _sync_acc >= 2.0:
 		_sync_acc = 0.0
@@ -1031,6 +1033,9 @@ func _upd_realm() -> void:
 		gate_folk.mm.visible_instance_count = 0
 		if guest_walk != null:
 			guest_walk.mm.visible_instance_count = 0
+		for gc in _gchars:
+			(gc["node"] as Node3D).visible = false
+			gc["on"] = false
 		return
 	trav_pts.clear()
 	# 赶路的人：沿官道往目的州城走（天道每半日推一程，中间按时间补间）
@@ -1108,6 +1113,64 @@ var trav_pts: Dictionary = {}
 
 ## 重制 M4：岛上访客原是云下官道的人形（约 1.84 格高），站在宗门里比弟子（约 1.24 格）高出一半，近看像巨人；缩到和弟子相称
 const GUEST_K := 0.7
+const GUEST_CHAR_MAX := 9
+var _gchars: Array = []          # {node, ap, tgt, yaw, clip, on}
+var _gtmp: Array = [[Vector3.ZERO, 0.0, false], [Vector3.ZERO, 0.0, false], [Vector3.ZERO, 0.0, false], [Vector3.ZERO, 0.0, false], [Vector3.ZERO, 0.0, false], [Vector3.ZERO, 0.0, false], [Vector3.ZERO, 0.0, false], [Vector3.ZERO, 0.0, false], [Vector3.ZERO, 0.0, false]]
+
+
+func _guest_chars_on() -> bool:
+	return DiscipleAnim.char_assets() and OS.get_environment("FUKONG_QCHARS") != "1" and not AppSettings.get_b("qchars")
+
+
+## 第 i 位访客的真人：按需建，换人时重新穿衣；位置只记目标，每帧在 _guest_chars_follow 里平滑跟过去
+func _guest_char(i: int, p: Vector3, yaw: float, col: Color, moving: bool, seed: int) -> void:
+	while _gchars.size() <= i:
+		var k := _gchars.size()
+		var g0 := 1 if k % 3 == 1 else 0
+		var ch: Node3D = DiscipleAnim.instantiate_character(g0)
+		ch.name = "GuestChar_%d" % k
+		var ap := AnimationPlayer.new()
+		ap.name = "AP"
+		ch.add_child(ap)
+		ap.add_animation_library("", DiscipleAnim._char_lib)
+		ap.playback_default_blend_time = 0.3
+		ch.scale = Vector3.ONE * DiscipleAnim.CH_SCALE
+		ch.visible = false
+		add_child(ch)
+		_gchars.append({"node": ch, "ap": ap, "tgt": p, "yaw": yaw, "clip": "", "on": false, "seed": -1, "g": g0})
+	var gc: Dictionary = _gchars[i]
+	var ch2: Node3D = gc["node"]
+	if int(gc["seed"]) != seed:
+		gc["seed"] = seed
+		CharDress.dress(ch2, 5.31 + float(seed % 997) * 0.173, int(gc["g"]), 1)
+		for mi in ch2.find_children("Robe", "MeshInstance3D", true, false):
+			(mi as GeometryInstance3D).set_instance_shader_parameter("robe_col", col)
+			(mi as GeometryInstance3D).set_instance_shader_parameter("plain", 0.8)   # 访客衣色染足，一眼和本门白袍分开
+	if not bool(gc["on"]) or (ch2.position - p).length() > 3.0:
+		ch2.position = p
+		ch2.rotation.y = yaw
+	gc["on"] = true
+	ch2.visible = true
+	gc["tgt"] = p
+	gc["yaw"] = yaw
+	var clip := "Walk_Loop" if moving else ("Idle_FoldArms_Loop" if seed % 2 == 0 else "Idle_Loop")
+	if str(gc["clip"]) != clip:
+		gc["clip"] = clip
+		var ap2: AnimationPlayer = gc["ap"]
+		if ap2.has_animation(clip):
+			ap2.play(clip)
+			if moving:
+				ap2.speed_scale = 0.9
+
+
+func _guest_chars_follow(dt: float) -> void:
+	var a := 1.0 - exp(-dt * 6.0)
+	for gc in _gchars:
+		if not bool(gc["on"]):
+			continue
+		var ch: Node3D = gc["node"]
+		ch.position = ch.position.lerp(gc["tgt"] as Vector3, a)
+		ch.rotation.y = lerp_angle(ch.rotation.y, float(gc["yaw"]), a)
 
 
 func _guest_walk(guests: Array) -> void:
@@ -1141,6 +1204,8 @@ func _guest_walk(guests: Array) -> void:
 			yaw += PI
 			moving = true
 		p.y = _sect_ground(p.x, p.z, SECT_GATE.y)
+		if i < GUEST_CHAR_MAX:
+			_gtmp[i] = [p, yaw, moving]
 		var gk := str(guests[i][2]) if guests[i].size() > 2 else ""
 		if gk != "" and not guest_pts.has(gk):
 			guest_pts[gk] = p
@@ -1153,6 +1218,19 @@ func _guest_walk(guests: Array) -> void:
 			gate_count += 1
 	gate_folk.mm.visible_instance_count = gate_count
 	guest_walk.mm.visible_instance_count = guest_walking
+	# 重制 M4：访客换成和弟子同款的真人（走路 / 候着都用真动画）；简模只留作没有人物资源时的后备和测试读数
+	var real := _guest_chars_on()
+	gate_folk.mi.visible = not real
+	guest_walk.mi.visible = not real
+	if real:
+		for i in _gchars.size():
+			var gc: Dictionary = _gchars[i]
+			var on := i < guests.size() and i < GUEST_CHAR_MAX
+			if not on:
+				(gc["node"] as Node3D).visible = false
+				gc["on"] = false
+		for i in mini(guests.size(), GUEST_CHAR_MAX):
+			_guest_char(i, _gtmp[i][0], float(_gtmp[i][1]), guests[i][0], bool(_gtmp[i][2]), int(guests[i][1]))
 
 
 ## 云海上的小字：大军、围城、商队、出征弟子、赶路的人物。只在宗门（云上）看时显示
