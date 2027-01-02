@@ -593,6 +593,10 @@ func apply_villages(st: Dictionary) -> void:
 		return
 	_vil_sig = sig
 	vil_shown = {"base": 0, "up": 0, "ruin": 0}
+	# M4 压测：只把显示的屋子排到前面，visible_instance_count 截断，藏起来的不再进顶点着色
+	var packed: Dictionary = {}   # MultiMesh -> 已排数量
+	for key in vil_mm:
+		packed[vil_mm[key]] = 0
 	for slot in vil_slots:
 		var r := int(village_reg[int(slot["v"])])
 		var d: Dictionary = st.get(str(r), {"h": 0.6, "up": 0.0, "ru": 0.0})
@@ -613,10 +617,16 @@ func apply_villages(st: Dictionary) -> void:
 				var xf: Transform3D = slot["xf"]
 				if k == "ruin":
 					xf = Transform3D(xf.basis * Basis(Vector3(1, 0, 0), 0.25).scaled(Vector3(1.0, 0.32, 1.0)), xf.origin - Vector3(0, 0.3, 0))
-				mm.set_instance_transform(int(ref[1]), xf)
+				var at := int(packed[mm])
+				mm.set_instance_transform(at, xf)
+				packed[mm] = at + 1
 				vil_shown[k] = int(vil_shown[k]) + 1
-			else:
-				mm.set_instance_transform(int(ref[1]), HIDE_XF)
+	for key in vil_mm:
+		var mm2: MultiMesh = vil_mm[key]
+		var n := int(packed[mm2])
+		for i in range(n, mm2.instance_count):
+			mm2.set_instance_transform(i, HIDE_XF)
+		mm2.visible_instance_count = n
 
 
 ## 某州的村子中心（冒烟用）

@@ -207,12 +207,12 @@ func _ready() -> void:
 	grass = _mmi("GrassClumps", Flora.grass_mesh(AppSettings.get_s("quality")))
 	grass.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	ferns = _mmi("Ferns", Flora.scan_bundle("fern_02", Flora.FERN_PARTS, 2.4, 0.35, 5))
-	shrubs = _mmi("Shrubs", Flora.scan_bundle("shrub_02", Flora.SHRUB_PARTS, 1.15, 0.4, 7))
+	shrubs = _mmi("Shrubs", Flora.lod_mesh(Flora.scan_bundle("shrub_02", Flora.SHRUB_PARTS, 1.15, 0.4, 7)))
 	rocks = _mmi("MossRocks", Flora.scan_mesh("rock_moss_set_02", "rock10"))
 	# v95：多种实拍山石轮换（Flora.rock_variants，归一 1 米宽）
 	rock_vars.clear()
 	for i in Flora.rock_variants().size():
-		rock_vars.append(_mmi("Rocks_%d" % i, Flora.rock_variants()[i]))
+		rock_vars.append(_mmi("Rocks_%d" % i, Flora.lod_mesh(Flora.rock_variants()[i])))
 	stream = MeshInstance3D.new()
 	stream.name = "Stream"
 	stream.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -752,7 +752,7 @@ func _place_flora(land: Dictionary, occ: Dictionary, cands: Array) -> void:
 			r_x.append(_on_ground(rp - Vector3.UP * 0.2, ra, 0.45 + hsh(tp.x, tp.z, 82.0) * 0.25))
 	_fill(grass, g_x)
 	_fill(ferns, f_x)
-	_fill(shrubs, s_x)
+	_fill_chunked(shrubs, s_x)
 	if rock_vars.is_empty():
 		_fill(rocks, r_x)
 	else:
@@ -766,7 +766,7 @@ func _place_flora(land: Dictionary, occ: Dictionary, cands: Array) -> void:
 			var vi := int(hsh(float(j), xf.origin.x, 91.0) * rock_vars.size()) % rock_vars.size()
 			(per[vi] as Array).append(Transform3D(xf.basis.scaled(Vector3.ONE * 0.95), xf.origin + Vector3.UP * 0.12))
 		for i in rock_vars.size():
-			_fill(rock_vars[i], per[i])
+			_fill_chunked(rock_vars[i], per[i])
 	flora_xf = {"grass": g_x, "fern": f_x, "shrub": s_x, "rock": r_x}
 	flora_counts.merge({"grass": g_x.size(), "fern": f_x.size(), "shrub": s_x.size(), "rock": r_x.size(), "green_tree": green_pos.size(), "understory": under.size()}, true)
 
@@ -774,6 +774,38 @@ func _place_flora(land: Dictionary, occ: Dictionary, cands: Array) -> void:
 func _on_ground(p: Vector3, a: float, sc: float) -> Transform3D:
 	p.y += sect.ground(p.x, p.z)
 	return Transform3D(Basis(Vector3.UP, a).scaled(Vector3.ONE * sc), p)
+
+
+## M4 压测：按 16 格见方分块，每块一个 MultiMeshInstance3D，
+## 让引擎按块离镜头的远近挑 LOD（整岛一个包围盒时永远是最细的那层）。
+const CHUNK := 16.0
+
+
+func _fill_chunked(mi: MultiMeshInstance3D, xs: Array) -> void:
+	for c in mi.get_children():
+		mi.remove_child(c)
+		c.queue_free()
+	mi.multimesh.instance_count = 0
+	var cells: Dictionary = {}
+	for x in xs:
+		var xf: Transform3D = x
+		var k := Vector2i(floori(xf.origin.x / CHUNK), floori(xf.origin.z / CHUNK))
+		if not cells.has(k):
+			cells[k] = []
+		(cells[k] as Array).append(xf)
+	for k in cells:
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = mi.multimesh.mesh
+		var arr: Array = cells[k]
+		mm.instance_count = arr.size()
+		for i in arr.size():
+			mm.set_instance_transform(i, arr[i])
+		var c := MultiMeshInstance3D.new()
+		c.name = "c_%d_%d" % [k.x, k.y]
+		c.multimesh = mm
+		c.cast_shadow = mi.cast_shadow
+		mi.add_child(c)
 
 
 func _fill(mi: MultiMeshInstance3D, xs: Array) -> void:

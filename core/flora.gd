@@ -397,6 +397,33 @@ const ROCK_SRC := [["rock_moss_set_02", ["rock10", "rock08", "rock12"]], ["rock_
 static var _rocks: Array = []
 
 
+## M4 压测：运行时给没有 LOD 的网格生成细节层级（meshoptimizer）。
+## 近处仍用原网格；生成失败（平台不带简化器）就原样返回。结果按网格缓存。
+static var _lod_cache: Dictionary = {}
+static var lod_made := 0
+
+
+static func lod_mesh(m: Mesh) -> Mesh:
+	if m == null:
+		return m
+	var key := m.get_instance_id()
+	if _lod_cache.has(key):
+		return _lod_cache[key]
+	var im := ImporterMesh.new()
+	for s in m.get_surface_count():
+		im.add_surface(Mesh.PRIMITIVE_TRIANGLES, m.surface_get_arrays(s), [], {}, m.surface_get_material(s))
+	im.generate_lods(25.0, 60.0, [])
+	var am := im.get_mesh()
+	var out: Mesh = m
+	if am != null and am.get_surface_count() == m.get_surface_count():
+		var d := RenderingServer.mesh_get_surface(am.get_rid(), 0)
+		if not (d.get("lods", []) as Array).is_empty():
+			out = am
+			lod_made += 1
+	_lod_cache[key] = out
+	return out
+
+
 static func rock_variants() -> Array:
 	if not _rocks.is_empty():
 		return _rocks

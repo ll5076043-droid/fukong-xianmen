@@ -95,6 +95,7 @@ gtest r46_save_note tests/r46_save_note_test.gd R46_SAVE_NOTE_ALL_PASS
 gtest r48_island_geo tests/r48_island_geo_test.gd R48_ISLAND_GEO_ALL_PASS
 gtest r49_remaster tests/r49_remaster_test.gd R49_REMASTER_ALL_PASS
 gtest r50_fauna   tests/r50_fauna_test.gd   R50_FAUNA_ALL_PASS
+gtest r51_perf_lod tests/r51_perf_lod_test.gd R51_PERF_LOD_ALL_PASS
 gtest r32_isles       tests/r32_isles_test.gd       R32_ISLES_ALL_PASS
 gtest r25_mount       tests/r25_mount_test.gd       R25_MOUNT_ALL_PASS
 gtest r27_hd          tests/r27_hd_test.gd          R27_HD_ALL_PASS
