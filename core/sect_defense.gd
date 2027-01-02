@@ -11,6 +11,8 @@ extends Node3D
 
 signal ended(result: Dictionary)
 
+var tel_count := 0   # 测试读数：攻击预警圈亮过几次
+
 const SKILLS := [
 	{"id": "thunder", "nm": "天雷", "qi": 30, "cd": 8.0},
 	{"id": "swords", "nm": "万剑归宗", "qi": 80, "cd": 20.0},
@@ -876,8 +878,15 @@ func _tick_beast(e: Dictionary, dt: float, t: Vector3) -> void:
 			g.rotation.y = lerp_angle(g.rotation.y, atan2(dx, dz), minf(1.0, dt * 8.0))
 			clip = "atk"
 			e["atk"] = float(e["atk"]) - dt
+			# 重制 M4 攻击预警：扑咬落下前 0.45 秒，在它扑向的地面亮一圈红光（每次扑咬一次）
+			if float(e["atk"]) <= 0.45 and not e.get("tel", false):
+				e["tel"] = true
+				tel_count += 1
+				if vfx != null and beasts.size() <= 14 and d > 0.01:
+					vfx.ring(Vector3(pos.x + dx / d * 1.1, sect.ground(pos.x, pos.z) + 0.05, pos.z + dz / d * 1.1), 1.7 if e["boss"] else 0.9, Color(1.0, 0.3, 0.2), 0.45)
 			if float(e["atk"]) <= 0.0:
 				e["atk"] = 1.6 if e["boss"] else 1.2
+				e["tel"] = false
 				gate_hp -= float(e["dmg"])
 				if vfx != null:
 					vfx.burst(pos + Vector3(dx / d * 1.2, 0.6, dz / d * 1.2), Color(1.0, 0.42, 0.29), 12, 2.0, 0.14, 0.5)

@@ -32,6 +32,7 @@ var post: PostFx
 var raid: BeastRaid
 var defense: SectDefense  # R4 守山实战
 var pets: SectPets  # v60 灵兽园瑞兽
+var fauna: SectFauna
 var elders: SectElders  # v61 三位长老
 var props: SectProps
 var _rims: Array = []
@@ -83,6 +84,10 @@ func _ready() -> void:
 	pets.name="Pets"
 	pets.sect=self
 	add_child(pets)
+	fauna=SectFauna.new()   # 重制 M4：仙鹤落岛、灵鹿漫步（纯环境）
+	fauna.name="Fauna"
+	fauna.sect=self
+	add_child(fauna)
 	elders=SectElders.new()
 	elders.name="Elders"
 	elders.sect=self

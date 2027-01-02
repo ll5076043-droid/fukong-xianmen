@@ -251,6 +251,7 @@ func run() -> void:
 		df.step(1.0 / 30.0)
 		guard += 1
 	ok("lose_finished", not df.active)
+	ok("attack_telegraph", df.tel_count > 0, str(df.tel_count))
 	ok("lose_result", not df.result.get("win", true) and not df.result.get("fled", true), str(df.result))
 	ok("lose_wood", float(res["wood"]) <= wood0)
 	df.close_result()
