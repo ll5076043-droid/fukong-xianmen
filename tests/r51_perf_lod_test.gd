@@ -64,10 +64,16 @@ func run() -> void:
 	var b := RenderingServer.mesh_get_surface(dst.get_rid(), 0)
 	ok("lod0_full_detail", int(a.get("index_count", 0)) == int(b.get("index_count", -1)), "%s vs %s" % [str(a.get("index_count")), str(b.get("index_count"))])
 	# 阴影设置沿用
+	# owner 828619e4：小山石、灌木、草丛不投影
 	var sh_ok := true
-	for c in props.shrubs.get_children():
-		sh_ok = sh_ok and (c as GeometryInstance3D).cast_shadow == props.shrubs.cast_shadow
-	ok("chunk_shadow_same", sh_ok)
+	var holders: Array = props.rock_vars.duplicate()
+	holders.append(props.shrubs)
+	holders.append(props.grass)
+	for h in holders:
+		for c in (h as Node).get_children():
+			sh_ok = sh_ok and (c as GeometryInstance3D).cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	ok("small_props_no_shadow", sh_ok)
+	ok("pine_rocks_keep_shadow", props.pine_rocks.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
 	# 重新摆放不留旧块
 	var before: int = (props.rock_vars[0] as Node).get_child_count()
 	props.call("_fill_chunked", props.rock_vars[0], [])

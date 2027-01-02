@@ -69,7 +69,7 @@ func run() -> void:
 	var hs := float(rt.sim.B["hall"]["s"])
 	var hc := Vector3((float(hall["x"]) + (hs - 1.0) * 0.5) * 2.0, 0, (float(hall["z"]) + (hs - 1.0) * 0.5) * 2.0)
 	ok("path_under_hall", sect.path_at(hc.x, hc.z) > 0.5, str(sect.path_at(hc.x, hc.z)))
-	ok("grass_count", int(pr.flora_counts.get("grass", 0)) > 30 and pr.grass.multimesh.instance_count == int(pr.flora_counts["grass"]))
+	ok("grass_count", int(pr.flora_counts.get("grass", 0)) > 30 and _grass_n(pr) == int(pr.flora_counts["grass"]))
 	ok("green_trees", pr.green_pos.size() >= 1 and pr.green_trees.multimesh.instance_count == pr.green_pos.size())
 	ok("rocks", int(pr.flora_counts.get("rock", 0)) >= 1)
 	# 草不长在石板路上；灌木、石头不压建筑
@@ -105,14 +105,43 @@ func run() -> void:
 	AppSettings.setv("quality", "low")
 	pr.apply_quality("low")
 	DetailMat.set_quality("low")
-	ok("low_grass", pr.grass.multimesh.visible_instance_count == pr.grass.multimesh.instance_count / 3 and not pr.ferns.visible)
+	ok("low_grass", _grass_vis(pr) == _grass_third(pr) and not pr.ferns.visible)
 	ok("low_terrain", float(im.get_shader_parameter("detail_on")) == 0.0)
 	AppSettings.setv("quality", "medium")
 	pr.apply_quality("medium")
 	DetailMat.set_quality("medium")
-	ok("medium_back", pr.grass.multimesh.visible_instance_count == -1 and pr.ferns.visible)
+	ok("medium_back", _grass_vis(pr) == -1 and pr.ferns.visible)
 	ok("save_untouched", JSON.stringify(rt.state) == snap)
 	print("R2 %d/%d" % [n - fails, n])
 	if fails == 0:
 		print("R2_TERRAIN_ALL_PASS")
 	quit(0 if fails == 0 else 1)
+
+
+## 重制 M4：草丛按块分成近 / 远两层（远层 = 全部摆放，密度由远层 visible_instance_count 控制）
+func _grass_n(pr: SectProps) -> int:
+	var n := 0
+	for c in pr.grass_far:
+		n += (c as MultiMeshInstance3D).multimesh.instance_count
+	return n
+
+
+func _grass_third(pr: SectProps) -> int:
+	var n := 0
+	for c in pr.grass_far:
+		n += (c as MultiMeshInstance3D).multimesh.instance_count / 3
+	return n
+
+
+## 全部块都不限（-1）返回 -1，否则返回可见总数
+func _grass_vis(pr: SectProps) -> int:
+	var n := 0
+	var all_free := true
+	for c in pr.grass_far:
+		var mm := (c as MultiMeshInstance3D).multimesh
+		if mm.visible_instance_count < 0:
+			n += mm.instance_count
+		else:
+			all_free = false
+			n += mm.visible_instance_count
+	return -1 if all_free else n

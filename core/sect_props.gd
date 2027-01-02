@@ -208,11 +208,14 @@ func _ready() -> void:
 	grass.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	ferns = _mmi("Ferns", Flora.scan_bundle("fern_02", Flora.FERN_PARTS, 2.4, 0.35, 5))
 	shrubs = _mmi("Shrubs", Flora.lod_mesh(Flora.scan_bundle("shrub_02", Flora.SHRUB_PARTS, 1.15, 0.4, 7)))
+	# 重制 M4（owner 828619e4）：小山石、灌木不投影；大石、松、树、建筑照旧
+	shrubs.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	rocks = _mmi("MossRocks", Flora.scan_mesh("rock_moss_set_02", "rock10"))
 	# v95：多种实拍山石轮换（Flora.rock_variants，归一 1 米宽）
 	rock_vars.clear()
 	for i in Flora.rock_variants().size():
 		rock_vars.append(_mmi("Rocks_%d" % i, Flora.lod_mesh(Flora.rock_variants()[i])))
+		(rock_vars[i] as MultiMeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	stream = MeshInstance3D.new()
 	stream.name = "Stream"
 	stream.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -436,8 +439,7 @@ func apply_quality(q: String) -> void:
 	petals.visible = petals.emitting
 	petals.amount = clampi(tree_pos.size() * 5, 8, 48)
 	trees.multimesh.visible_instance_count = mini(4, tree_pos.size()) if low else -1
-	grass.multimesh.mesh = Flora.grass_mesh(q)
-	grass.multimesh.visible_instance_count = grass.multimesh.instance_count / 3 if low else -1
+	_grass_quality()
 	var rim := sect.get_node_or_null("LiveSect/RimFlora") as MultiMeshInstance3D if sect != null else null
 	if rim != null:
 		rim.multimesh.mesh = Flora.grass_mesh(q, true)
@@ -750,7 +752,7 @@ func _place_flora(land: Dictionary, occ: Dictionary, cands: Array) -> void:
 		var rp := Vector3(tp.x + cos(ra) * 1.1, 0, tp.z + sin(ra) * 1.1)
 		if sect.path_at(rp.x, rp.z) <= 0.3:
 			r_x.append(_on_ground(rp - Vector3.UP * 0.2, ra, 0.45 + hsh(tp.x, tp.z, 82.0) * 0.25))
-	_fill(grass, g_x)
+	_fill_grass(g_x)
 	_fill(ferns, f_x)
 	_fill_chunked(shrubs, s_x)
 	if rock_vars.is_empty():
@@ -806,6 +808,60 @@ func _fill_chunked(mi: MultiMeshInstance3D, xs: Array) -> void:
 		c.multimesh = mm
 		c.cast_shadow = mi.cast_shadow
 		mi.add_child(c)
+
+
+## 重制 M4（owner 828619e4）：草丛分块成近 / 远两层。精致档近处（GRASS_NEAR 内）用实拍草丛，
+## 远处换流畅档那种细叶草；中档、流畅档只用细叶草（流畅再稀到三分之一）。摆放、数目不变。
+const GRASS_NEAR := 45.0
+var grass_near: Array = []
+var grass_far: Array = []
+
+
+func _fill_grass(xs: Array) -> void:
+	for c in grass.get_children():
+		grass.remove_child(c)
+		c.queue_free()
+	grass_near.clear()
+	grass_far.clear()
+	grass.multimesh.instance_count = 0
+	var cells: Dictionary = {}
+	for x in xs:
+		var xf: Transform3D = x
+		var k := Vector2i(floori(xf.origin.x / CHUNK), floori(xf.origin.z / CHUNK))
+		if not cells.has(k):
+			cells[k] = []
+		(cells[k] as Array).append(xf)
+	for k in cells:
+		var arr: Array = cells[k]
+		for layer in 2:
+			var mm := MultiMesh.new()
+			mm.transform_format = MultiMesh.TRANSFORM_3D
+			mm.mesh = Flora.grass_mesh("high" if layer == 0 else "medium")
+			mm.instance_count = arr.size()
+			for i in arr.size():
+				mm.set_instance_transform(i, arr[i])
+			var c := MultiMeshInstance3D.new()
+			c.name = ("n_%d_%d" if layer == 0 else "f_%d_%d") % [k.x, k.y]
+			c.multimesh = mm
+			c.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			grass.add_child(c)
+			(grass_near if layer == 0 else grass_far).append(c)
+	_grass_quality()
+
+
+func _grass_quality() -> void:
+	var q := _q if _q != "" else AppSettings.get_s("quality")
+	var high := q == "high"
+	for c in grass_near:
+		var n := c as MultiMeshInstance3D
+		n.visible = high
+		n.visibility_range_end = GRASS_NEAR
+		n.visibility_range_end_margin = 3.0
+	for c in grass_far:
+		var f := c as MultiMeshInstance3D
+		f.visibility_range_begin = GRASS_NEAR if high else 0.0
+		f.visibility_range_begin_margin = 3.0 if high else 0.0
+		f.multimesh.visible_instance_count = f.multimesh.instance_count / 3 if q == "low" else -1
 
 
 func _fill(mi: MultiMeshInstance3D, xs: Array) -> void:

@@ -51,28 +51,44 @@ func corridors(sect: Node, buildings: Array) -> void:
 func vegetation(sect: Node) -> void:
 	var props: SectProps = sect.props
 	var rim: MultiMeshInstance3D = sect.get_node("LiveSect/RimFlora")
-	var ground := props.grass.multimesh
 	var edge := rim.multimesh
-	var count := ground.instance_count + edge.instance_count
+	# 重制 M4：草丛分块成近（实拍）/ 远（细叶）两层，每层实例数相同
+	var total := 0
+	for c in props.grass_far:
+		total += (c as MultiMeshInstance3D).multimesh.instance_count
+	var near_total := 0
+	for c in props.grass_near:
+		near_total += (c as MultiMeshInstance3D).multimesh.instance_count
+	check(total > 0 and near_total == total and props.grass.multimesh.instance_count == 0, "grass split into near/far chunks")
+	var near_mesh: Mesh = (props.grass_near[0] as MultiMeshInstance3D).multimesh.mesh
+	var far_mesh: Mesh = (props.grass_far[0] as MultiMeshInstance3D).multimesh.mesh
+	var count := total + edge.instance_count
 	var saved: String = JSON.stringify(sect.runtime.state)
 	var rng_count: int = sect.runtime.sim.rng_n
 	props.apply_quality("high")
-	var original := triangles(ground.mesh) * ground.instance_count + triangles(edge.mesh) * edge.instance_count
+	var original := triangles(near_mesh) * total + triangles(edge.mesh) * edge.instance_count
 	props.apply_quality("medium")
-	var reduced := triangles(ground.mesh) * ground.instance_count + triangles(edge.mesh) * edge.instance_count
+	var reduced := triangles(far_mesh) * total + triangles(edge.mesh) * edge.instance_count
 	print("grass triangles: ", original, " / ", reduced)
 	check(reduced > 0 and reduced < original / 10, "balanced grass budget")
-	check(ground.mesh.get_surface_count() == 1 and edge.mesh.get_surface_count() == 1, "one surface per grass batch")
-	var h := ground.mesh.get_aabb().size.y
+	check(near_mesh.get_surface_count() == 1 and far_mesh.get_surface_count() == 1 and edge.mesh.get_surface_count() == 1, "one surface per grass batch")
+	var h := far_mesh.get_aabb().size.y
 	var rim_h := edge.mesh.get_aabb().size.y
 	check(h > 0.36 and h < 0.55 and rim_h > 0.25 and rim_h < 0.40, "grass stays below waist")
+	check(not (props.grass_near[0] as Node3D).visible and (props.grass_far[0] as GeometryInstance3D).visibility_range_begin == 0.0, "medium uses blades only")
 	props.apply_quality("low")
-	check(ground.visible_instance_count == ground.instance_count / 3, "low grass density")
+	var dens := true
+	for c in props.grass_far:
+		var mm := (c as MultiMeshInstance3D).multimesh
+		dens = dens and mm.visible_instance_count == mm.instance_count / 3
+	check(dens, "low grass density")
 	props.apply_quality("high")
-	check(ground.mesh == Flora.grass_mesh("high") and edge.mesh == Flora.grass_mesh("high", true), "restore scanned grass")
+	var far0 := props.grass_far[0] as GeometryInstance3D
+	var near0 := props.grass_near[0] as GeometryInstance3D
+	check(near_mesh == Flora.grass_mesh("high") and near0.visible and near0.visibility_range_end == SectProps.GRASS_NEAR and far0.visibility_range_begin == SectProps.GRASS_NEAR and edge.mesh == Flora.grass_mesh("high", true), "restore scanned grass near, blades far")
 	props.apply_quality("medium")
-	check(ground.mesh == Flora.grass_mesh("medium") and edge.mesh == Flora.grass_mesh("medium", true), "cached blades")
-	check(count == ground.instance_count + edge.instance_count and ground.visible_instance_count == -1, "preserve grass placement count")
+	check(far_mesh == Flora.grass_mesh("medium") and edge.mesh == Flora.grass_mesh("medium", true), "cached blades")
+	check(count == total + edge.instance_count and (props.grass_far[0] as MultiMeshInstance3D).multimesh.visible_instance_count == -1, "preserve grass placement count")
 	check(saved == JSON.stringify(sect.runtime.state) and rng_count == sect.runtime.sim.rng_n, "quality leaves save and RNG intact")
 
 
