@@ -26,6 +26,7 @@ const JOG_DIST := 5.0
 const JOG_ON := 1.6
 const JOG_OFF := 1.35
 const WALK_NATIVE := 0.71    # Walk_Loop 1.0 倍速时支撑脚后扫的世界速度（实测 1.05×CH_SCALE）
+const CARRY_NATIVE := 0.51   # 重制 M4：Walk_Carry_Loop 步幅只有 Walk_Loop 的约 0.72（球骨实测），原来按 0.71 配速，端东西走时脚往后滑
 const JOG_NATIVE := 4.0      # Jog_Fwd_Loop 同上：着地只占 0.13s，支撑段约 6.0/s×CH_SCALE
 ## R5 行礼/社交：两名闲着的弟子相距 SOC_R 内会转身相对、拱手行礼（Bow），再交谈几秒后各自散开；
 ## 闲着的弟子身旁 ELDER_R 内有长老，转向长老行礼。每人行礼后冷却 SOC_COOL 秒，避免一群人反复作揖。
@@ -66,6 +67,7 @@ const FLY_PITCH := 0.12
 const SWORD_CHAR_K := 0.5
 ## R5 原地转身：限速转身（不再整个人瞬间旋过去），转角大时原地踏步；闲置时换姿势、偶尔四顾
 const TURN_RATE := 4.0
+const WALK_TURN_K := 16.0   # 重制 M4：走路转向更干脆（原 10）；实测转得越慢、边走边拧的帧越多，支撑脚越滑
 const TURN_ON := deg_to_rad(20.0)
 const TURN_OFF := deg_to_rad(6.0)
 ## 重制 M4：闲站不再蹲着埋头（蹲姿头垂到胸前，近看只见头顶），换成站着掐诀；个数不变，随机数消耗不变
@@ -367,7 +369,7 @@ func _write_char(br: Dictionary, ch: Node3D, t: Transform3D, distance: float, dt
 			return
 	br["anim_dt"] = 0.0
 	if str(br["mode"]) == "walk":
-		var native := JOG_NATIVE if clip == "Jog_Fwd_Loop" else WALK_NATIVE
+		var native := JOG_NATIVE if clip == "Jog_Fwd_Loop" else (CARRY_NATIVE if clip == "Walk_Carry_Loop" else WALK_NATIVE)
 		ap.speed_scale = maxf(0.6 if clip == "Jog_Fwd_Loop" else 0.25, float(br.get("walk_speed", WALK_SPEED)) / native)
 	elif br.get("turning", false):
 		ap.speed_scale = 0.7
@@ -1301,7 +1303,7 @@ func _idle_vary(br: Dictionary) -> void:
 func _turn(br: Dictionary, want: float, dt: float) -> void:
 	var y := float(br["yaw"])
 	var d := wrapf(want - y, -PI, PI)
-	br["yaw"] = y + d * minf(1.0, dt * 10.0)
+	br["yaw"] = y + d * minf(1.0, dt * WALK_TURN_K)
 
 
 ## 当前姿态 -> 变换（与参考一致：走路一颠一颠左右摆，干活弯腰，打坐压低浮起，御剑前倾）

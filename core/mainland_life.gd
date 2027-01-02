@@ -1159,8 +1159,7 @@ func _guest_char(i: int, p: Vector3, yaw: float, col: Color, moving: bool, seed:
 		var ap2: AnimationPlayer = gc["ap"]
 		if ap2.has_animation(clip):
 			ap2.play(clip)
-			if moving:
-				ap2.speed_scale = 0.9
+			ap2.speed_scale = GUEST_V / DiscipleAnim.WALK_NATIVE if moving else 1.0   # 步频按访客走速配，脚不打滑
 
 
 func _guest_chars_follow(dt: float) -> void:

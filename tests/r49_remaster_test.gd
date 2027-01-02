@@ -197,6 +197,7 @@ func run() -> void:
 	sel.queue_free()
 	var rsh := FileAccess.get_file_as_string("res://models/chars/mint_robe.gdshader")
 	ok("m4_guest_scale", absf(MainlandLife.GUEST_K - 0.7) < 0.01)
+	ok("m4_gait_sync", DiscipleAnim.CARRY_NATIVE < DiscipleAnim.WALK_NATIVE * 0.8 and DiscipleAnim.WALK_TURN_K >= 16.0)
 	ok("m4_guest_chars", MainlandLife.GUEST_CHAR_MAX == 9 and MainlandLife.new().has_method("_guest_char"))
 	ok("m4_idle_read", not ("Crouch_Idle_Loop" in DiscipleAnim.IDLE_SET) and DiscipleAnim.IDLE_SET.size() == 6 and "rim * far" in rsh)
 	var tlow := SectThemeScape.new()
